@@ -2,7 +2,11 @@
 
 **Objective Concept Vectors (OCVs)** are differentiable, decision site-gated residual stream steering packs learned end-to-end on frozen language models from behavioral prompt pairs alone. Specify prompts regarding a behavioral trait you wish to instill upon a model, as well as pass/fail conditions for each of their responses, and OCVs are distilled to optimize the desired behavior.
 
-They allow for behavioral steering and control with no effect on fluency (`1.0000×` WikiText PPL), only requiring tiny pickle-free `.safetensors` packs of size 200–500 KB which encode the behavioral shift to be loaded. OCV behavioral packs can also be stacked for more complex behavioral steering configurations and purposes. Furthermore, native vocabulary top-K decoding can be performed to translate these abstract behavioral steering vectors into plain-language concepts for interpretability purposes.
+They allow for behavioral steering and control with no effect on fluency (`1.0000×` WikiText PPL), only requiring tiny pickle-free `.safetensors` packs of size 200–500 KB which encode the behavioral shift to be loaded. OCV behavioral packs can be stacked for more complex behavioral steering configurations and purposes. 
+
+Furthermore, native vocabulary top-K decoding can be performed to translate these abstract behavioral steering vectors into plain-language concepts for interpretability purposes.
+
+Works with any open-source or weight-available model, using Qwen3-4B by default. 
 
 ---
 
