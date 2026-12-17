@@ -13,3 +13,4 @@ results/*.json
 .DS_Store
 Thumbs.db
 runpod_setup.sh
+runpod_setup.ps1
