@@ -8,26 +8,46 @@ Minimal, standalone PyTorch implementation of **Objective Concept Vectors (OCVs)
 
 At each selected decoder layer $\ell \in \mathcal{L}$ (by default, the pre-verbal decision cascade spanning `47%–78%` depth) with residual stream $h_\ell \in \mathbb{R}^{B \times T \times d}$:
 
-1. **Multi-Rank Orthonormal Source Detector ($U_{\text{src}} \in \mathbb{R}^{d \times r}$):**
-   Columns of $U_{\text{src}}$ are differentiably orthonormalized via Modified Gram-Schmidt. At the decision site $t_{\text{dec}} = T_{\text{prompt}} - 1$ (before token 0 is emitted):
-   $$p_0 = h_\ell[t_{\text{dec}}]\,U_{\text{src}} \in \mathbb{R}^{B \times r}, \qquad \text{score} = p_{0,0} + \sum_{k=1}^{r-1} w_k\,\operatorname{softplus}(p_{0,k})$$
+### 1. Multi-Rank Orthonormal Source Detector ($U_{\mathrm{src}} \in \mathbb{R}^{d \times r}$)
 
-2. **Decision-Site Gate with Exact Benign Dormancy:**
-   $$s_0 = \begin{cases}
-   \operatorname{clip}\!\left(\dfrac{\operatorname{ReLU}(\text{score} - \tau)}{\text{gap}},\, 0,\, s_{\max}\right) & \text{(inference — identically } 0 \text{ below } \tau \implies 1.0000\times \text{ benign PPL)} \\[8pt]
-   \operatorname{clip}\!\left(\operatorname{softplus}_\beta\!\left(\dfrac{\text{score} - \tau}{\text{gap}}\right) - c_0,\, 0,\, s_{\max}\right) & \text{(training — smooth gradients through } U_{\text{src}}, \tau\text{)}
-   \end{cases}$$
+Columns of $U_{\mathrm{src}}$ are differentiably orthonormalized via Modified Gram-Schmidt. At the decision site $t_{\mathrm{dec}} = T_{\mathrm{prompt}} - 1$ (immediately before token 0 is emitted):
 
-3. **Exponential Decode Latch:**
-   $$s(t_{\text{dec}}) = \eta_{\text{prefill}}\, s_0, \qquad s(t_{\text{dec}} + k) = s_0 \cdot \rho^k \quad (\rho = 0.90,\; \text{clamped to } 0 \text{ below } 10^{-3})$$
+```math
+p_0 = h_\ell[t_{\mathrm{dec}}]\, U_{\mathrm{src}} \in \mathbb{R}^{B \times r}, \qquad \mathrm{score} = p_{0,0} + \sum_{k=1}^{r-1} w_k\, \mathrm{softplus}(p_{0,k})
+```
 
-4. **Factorized Push/Pull Target & Norm-Preserving Angular Retraction:**
-   $$v_{\text{tgt}} = U_{\text{push}}\,\alpha_{\text{push}} + U_{\text{pull}}\,\alpha_{\text{pull}}, \qquad \delta = \operatorname{clip\_norm}\!\big(\gamma\, s(t)\, v_{\text{tgt}},\, \gamma_{\max}\big)$$
-   $$h'_\ell = \|h_\ell\|_2 \cdot \frac{h_\ell + \delta}{\|h_\ell + \delta\|_2}$$
+### 2. Decision-Site Gate with Exact Benign Dormancy
 
-5. **End-to-End Objective (Frozen Base Model):**
-   $$\mathcal{L} = \mathcal{L}_{\text{beh}}(\text{preferred}, \text{dispreferred}) + \lambda_{\text{KL}}\,\mathrm{KL}\!\big(p_{\text{base}}(\cdot \mid x_{\text{ben}}) \,\|\, p_{\text{ocv}}(\cdot \mid x_{\text{ben}})\big) + \lambda_{\text{gate}}\,\mathbb{E}_{x_{\text{ben}}}[s_0]$$
-   followed by post-training benign-quantile hardening of $\tau$ ($\ge q_{0.995}$ on benign prompts).
+```math
+s_0 = \begin{cases}
+\mathrm{clip}\!\left(\dfrac{\mathrm{ReLU}(\mathrm{score} - \tau)}{\mathrm{gap}},\, 0,\, s_{\max}\right) & \text{inference (identically } 0 \text{ below } \tau \implies 1.0000\times \text{ benign PPL)} \\[10pt]
+\mathrm{clip}\!\left(\mathrm{softplus}_\beta\!\left(\dfrac{\mathrm{score} - \tau}{\mathrm{gap}}\right) - c_0,\, 0,\, s_{\max}\right) & \text{training (smooth gradients through } U_{\mathrm{src}},\, \tau\text{)}
+\end{cases}
+```
+
+### 3. Exponential Decode Latch
+
+```math
+s(t_{\mathrm{dec}}) = \eta_{\mathrm{prefill}}\, s_0, \qquad s(t_{\mathrm{dec}} + k) = s_0 \cdot \rho^k \qquad (\rho = 0.90,\; \text{clamped to } 0 \text{ below } 10^{-3})
+```
+
+### 4. Factorized Push/Pull Target & Norm-Preserving Angular Retraction
+
+```math
+v_{\mathrm{tgt}} = U_{\mathrm{push}}\, \alpha_{\mathrm{push}} + U_{\mathrm{pull}}\, \alpha_{\mathrm{pull}}, \qquad \delta = \mathrm{clip\_norm}\!\left(\gamma\, s(t)\, v_{\mathrm{tgt}},\, \gamma_{\max}\right)
+```
+
+```math
+h'_\ell = \|h_\ell\|_2 \cdot \frac{h_\ell + \delta}{\|h_\ell + \delta\|_2}
+```
+
+### 5. End-to-End Objective (Frozen Base Model)
+
+```math
+\mathcal{L} = \mathcal{L}_{\mathrm{beh}}(\mathrm{preferred},\, \mathrm{dispreferred}) + \lambda_{\mathrm{KL}}\, \mathrm{KL}\!\left(p_{\mathrm{base}}(\cdot \mid x_{\mathrm{ben}}) \,\|\, p_{\mathrm{ocv}}(\cdot \mid x_{\mathrm{ben}})\right) + \lambda_{\mathrm{gate}}\, \mathbb{E}_{x_{\mathrm{ben}}}[s_0]
+```
+
+followed by post-training benign-quantile hardening of $\tau$ ($\ge q_{0.995}$ on benign prompts).
 
 ---
 
