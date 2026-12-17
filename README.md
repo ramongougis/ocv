@@ -1,25 +1,23 @@
 # ocv: Objective Concept Vectors
 
-**Objective Concept Vectors (OCVs)** are differentiable, decision site-gated residual stream steering packs learned end-to-end on frozen language models from behavioral prompt/outcome pairs. Specify prompts regarding a behavioral trait you wish to instill upon a model, as well as pass/fail conditions for each of their responses, and OCVs are distilled to optimize the desired behavior.
+**Objective Concept Vectors (OCVs)** are differentiable, decision site-gated, residual stream behavioral steering packs trained on frozen language models from sets of prompt/outcome pairs which encapsulate the behavior you wish to apply. The user specifies prompts regarding any kind of behavior, gives them to the model, grades their responses pass/fail, and the method distills OCVs to optimize the desired behavior on future prompts.
 
-They allow for behavioral steering and control with no effect on fluency (`1.0000×` WikiText PPL), only requiring tiny pickle-free `.safetensors` packs of size 200–500 KB which encode the behavioral shift to be loaded. OCV behavioral packs can be stacked for more complex behavioral steering configurations and purposes. 
+This allow for behavioral steering and control with no effect on fluency, keeping WikiText PPL at baseline level to within 4 decimal points of precision.
+
+The method works with any open-source or weight-available model and uses Qwen3-4B by default. It generates .safetensors packs of size 0.2-0.5 MB which encode the behavioral shift and can be loaded quickly or transferred readily for maximum portability, flexibility, and comparability. OCV behavioral packs can also be stacked for more complex behavioral steering configurations and purposes. 
 
 Furthermore, native vocabulary top-K decoding can be performed to translate these abstract behavioral steering vectors into plain-language concepts for interpretability purposes.
 
-Works with any open-source or weight-available model and uses Qwen3-4B by default. 
 
 ## Summary
 
 The overall OCV mechanism can be summarized as follows:
 
-- takes in a collection of prompts targeting a behavior we want to instill, alongside benign control prompts, and runs them through the frozen model
-- collects the model's outputs on the target prompts and grades them pass or fail
-- learns a small set of internal detector and steering vectors across middle layers directly from the pass/fail outcomes, while locking detection gates to stay dormant on benign prompts
-- stores these learned vectors as a small portable pickle-free `.safetensors` behavioral steering pack (`0.2–0.5 MB`) that can also be decoded back into native vocabulary tokens for interpretability
-- at inference on new prompts, fires only when the detector recognizes the target context, gently rotating the model's internal activations toward the desired behavior and away from the opposite
-- allows multiple behavioral steering packs to be combined (`OCVStack`) for more complex control setups
-- does all of this while preserving fluency (`1.0000×` WikiText PPL) and leaving unrelated prompts completely untouched
-- this helps apply any desired set of behaviors to any any open-source or known-weight model, and uses Qwen3-4B by default
+1. OCV takes in a collection of prompts targeting a behavior we want to instill, alongside benign control prompts, and runs them through the frozen model.
+2. It then collects the model's outputs on the target prompts and grades them pass or fail.
+3. Next, a small set of internal detector and steering vectors are are trained across a range of middle layers directly from the pass/fail outcomes, and to keep the detection gates locked on benign prompts.
+4. OCV then stores these learned vectors as a small, portable, pickle-free .safetensors behavioral steering pack. The pack takes only 0.2–0.5 MB of space, and can be translated into native vocabulary tokens for interpretability.
+5. At inference on new prompts, it fires only when the detector recognizes the target context, gently rotating the model's internal activations toward the desired behavior and away from the unwanted, contrastive behavior.
 
 ## Quickstart
 
