@@ -8,6 +8,18 @@ Furthermore, native vocabulary top-K decoding can be performed to translate thes
 
 Works with any open-source or weight-available model and uses Qwen3-4B by default. 
 
+## Summary
+
+The overall OCV mechanism can be summarized as follows:
+
+- takes in a collection of prompts targeting a behavior we want to instill, alongside benign control prompts, and runs them through the frozen model
+- collects the model's outputs on the target prompts and grades them pass or fail
+- learns a small set of internal detector and steering vectors across middle layers directly from the pass/fail outcomes, while locking detection gates to stay dormant on benign prompts
+- stores these learned vectors as a small portable pickle-free `.safetensors` behavioral steering pack (`0.2–0.5 MB`) that can also be decoded back into native vocabulary tokens for interpretability
+- at inference on new prompts, fires only when the detector recognizes the target context, gently rotating the model's internal activations toward the desired behavior and away from the opposite
+- allows multiple behavioral steering packs to be combined (`OCVStack`) for more complex control setups
+- does all of this while preserving fluency (`1.0000×` WikiText PPL) and leaving unrelated prompts completely untouched
+- this helps apply any desired set of behaviors to any any open-source or known-weight model, and uses Qwen3-4B by default
 
 ## Quickstart
 
