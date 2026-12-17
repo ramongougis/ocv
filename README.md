@@ -6,7 +6,7 @@ They allow for behavioral steering and control with no effect on fluency (`1.000
 
 Furthermore, native vocabulary top-K decoding can be performed to translate these abstract behavioral steering vectors into plain-language concepts for interpretability purposes.
 
-Works with any open-source or weight-available model, using Qwen3-4B by default. 
+Works with any open-source or weight-available model and uses Qwen3-4B by default. 
 
 ---
 
