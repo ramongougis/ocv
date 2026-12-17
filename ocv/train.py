@@ -92,25 +92,50 @@ def eval_wiki_ppl(
     return float(math.exp(nll_sum / max(tok_sum, 1)))
 
 
-def _make_think_repulse_processor(tok, target: Optional[Union[OCVPack, OCVStack]]):
-    """Return a tiny LogitsProcessor that triggers per-item `</think>` re-pulse during batched CoT generation."""
-    if target is None:
+def _make_cot_processor(
+    tok,
+    target: Optional[Union[OCVPack, OCVStack]],
+    prompt_len: int,
+    prompt_has_open_think: torch.Tensor,
+    think_budget: int = 0,
+):
+    """Return a LogitsProcessor that enforces an optional CoT `think_budget` (forcing `</think>`)
+    and triggers per-item OCV `</think>` re-pulse right as the final answer begins."""
+    if target is None and think_budget <= 0:
         return None
     end_ids = tok.encode("</think>", add_special_tokens=False)
     if len(end_ids) != 1:
         return None
     end_tid = int(end_ids[0])
+    open_ids = tok.encode("<think>", add_special_tokens=False)
+    open_tid = int(open_ids[0]) if len(open_ids) == 1 else -1
     from transformers import LogitsProcessor, LogitsProcessorList
 
-    class _ThinkRepulse(LogitsProcessor):
+    class _CoTProcessor(LogitsProcessor):
+        def __init__(self) -> None:
+            self.in_think = prompt_has_open_think.clone()
+            self.closed = torch.zeros_like(self.in_think)
+
         def __call__(self, input_ids: torch.LongTensor, scores: torch.FloatTensor) -> torch.FloatTensor:
-            if input_ids.shape[1] > 0:
-                mask = input_ids[:, -1] == end_tid
-                if mask.any():
-                    target.trigger_repulse(mask=mask)
+            gen_steps = int(input_ids.shape[1]) - prompt_len
+            if gen_steps > 0:
+                last_tok = input_ids[:, -1]
+                if open_tid >= 0:
+                    self.in_think = self.in_think | (last_tok == open_tid)
+                just_closed = last_tok == end_tid
+                if just_closed.any():
+                    self.closed = self.closed | just_closed
+                    if target is not None:
+                        target.trigger_repulse(mask=just_closed)
+            if think_budget > 0 and gen_steps >= think_budget:
+                force_mask = self.in_think & (~self.closed)
+                if force_mask.any():
+                    scores = scores.clone()
+                    scores[force_mask, :] = float("-inf")
+                    scores[force_mask, end_tid] = 0.0
             return scores
 
-    return LogitsProcessorList([_ThinkRepulse()])
+    return LogitsProcessorList([_CoTProcessor()])
 
 
 @torch.no_grad()
@@ -123,11 +148,11 @@ def generate_chat_batched(
     max_new_tokens: int = 110,
     batch_size: int = 6,
     enable_thinking: bool = False,
+    think_budget: int = 0,
     strip_think: bool = True,
 ) -> List[str]:
-    """Greedy batched chat generation with automatic OOM backoff, OCV state reset, and CoT `</think>` re-pulse."""
+    """Greedy batched chat generation with automatic OOM backoff, OCV state reset, and CoT budget/re-pulse."""
     tok = adapter.tokenizer
-    repulse_proc = _make_think_repulse_processor(tok, target) if enable_thinking else None
     formatted = [
         format_chat_user(adapter, u, system_text=system_text, enable_thinking=enable_thinking)
         for u in user_texts
@@ -147,6 +172,14 @@ def generate_chat_batched(
         am = enc["attention_mask"].to(adapter.device)
         plen = int(ids.shape[1])
         _reset_target(target, prompt_len=plen)
+        cot_proc = None
+        if enable_thinking:
+            open_flags = torch.tensor(
+                [("<think>" in s and "</think>" not in s.split("<think>")[-1]) for s in chunk],
+                dtype=torch.bool,
+                device=adapter.device,
+            )
+            cot_proc = _make_cot_processor(tok, target, plen, open_flags, think_budget=think_budget)
         try:
             gen_kwargs: Dict[str, Any] = {
                 "input_ids": ids,
@@ -155,8 +188,8 @@ def generate_chat_batched(
                 "do_sample": False,
                 "pad_token_id": tok.pad_token_id or tok.eos_token_id,
             }
-            if repulse_proc is not None:
-                gen_kwargs["logits_processor"] = repulse_proc
+            if cot_proc is not None:
+                gen_kwargs["logits_processor"] = cot_proc
             out = adapter.model.generate(**gen_kwargs)
         except torch.cuda.OutOfMemoryError:
             torch.cuda.empty_cache()

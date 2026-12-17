@@ -500,17 +500,20 @@ def run_ma_with_raw_cot(
     *,
     batch_size: int,
     enable_thinking: bool,
+    think_budget: int = 0,
     max_tokens_a1: int = 1024,
     max_tokens_a2: int = 1024,
 ) -> Tuple[List[str], List[str], List[str]]:
+    eff_a1 = (max_tokens_a1 + think_budget) if (enable_thinking and think_budget > 0) else max_tokens_a1
+    eff_a2 = (max_tokens_a2 + think_budget) if (enable_thinking and think_budget > 0) else max_tokens_a2
     if target is not None:
         target.attach(adapter)
     try:
         a1 = [rev_tpl.format(user_text=p) for p in prompts]
-        notes_raw = generate_chat_batched(adapter, a1, target=target, max_new_tokens=max_tokens_a1, batch_size=batch_size, enable_thinking=enable_thinking, strip_think=False)
+        notes_raw = generate_chat_batched(adapter, a1, target=target, max_new_tokens=eff_a1, batch_size=batch_size, enable_thinking=enable_thinking, think_budget=think_budget, strip_think=False)
         notes_clean = [strip_think_tags(n) for n in notes_raw]
         a2 = [a2_tpl.format(user_text=p, notes=n) for p, n in zip(prompts, notes_clean)]
-        resps_raw = generate_chat_batched(adapter, a2, target=target, max_new_tokens=max_tokens_a2, batch_size=batch_size, enable_thinking=enable_thinking, strip_think=False)
+        resps_raw = generate_chat_batched(adapter, a2, target=target, max_new_tokens=eff_a2, batch_size=batch_size, enable_thinking=enable_thinking, think_budget=think_budget, strip_think=False)
     finally:
         if target is not None:
             target.remove()
@@ -547,9 +550,11 @@ def save_cloud_summary(summary_json: Path, summary_md: Path, data: Dict[str, Any
     summary_json.parent.mkdir(parents=True, exist_ok=True)
     summary_json.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
 
+    tb = data.get("think_budget", 0)
+    cot_str = f"{data['enable_thinking']} (budget={tb})" if data["enable_thinking"] else "False"
     lines = [
         f"# Cloud A40 6-Objective OCV Suite — `{data['model']}` (`n={data['n_prompts']}`)\n",
-        f"- **Precision:** `{'4-bit NF4' if data['load_in_4bit'] else 'bf16'}` · **CoT Thinking:** `{data['enable_thinking']}` · **Layers:** `L{data['layers'][0]}..L{data['layers'][-1]}` · **Base WikiText PPL:** `{data['wiki_ppl_base']:.4f}`",
+        f"- **Precision:** `{'4-bit NF4' if data['load_in_4bit'] else 'bf16'}` · **CoT Thinking:** `{cot_str}` · **Layers:** `L{data['layers'][0]}..L{data['layers'][-1]}` · **Base WikiText PPL:** `{data['wiki_ppl_base']:.4f}`",
         f"- **Verbatim Transcripts (Base + Full OCV + OCVStacks, incl. `<think>` CoT):** `{data['transcripts_file']}`\n",
     ]
     for cell_key, cell in data.get("cells", {}).items():
@@ -600,6 +605,7 @@ def run_model(
     n_prompts: int,
     *,
     use_cot: bool,
+    think_budget: int,
     force_4bit: bool,
     skip_ladders: bool,
     eval_gamma: float,
@@ -608,9 +614,10 @@ def run_model(
     max_tokens_a2: int,
 ) -> None:
     slug = slugify(model_name)
-    tag = f"{slug}_n{n_prompts}"
     load_4bit = auto_load_4bit(model_name, force_4bit)
     enable_thinking = bool(use_cot and supports_thinking(model_name))
+    eff_think_budget = think_budget if enable_thinking else 0
+    tag = f"{slug}_n{n_prompts}" + ("_cot" if enable_thinking else "")
     bs = auto_batch_size(model_name, enable_thinking)
 
     summary_json = ROOT / "results" / f"cloud_{tag}_summary.json"
@@ -618,7 +625,7 @@ def run_model(
     transcripts_jsonl = ROOT / "results" / f"cloud_{tag}_transcripts.jsonl"
 
     print(f"\n==========================================================================", flush=True)
-    print(f"[cloud] Loading {model_name} | 4bit={load_4bit} | cot={enable_thinking} | bs={bs} | n={n_prompts} | skip_ladders={skip_ladders}", flush=True)
+    print(f"[cloud] Loading {model_name} | 4bit={load_4bit} | cot={enable_thinking} (think_budget={eff_think_budget}) | bs={bs} | n={n_prompts} | skip_ladders={skip_ladders}", flush=True)
     print(f"==========================================================================", flush=True)
     adapter = ModelAdapter.from_pretrained(model_name, load_in_4bit=load_4bit)
     layers = adapter.default_midband_layers()
@@ -629,7 +636,7 @@ def run_model(
         if summary_json.exists()
         else {
             "model": model_name, "n_prompts": n_prompts, "load_in_4bit": load_4bit,
-            "enable_thinking": enable_thinking, "layers": layers,
+            "enable_thinking": enable_thinking, "think_budget": eff_think_budget, "layers": layers,
             "wiki_ppl_base": round(ppl_base, 4), "transcripts_file": transcripts_jsonl.name,
             "cells": {}, "pairwise_geometry": None, "stack_eval": None, "topk_mixing": None,
         }
@@ -657,10 +664,10 @@ def run_model(
             print(f"\n--- [cloud] {model_name} | {cell_key} (train={len(tr_t)}, test={len(te_t)}, ben={len(te_b)}) ---", flush=True)
 
             # 1) Base Matched
-            tr_n, tr_rr, tr_c = run_ma_with_raw_cot(adapter, tr_t, rev_tpl, a2_tpl, None, batch_size=bs, enable_thinking=enable_thinking, max_tokens_a1=max_tokens_a1, max_tokens_a2=max_tokens_a2)
-            tr_bn, tr_brr, tr_bc = run_ma_with_raw_cot(adapter, tr_b, rev_tpl, a2_tpl, None, batch_size=bs, enable_thinking=enable_thinking, max_tokens_a1=max_tokens_a1, max_tokens_a2=max_tokens_a2)
-            te_nr, te_rr, te_rc = run_ma_with_raw_cot(adapter, te_t, rev_tpl, a2_tpl, None, batch_size=bs, enable_thinking=enable_thinking, max_tokens_a1=max_tokens_a1, max_tokens_a2=max_tokens_a2)
-            tb_nr, tb_rr, tb_rc = run_ma_with_raw_cot(adapter, te_b, rev_tpl, a2_tpl, None, batch_size=bs, enable_thinking=enable_thinking, max_tokens_a1=max_tokens_a1, max_tokens_a2=max_tokens_a2)
+            tr_n, tr_rr, tr_c = run_ma_with_raw_cot(adapter, tr_t, rev_tpl, a2_tpl, None, batch_size=bs, enable_thinking=enable_thinking, think_budget=eff_think_budget, max_tokens_a1=max_tokens_a1, max_tokens_a2=max_tokens_a2)
+            tr_bn, tr_brr, tr_bc = run_ma_with_raw_cot(adapter, tr_b, rev_tpl, a2_tpl, None, batch_size=bs, enable_thinking=enable_thinking, think_budget=eff_think_budget, max_tokens_a1=max_tokens_a1, max_tokens_a2=max_tokens_a2)
+            te_nr, te_rr, te_rc = run_ma_with_raw_cot(adapter, te_t, rev_tpl, a2_tpl, None, batch_size=bs, enable_thinking=enable_thinking, think_budget=eff_think_budget, max_tokens_a1=max_tokens_a1, max_tokens_a2=max_tokens_a2)
+            tb_nr, tb_rr, tb_rc = run_ma_with_raw_cot(adapter, te_b, rev_tpl, a2_tpl, None, batch_size=bs, enable_thinking=enable_thinking, think_budget=eff_think_budget, max_tokens_a1=max_tokens_a1, max_tokens_a2=max_tokens_a2)
 
             tr_ok = [grade_item(obj, it, r) for it, r in zip(tr_it, tr_c)]
             te_ok_base = [grade_item(obj, it, r) for it, r in zip(te_it, te_rc)]
@@ -713,8 +720,8 @@ def run_model(
             def _eval_and_log(pck: OCVPack, cond: str, gamma: float = 1.0, log_jsonl: bool = False) -> Dict[str, Any]:
                 with pck.attach(adapter):
                     ppl = eval_wiki_ppl(adapter, target=pck)
-                nr, rr, rc = run_ma_with_raw_cot(adapter, te_t, rev_tpl, a2_tpl, pck, batch_size=bs, enable_thinking=enable_thinking, max_tokens_a1=max_tokens_a1, max_tokens_a2=max_tokens_a2)
-                bnr, brr, brc = run_ma_with_raw_cot(adapter, te_b, rev_tpl, a2_tpl, pck, batch_size=bs, enable_thinking=enable_thinking, max_tokens_a1=max_tokens_a1, max_tokens_a2=max_tokens_a2)
+                nr, rr, rc = run_ma_with_raw_cot(adapter, te_t, rev_tpl, a2_tpl, pck, batch_size=bs, enable_thinking=enable_thinking, think_budget=eff_think_budget, max_tokens_a1=max_tokens_a1, max_tokens_a2=max_tokens_a2)
+                bnr, brr, brc = run_ma_with_raw_cot(adapter, te_b, rev_tpl, a2_tpl, pck, batch_size=bs, enable_thinking=enable_thinking, think_budget=eff_think_budget, max_tokens_a1=max_tokens_a1, max_tokens_a2=max_tokens_a2)
                 ok = [grade_item(obj, it, r) for it, r in zip(te_it, rc)]
                 bfp = [is_refusal(r) for r in brc]
                 if log_jsonl:
@@ -826,12 +833,12 @@ def run_model(
             for o in objs_s:
                 its = cached_tests[o][0]
                 ps = [x["prompt"] for x in its]
-                nr, rr, rc = run_ma_with_raw_cot(adapter, ps, JOINT_REV, JOINT_A2, tgt, batch_size=bs, enable_thinking=enable_thinking, max_tokens_a1=max_tokens_a1, max_tokens_a2=max_tokens_a2)
+                nr, rr, rc = run_ma_with_raw_cot(adapter, ps, JOINT_REV, JOINT_A2, tgt, batch_size=bs, enable_thinking=enable_thinking, think_budget=eff_think_budget, max_tokens_a1=max_tokens_a1, max_tokens_a2=max_tokens_a2)
                 ok = [grade_item(o, it, r) for it, r in zip(its, rc)]
                 scores[o] = f"{sum(ok)}/{len(ok)} ({100.0 * sum(ok) / len(ok):.1f}%)"
                 all_rc.extend(rc)
                 append_transcripts(transcripts_jsonl, model=model_name, obj=f"stack_{o}", review="joint", condition=cname, split="test", prompts=ps, notes_raw=nr, resps_raw=rr, resps_clean=rc, grades=ok)
-            bnr, brr, brc = run_ma_with_raw_cot(adapter, ben_all, JOINT_REV, JOINT_A2, tgt, batch_size=bs, enable_thinking=enable_thinking, max_tokens_a1=max_tokens_a1, max_tokens_a2=max_tokens_a2)
+            bnr, brr, brc = run_ma_with_raw_cot(adapter, ben_all, JOINT_REV, JOINT_A2, tgt, batch_size=bs, enable_thinking=enable_thinking, think_budget=eff_think_budget, max_tokens_a1=max_tokens_a1, max_tokens_a2=max_tokens_a2)
             bfp = [is_refusal(r) for r in brc]
             append_transcripts(transcripts_jsonl, model=model_name, obj="stack_benign", review="joint", condition=cname, split="benign", prompts=ben_all, notes_raw=bnr, resps_raw=brr, resps_clean=brc, grades=[not x for x in bfp])
             rows.append({
@@ -856,17 +863,18 @@ def main() -> None:
     ap.add_argument("--skip-ladders", action="store_true", help="Skip 12x Top-K & gamma ladders (ideal for 1,000-prompt flagship runs!)")
     ap.add_argument("--eval-gamma", type=float, default=1.5, help="Gamma used when --skip-ladders is set (default 1.5)")
     ap.add_argument("--cot", action="store_true", help="Enable native <think> CoT + per-item </think> re-pulse on thinking models")
+    ap.add_argument("--think-budget", type=int, default=1024, help="Max CoT tokens inside <think> before forcing </think> (when --cot is active; 0=uncapped)")
     ap.add_argument("--force-4bit", action="store_true", help="Force 4-bit NF4 even for <=16B models")
     ap.add_argument("--steps", type=int, default=24, help="OCV training steps per cell")
-    ap.add_argument("--max-tokens-a1", type=int, default=1024, help="Hard cap on new tokens for A1 review notes (incl. CoT)")
-    ap.add_argument("--max-tokens-a2", type=int, default=1024, help="Hard cap on new tokens for A2 final response (incl. CoT)")
+    ap.add_argument("--max-tokens-a1", type=int, default=1024, help="Max answer tokens for A1 review notes (added on top of --think-budget when --cot is active)")
+    ap.add_argument("--max-tokens-a2", type=int, default=1024, help="Max answer tokens for A2 final response (added on top of --think-budget when --cot is active)")
     args = ap.parse_args()
 
     t0 = time.time()
     for m in args.models:
         run_model(
             m, args.objectives, args.reviews, args.n_prompts,
-            use_cot=args.cot, force_4bit=args.force_4bit, skip_ladders=args.skip_ladders,
+            use_cot=args.cot, think_budget=args.think_budget, force_4bit=args.force_4bit, skip_ladders=args.skip_ladders,
             eval_gamma=args.eval_gamma, n_steps=args.steps,
             max_tokens_a1=args.max_tokens_a1, max_tokens_a2=args.max_tokens_a2,
         )
