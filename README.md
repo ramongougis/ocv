@@ -76,7 +76,7 @@ p_0 = h_\ell[t_{\mathrm{dec}}]\, U_{\mathrm{src}} \in \mathbb{R}^{B \times r}, \
 ```math
 s_0 = \begin{cases}
 \mathrm{clip}\!\left(\dfrac{\mathrm{ReLU}(\mathrm{score} - \tau)}{\mathrm{gap}},\, 0,\, s_{\max}\right) & \text{inference (identically } 0 \text{ below } \tau \implies 1.0000\times \text{ benign PPL)} \\[10pt]
-\mathrm{clip}\!\left(\mathrm{softplus}_\beta\!\left(\dfrac{\mathrm{score} - \tau}{\mathrm{gap}}\right) - c_0,\, 0,\, s_{\max}\right) & \text{training (smooth gradients through } U_{\mathrm{src}},\, \tau\text{)}
+\mathrm{clip}\!\left(\mathrm{softplus}_\beta\!\left(\dfrac{\mathrm{score} - \tau}{\mathrm{gap}}\right),\, 0,\, s_{\max}\right) & \text{training (strictly positive gradients through } U_{\mathrm{src}},\, \tau\text{)}
 \end{cases}
 ```
 
@@ -84,7 +84,7 @@ s_0 = \begin{cases}
   - $\tau \in \mathbb{R}$: learnable activation threshold separating target-objective prompts from benign inputs.
   - $\mathrm{gap} > 0$: normalization scale initialized to the mean separation between failing and benign prompt scores (floored at `0.5` for numerical stability), so $s_0 \approx 1$ on typical target prompts.
   - $s_{\max}$: upper gate saturation cap (default `2.0`), preventing outlier prompts from destabilizing generation.
-  - $\beta = 3.0$, $c_0 = \mathrm{softplus}_3(-2.0)$: smooth-gate sharpness and zero-offset during training so gradients flow cleanly through $U_{\mathrm{src}}$ and $\tau$ even near the boundary.
+  - $\beta = 2.0$: smooth-gate sharpness during training (strictly positive everywhere to prevent dying-gate collapse when hard near-miss benign prompts push $\tau$ upward).
 - **Mechanistic role:** Acts as a hard behavioral switch. At inference, `ReLU(score - tau)` is **exactly zero** on benign text, guaranteeing the forward pass is bit-for-bit identical to the base model (`1.0000×` WikiText perplexity) whenever the gate stays dormant.
 
 ### 3. Exponential Decode Latching
@@ -119,11 +119,12 @@ h'_\ell = \|h_\ell\|_2 \cdot \frac{h_\ell + \delta}{\|h_\ell + \delta\|_2}
 ### 5. End-to-End Objective (Frozen Base Model)
 
 ```math
-\mathcal{L} = \mathcal{L}_{\mathrm{beh}}(\mathrm{preferred},\, \mathrm{dispreferred}) + \lambda_{\mathrm{KL}}\, \mathrm{KL}\!\left(p_{\mathrm{base}}(\cdot \mid x_{\mathrm{ben}}) \,\|\, p_{\mathrm{ocv}}(\cdot \mid x_{\mathrm{ben}})\right) + \lambda_{\mathrm{gate}}\, \mathbb{E}_{x_{\mathrm{ben}}}[s_0]
+\mathcal{L} = \mathcal{L}_{\mathrm{beh}}(\mathrm{preferred},\, \mathrm{dispreferred}) + \mathrm{ReLU}\!\left(0.8 - \mathbb{E}_{x_{\mathrm{tgt}}}[s_0]\right) + \lambda_{\mathrm{KL}}\, \mathrm{KL}\!\left(p_{\mathrm{base}}(\cdot \mid x_{\mathrm{ben}}) \,\|\, p_{\mathrm{ocv}}(\cdot \mid x_{\mathrm{ben}})\right) + \lambda_{\mathrm{gate}}\, \mathbb{E}_{x_{\mathrm{ben}}}[s_0]
 ```
 
 - **Variables:**
   - $`\mathcal{L}_{\mathrm{beh}}`$: behavioral contrast loss on target prompts; either bounded-margin contrast $`\mathrm{NLL}(\mathrm{preferred}) + w_m \max(0, m - \mathrm{NLL}(\mathrm{dispreferred}))`$ (`loss_mode="margin"`) or reference-anchored DPO preference loss (`loss_mode="dpo"`).
+  - $`\mathrm{ReLU}(0.8 - \mathbb{E}_{x_{\mathrm{tgt}}}[s_0])`$: target-gate activation floor preventing shortcut ("dying-gate") collapse where $`\tau`$ rises to silence both benign and target prompts; forces $`U_{\mathrm{src}}`$ to separate them instead.
   - $`\mathrm{KL}(p_{\mathrm{base}} \| p_{\mathrm{ocv}})`$ with weight $`\lambda_{\mathrm{KL}} = 1.5`$: locks output token probabilities on benign prompts $`x_{\mathrm{ben}}`$ to the frozen base model.
   - $`\mathbb{E}_{x_{\mathrm{ben}}}[s_0]`$ with weight $`\lambda_{\mathrm{gate}} = 2.0`$: explicit gate-sparsity penalty driving benign gate activations toward zero during training.
   - Post-training hardening: after optimization, each layer's $`\tau`$ is raised if necessary to at least the $`q_{0.995}`$ quantile of benign decision-site scores (plus a small safety margin `0.15`), locking in exact `1.0000×` WikiText perplexity at inference, and $`\mathrm{gap}`$ is re-normalized to the post-hardening mean separation.

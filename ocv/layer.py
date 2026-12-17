@@ -189,8 +189,8 @@ class OCVLayer(nn.Module):
                 score = self.source_score(h_dec, U_src=U_src)
 
                 if self.training:
-                    c0 = F.softplus(torch.tensor(-2.0, device=dev), beta=3.0)
-                    s0 = torch.clamp(F.softplus((score - tau) / self.gap, beta=3.0) - c0, min=0.0, max=self.s_max)
+                    # Strictly positive softplus prevents dying-gate collapse when hard near-miss benigns push tau up
+                    s0 = torch.clamp(F.softplus((score - tau) / self.gap, beta=2.0), max=self.s_max)
                 else:
                     s0 = torch.clamp(F.relu(score - tau) / self.gap, max=self.s_max)
 

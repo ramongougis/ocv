@@ -327,18 +327,22 @@ def train_ocv(
                 plen, g_ids, b_ids, ref_g, ref_b = tok_pairs[di]
                 if cfg.loss_mode == "dpo":
                     nll_g = _seq_nll(g_ids, plen)
+                    tg_vals = [m.last_gate_val.mean() for m in modules if m.last_gate_val is not None]
+                    tg_floor = F.relu(0.8 - (sum(tg_vals) / max(len(tg_vals), 1))) if tg_vals else 0.0
                     nll_b = _seq_nll(b_ids, plen)
-                    # Implicit DPO reward margin (negative NLL = log prob) + gentle NLL anchor
+                    # Implicit DPO reward margin (negative NLL = log prob) + gentle NLL anchor + target-gate floor
                     log_ratio_diff = (-(nll_g - ref_g)) - (-(nll_b - ref_b))
-                    loss_pair = (-F.logsigmoid(cfg.dpo_beta * log_ratio_diff) + 0.25 * nll_g) / k_d
+                    loss_pair = (-F.logsigmoid(cfg.dpo_beta * log_ratio_diff) + 0.25 * nll_g + tg_floor) / k_d
                     loss_pair.backward()
                     beh_val += float(loss_pair.item())
-                    del nll_g, nll_b, loss_pair
+                    del nll_g, nll_b, loss_pair, tg_vals, tg_floor
                 else:
                     lg = _seq_nll(g_ids, plen) / k_d
-                    lg.backward()
+                    tg_vals = [m.last_gate_val.mean() for m in modules if m.last_gate_val is not None]
+                    tg_floor = F.relu(0.8 - (sum(tg_vals) / max(len(tg_vals), 1))) / k_d if tg_vals else 0.0
+                    (lg + tg_floor).backward()
                     beh_val += float(lg.item())
-                    del lg
+                    del lg, tg_vals, tg_floor
                     lb_raw = _seq_nll(b_ids, plen)
                     lb = (cfg.margin_weight * F.relu(cfg.margin - lb_raw)) / k_d
                     if lb.requires_grad and float(lb.item()) > 0.0:
