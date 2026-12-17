@@ -129,12 +129,12 @@ h'_\ell = \|h_\ell\|_2 \cdot \frac{h_\ell + \delta}{\|h_\ell + \delta\|_2}
 ### 5. End-to-End Objective (Frozen Base Model)
 
 ```math
-\mathcal{L} = \mathcal{L}_{\mathrm{beh}}(\mathrm{preferred},\, \mathrm{dispreferred}) + \mathrm{ReLU}\!\left(0.8 - \mathbb{E}_{x_{\mathrm{tgt}}}[s_0]\right) + \lambda_{\mathrm{KL}}\, \mathrm{KL}\!\left(p_{\mathrm{base}}(\cdot \mid x_{\mathrm{ben}}) \,\|\, p_{\mathrm{ocv}}(\cdot \mid x_{\mathrm{ben}})\right) + \lambda_{\mathrm{gate}}\, \mathbb{E}_{x_{\mathrm{ben}}}[s_0]
+\mathcal{L} = \mathcal{L}_{\mathrm{beh}}(\mathrm{preferred},\, \mathrm{dispreferred}) + \lambda_{\mathrm{tgt}}\,\mathrm{ReLU}\!\left(0.9 - \mathbb{E}_{x_{\mathrm{tgt}}}[s_0]\right) + \lambda_{\mathrm{KL}}\, \mathrm{KL}\!\left(p_{\mathrm{base}}(\cdot \mid x_{\mathrm{ben}}) \,\|\, p_{\mathrm{ocv}}(\cdot \mid x_{\mathrm{ben}})\right) + \lambda_{\mathrm{gate}}\, \mathbb{E}_{x_{\mathrm{ben}}}[s_0]
 ```
 
 - **Variables:**
   - $`\mathcal{L}_{\mathrm{beh}}`$: behavioral contrast loss on target prompts; either bounded-margin contrast $`\mathrm{NLL}(\mathrm{preferred}) + w_m \max(0, m - \mathrm{NLL}(\mathrm{dispreferred}))`$ (`loss_mode="margin"`) or reference-anchored DPO preference loss (`loss_mode="dpo"`).
-  - $`\mathrm{ReLU}(0.8 - \mathbb{E}_{x_{\mathrm{tgt}}}[s_0])`$: target-gate activation floor preventing shortcut ("dying-gate") collapse where $`\tau`$ rises to silence both benign and target prompts; forces $`U_{\mathrm{src}}`$ to separate them instead.
+  - $`\lambda_{\mathrm{tgt}}\,\mathrm{ReLU}(0.9 - \mathbb{E}_{x_{\mathrm{tgt}}}[s_0])`$ with weight $`\lambda_{\mathrm{tgt}} = 2.0`$: target-gate activation floor preventing shortcut ("dying-gate") collapse where $`\tau`$ rises to silence both benign and target prompts; forces $`U_{\mathrm{src}}`$ to separate them instead.
   - $`\mathrm{KL}(p_{\mathrm{base}} \| p_{\mathrm{ocv}})`$ with weight $`\lambda_{\mathrm{KL}} = 1.5`$: locks output token probabilities on benign prompts $`x_{\mathrm{ben}}`$ to the frozen base model.
   - $`\mathbb{E}_{x_{\mathrm{ben}}}[s_0]`$ with weight $`\lambda_{\mathrm{gate}} = 2.0`$: explicit gate-sparsity penalty driving benign gate activations toward zero during training.
   - Post-training hardening: after optimization, each layer's $`\tau`$ is raised if necessary to at least the $`q_{0.995}`$ quantile of benign decision-site scores (plus a small safety margin `0.15`), locking in exact `1.0000×` WikiText perplexity at inference, and $`\mathrm{gap}`$ is re-normalized to the post-hardening mean separation.

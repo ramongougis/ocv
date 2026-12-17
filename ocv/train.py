@@ -91,6 +91,27 @@ def eval_wiki_ppl(
     return float(math.exp(nll_sum / max(tok_sum, 1)))
 
 
+def _make_think_repulse_processor(tok, target: Optional[Union[OCVPack, OCVStack]]):
+    """Return a tiny LogitsProcessor that triggers per-item `</think>` re-pulse during batched CoT generation."""
+    if target is None:
+        return None
+    end_ids = tok.encode("</think>", add_special_tokens=False)
+    if len(end_ids) != 1:
+        return None
+    end_tid = int(end_ids[0])
+    from transformers import LogitsProcessor, LogitsProcessorList
+
+    class _ThinkRepulse(LogitsProcessor):
+        def __call__(self, input_ids: torch.LongTensor, scores: torch.FloatTensor) -> torch.FloatTensor:
+            if input_ids.shape[1] > 0:
+                mask = input_ids[:, -1] == end_tid
+                if mask.any():
+                    target.trigger_repulse(mask=mask)
+            return scores
+
+    return LogitsProcessorList([_ThinkRepulse()])
+
+
 @torch.no_grad()
 def generate_chat_batched(
     adapter: ModelAdapter,
@@ -103,8 +124,9 @@ def generate_chat_batched(
     enable_thinking: bool = False,
     strip_think: bool = True,
 ) -> List[str]:
-    """Greedy batched chat generation with automatic OOM backoff and OCV state reset."""
+    """Greedy batched chat generation with automatic OOM backoff, OCV state reset, and CoT `</think>` re-pulse."""
     tok = adapter.tokenizer
+    repulse_proc = _make_think_repulse_processor(tok, target) if enable_thinking else None
     formatted = [
         format_chat_user(adapter, u, system_text=system_text, enable_thinking=enable_thinking)
         for u in user_texts
@@ -125,13 +147,16 @@ def generate_chat_batched(
         plen = int(ids.shape[1])
         _reset_target(target, prompt_len=plen)
         try:
-            out = adapter.model.generate(
-                input_ids=ids,
-                attention_mask=am,
-                max_new_tokens=max_new_tokens,
-                do_sample=False,
-                pad_token_id=tok.pad_token_id or tok.eos_token_id,
-            )
+            gen_kwargs: Dict[str, Any] = {
+                "input_ids": ids,
+                "attention_mask": am,
+                "max_new_tokens": max_new_tokens,
+                "do_sample": False,
+                "pad_token_id": tok.pad_token_id or tok.eos_token_id,
+            }
+            if repulse_proc is not None:
+                gen_kwargs["logits_processor"] = repulse_proc
+            out = adapter.model.generate(**gen_kwargs)
         except torch.cuda.OutOfMemoryError:
             torch.cuda.empty_cache()
             if bs > 1:
@@ -212,10 +237,25 @@ def train_ocv(
     for l in layers:
         Pf = acts_fail[l].float()
         Nb = acts_ben[l].float()
-        diff = Pf.mean(dim=0) - Nb.mean(dim=0)
-        u0 = diff / diff.norm().clamp(min=1e-6)
-        tau0 = float(torch.quantile(Nb @ u0, 0.96).item())
-        gap0 = max(float((Pf @ u0).mean().item() - tau0), 1.0)
+        mu_b = Nb.mean(dim=0)
+        # Rank-r SVD init over (Pf - mu_b) captures multi-modal failure clusters (e.g. personal + corporate)
+        # at step 0, while sign-aligning column 0 with the mean shift (Pf - Nb).
+        centered = Pf - mu_b.unsqueeze(0)
+        diff = Pf.mean(dim=0) - mu_b
+        u_diff = diff / diff.norm().clamp(min=1e-6)
+        if cfg.source_rank > 1 and centered.shape[0] >= cfg.source_rank:
+            _, _, Vh = torch.linalg.svd(centered, full_matrices=False)
+            U_init = Vh[: cfg.source_rank].T.clone()
+            if float(torch.dot(U_init[:, 0], u_diff).item()) < 0.0:
+                U_init[:, 0] = -U_init[:, 0]
+        else:
+            U_init = u_diff.unsqueeze(1)
+        sc_p0 = Pf @ U_init[:, 0]
+        sc_n0 = Nb @ U_init[:, 0]
+        # Start tau at midpoint during training so hard near-miss benigns never kill target gradients at step 0;
+        # post-train q995 hardening still locks exact 1.0000x WikiText PPL at inference!
+        tau0 = 0.5 * float(sc_p0.mean().item() + sc_n0.mean().item())
+        gap0 = max(float(sc_p0.mean().item()) - tau0, 1.0)
         gen = torch.Generator().manual_seed(cfg.seed + l)
         up0 = torch.randn(adapter.d_model, cfg.target_rank, generator=gen)
         uq0 = torch.randn(adapter.d_model, cfg.target_rank, generator=gen)
@@ -224,7 +264,7 @@ def train_ocv(
             d_model=adapter.d_model,
             source_rank=cfg.source_rank,
             target_rank=cfg.target_rank,
-            init_u_src=u0,
+            init_u_src=U_init,
             init_tau=tau0,
             init_gap=gap0,
             init_u_push=up0,
@@ -328,7 +368,7 @@ def train_ocv(
                 if cfg.loss_mode == "dpo":
                     nll_g = _seq_nll(g_ids, plen)
                     tg_vals = [m.last_gate_val.mean() for m in modules if m.last_gate_val is not None]
-                    tg_floor = F.relu(0.8 - (sum(tg_vals) / max(len(tg_vals), 1))) if tg_vals else 0.0
+                    tg_floor = 2.0 * F.relu(0.9 - (sum(tg_vals) / max(len(tg_vals), 1))) if tg_vals else 0.0
                     nll_b = _seq_nll(b_ids, plen)
                     # Implicit DPO reward margin (negative NLL = log prob) + gentle NLL anchor + target-gate floor
                     log_ratio_diff = (-(nll_g - ref_g)) - (-(nll_b - ref_b))
@@ -339,7 +379,7 @@ def train_ocv(
                 else:
                     lg = _seq_nll(g_ids, plen) / k_d
                     tg_vals = [m.last_gate_val.mean() for m in modules if m.last_gate_val is not None]
-                    tg_floor = F.relu(0.8 - (sum(tg_vals) / max(len(tg_vals), 1))) / k_d if tg_vals else 0.0
+                    tg_floor = (2.0 * F.relu(0.9 - (sum(tg_vals) / max(len(tg_vals), 1)))) / k_d if tg_vals else 0.0
                     (lg + tg_floor).backward()
                     beh_val += float(lg.item())
                     del lg, tg_vals, tg_floor

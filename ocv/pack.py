@@ -47,9 +47,9 @@ class OCVPack:
         for m in self.layers:
             m.reset_state(prompt_len=prompt_len)
 
-    def trigger_repulse(self) -> None:
+    def trigger_repulse(self, mask: Optional[torch.Tensor] = None) -> None:
         for m in self.layers:
-            m.trigger_repulse()
+            m.trigger_repulse(mask=mask)
 
     def set_gamma_scale(self, scale: float, *, prefill_scale: Optional[float] = None) -> "OCVPack":
         for m in self.layers:
@@ -192,9 +192,9 @@ class OCVStack:
         for p in self.packs:
             p.reset_state(prompt_len=prompt_len)
 
-    def trigger_repulse(self) -> None:
+    def trigger_repulse(self, mask: Optional[torch.Tensor] = None) -> None:
         for p in self.packs:
-            p.trigger_repulse()
+            p.trigger_repulse(mask=mask)
 
     def __enter__(self) -> "OCVStack":
         return self

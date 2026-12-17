@@ -12,3 +12,4 @@ results/*.json
 .pytest_cache/
 .DS_Store
 Thumbs.db
+runpod_setup.sh

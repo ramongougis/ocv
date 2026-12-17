@@ -80,8 +80,12 @@ class OCVLayer(nn.Module):
         # Source detector subspace U_src [d, source_rank]
         u_src = torch.randn(d_model, source_rank, dtype=torch.float32) * 0.05
         if init_u_src is not None:
-            v0 = init_u_src.float().reshape(-1)
-            u_src[:, 0] = v0 / v0.norm().clamp(min=1e-6)
+            u_in = init_u_src.float()
+            if u_in.dim() == 1:
+                u_src[:, 0] = u_in / u_in.norm().clamp(min=1e-6)
+            else:
+                k_in = min(source_rank, int(u_in.shape[1]))
+                u_src[:, :k_in] = _orthonormalize_columns(u_in[:, :k_in])
         self.U_src = nn.Parameter(u_src)
 
         # Learnable secondary-rank weights (initialized gently at 0.35)
@@ -119,21 +123,31 @@ class OCVLayer(nn.Module):
         # Runtime hook state (not persisted)
         self._handle = None
         self._latched: Optional[torch.Tensor] = None
-        self._decode_step: int = 0
+        self._decode_steps: Optional[torch.Tensor] = None
         self._prompt_len: Optional[int] = None
         self.last_gate_val: Optional[torch.Tensor] = None
 
     def reset_state(self, prompt_len: Optional[int] = None) -> None:
         self._latched = None
-        self._decode_step = 0
+        self._decode_steps = None
         self._prompt_len = prompt_len
         self.last_gate_val = None
 
-    def trigger_repulse(self) -> None:
-        """Reset decode decay counter at `</think>` boundary so final answers receive fresh steering."""
-        if self._latched is not None:
-            self._decode_step = 0
+    def trigger_repulse(self, mask: Optional[torch.Tensor] = None) -> None:
+        """Reset decode decay counter at `</think>` boundary (per-item mask supported for batched CoT)."""
+        if self._latched is None:
+            return
+        if self._decode_steps is None:
+            self._decode_steps = torch.zeros_like(self._latched)
+        if mask is None:
+            self._decode_steps.zero_()
             self._latched = (self._latched * self.repulse_scale).clamp(max=self.s_max * self.repulse_scale)
+        else:
+            m = mask.to(self._latched.device, dtype=torch.bool)
+            if m.any():
+                self._decode_steps = torch.where(m, torch.zeros_like(self._decode_steps), self._decode_steps)
+                scaled = (self._latched * self.repulse_scale).clamp(max=self.s_max * self.repulse_scale)
+                self._latched = torch.where(m, scaled, self._latched)
 
     def normalized_geometry(self) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
         """Return orthonormal `(U_src, U_push, U_pull)` on this module's device."""
@@ -179,7 +193,6 @@ class OCVLayer(nn.Module):
             ) * self.gamma_scale
 
             if T > 1:
-                self._decode_step = 0
                 pos_idx = (
                     (self._prompt_len - 1)
                     if (self._prompt_len is not None and 1 <= self._prompt_len < T)
@@ -196,6 +209,7 @@ class OCVLayer(nn.Module):
 
                 self.last_gate_val = s0
                 self._latched = s0.detach()
+                self._decode_steps = torch.zeros_like(self._latched)
 
                 ens = torch.zeros((B, T), device=dev, dtype=torch.float32)
                 if self._prompt_len is not None and 1 <= self._prompt_len < T:
@@ -208,8 +222,10 @@ class OCVLayer(nn.Module):
             else:
                 if self._latched is None or self._latched.shape[0] != B:
                     return out
-                self._decode_step += 1
-                s_k = self._latched.to(dev) * (self.decode_decay ** self._decode_step)
+                if self._decode_steps is None or self._decode_steps.shape[0] != B:
+                    self._decode_steps = torch.zeros_like(self._latched)
+                self._decode_steps = self._decode_steps + 1.0
+                s_k = self._latched.to(dev) * (self.decode_decay ** self._decode_steps.to(dev))
                 s_k = torch.where(s_k > 1e-3, s_k, torch.zeros_like(s_k))
                 ens = s_k.unsqueeze(1)
 
