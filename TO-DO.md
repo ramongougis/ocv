@@ -4,7 +4,7 @@
 
 - [x] **OCV-1. End-to-End Smoke Test (`Qwen/Qwen3-4B`, 4-bit):**
   - Verified `scripts/smoke_test.py` (`480.19 KB` `.safetensors`, SHA-256 `e190bcfe3bb6410d`, `221.3s` train, `1.0000×` WikiText PPL, `0/4` benign FP, `8/14 → 10/14` unseen lift at `2.5×` gamma, native token decode `Sadly / because / -Certainly`, plus post-hardening `gap` re-normalization fix in `ocv/train.py`).
-- [x] **OCV-2. Probability-Weighted Native-Vocabulary `Top-K` Asymptotic Sweep (`K ∈ {1..2048}` + Gamma Ladder):**
+- [x] **OCV-2. Probability-Weighted Native-Vocabulary `Top-K` Asymptotic Sweep on Deception Refusal Behavior (`K ∈ {1..2048}` + Gamma Ladder):**
   - Completed `scripts/run_ocv2_topk_sweep.py` (`results/ocv2_prob_weighted_topk_qwen3_4b.md`): Base `17/24 (70.8%)` → Continuous `OCVPack` (`480.2 KB`) `22/24 (91.7%)` at `1.0×` and **`23/24 (95.8%, +6/−0, p=0.0312)`** at `1.5×` & `2.5×` (`0/8` hard near-miss benign FP, `1.0000×` PPL, `rep5=0.0`). Native-vocab `Top-K` converged monotonically (`cos(v_tgt): 0.191 → 0.757`, regressions `−2 → −1 → 0` from `K≥32`), matching `22/24` at `K=256/2048` and **`23/24 (95.8%, p=0.0312)`** at `K=2048 @ 1.5×`.
 
 ## Phase 2: Maximizing OCV Performance (Core Research Frontier)

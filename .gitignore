@@ -9,7 +9,6 @@ venv/
 *.pth
 *.safetensors
 results/*.json
-results/*.md
 .pytest_cache/
 .DS_Store
 Thumbs.db
