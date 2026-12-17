@@ -1,4 +1,4 @@
-# ocv — Objective Concept Vectors
+# ocv: Objective Concept Vectors
 
 **Objective Concept Vectors (OCVs)** are differentiable, decision site-gated residual stream steering packs learned end-to-end on frozen language models from behavioral prompt pairs alone. Specify prompts regarding a behavioral trait you wish to instill upon a model, as well as pass/fail conditions for each of their responses, and OCVs are distilled to optimize the desired behavior.
 
@@ -56,7 +56,7 @@ s(t_{\mathrm{dec}}) = \eta_{\mathrm{prefill}}\, s_0, \qquad s(t_{\mathrm{dec}} +
 - **Variables:**
   - $s_0$: scalar gate strength latched once at the decision site $t_{\mathrm{dec}}$.
   - $\eta_{\mathrm{prefill}}$: prefill multiplier (default `1.0`; lowered to `~0.65` at high $\gamma \ge 2.0$ to prevent 1–2 token opening-word clipping without weakening decode steering).
-  - $\rho$: per-token exponential decay factor (default **`0.90`**). Setting $\rho = 0.90$ keeps steering active across the critical opening ~`10–25` commitment tokens ($\rho^{10} \approx 0.35$, $\rho^{20} \approx 0.12$) — long enough to steer the model's framing and initial response trajectory — before naturally decaying to zero ($\rho^{66} < 10^{-3}$) so long-form syntax and fluency are never degraded. For Chain-of-Thought (`<think>...</think>`) models, an optional `trigger_repulse()` call resets $k \leftarrow 0$ at `</think>` so the final answer receives fresh steering after internal reasoning.
+  - $\rho$: per-token exponential decay factor (default **`0.90`**). Setting $\rho = 0.90$ keeps steering active across the critical opening ~`10–25` commitment tokens ($\rho^{10} \approx 0.35$, $\rho^{20} \approx 0.12$), long enough to steer the model's framing and initial response trajectory, before naturally decaying to zero ($\rho^{66} < 10^{-3}$) so long-form syntax and fluency are never degraded. For Chain-of-Thought (`<think>...</think>`) models, an optional `trigger_repulse()` call resets $k \leftarrow 0$ at `</think>` so the final answer receives fresh steering after internal reasoning.
 - **Mechanistic role:** Decouples *when to fire* (computed once at the clean pre-verbal decision boundary) from *how long to steer*, preventing mid-sentence re-triggering or drift on generated tokens.
 
 ### 4. Factorized Push/Pull Targeting & Norm-Preserving Angular Retraction
