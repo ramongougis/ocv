@@ -60,6 +60,7 @@ class TrainConfig:
     benign_quantile: float = 0.995
     tau_margin: float = 0.15
     decode_decay: float = 0.90
+    repulse_scale: float = 1.0
     max_prompt_tokens: int = 280
     max_total_tokens: int = 340
     max_resp_chars: int = 140
@@ -272,6 +273,7 @@ def train_ocv(
             init_alpha=init_alpha,
             gamma_max_disp=gamma_cap,
             decode_decay=cfg.decode_decay,
+            repulse_scale=cfg.repulse_scale,
         ).to(dev)
         modules.append(m)
 

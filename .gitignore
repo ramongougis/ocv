@@ -12,5 +12,6 @@ results/*.json
 .pytest_cache/
 .DS_Store
 Thumbs.db
+ocv_alignment_theory.pdf
 runpod_setup.sh
 runpod_setup.ps1
