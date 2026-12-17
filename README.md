@@ -8,8 +8,6 @@ Furthermore, native vocabulary top-K decoding can be performed to translate thes
 
 Works with any open-source or weight-available model and uses Qwen3-4B by default. 
 
----
-
 ## Mathematical Formulation
 
 An OCV pack operates across a contiguous band of decoder layers $\ell \in \mathcal{L}$ (by default `47%–78%` of model depth, so layers 17-28 in a 36-layer model). 
