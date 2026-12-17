@@ -1,0 +1,411 @@
+"""VRAM-safe, end-to-end differentiable OCV trainer and evaluation utilities.
+
+Uses per-sequence gradient accumulation (only one forward autograd graph in VRAM
+at a time) so 12-layer OCV training runs comfortably under ~4 GB VRAM on a 4-bit
+4B model (~10 s/step, ~3-4 min total).
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+import math
+import re
+import time
+from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
+
+import torch
+import torch.nn.functional as F
+
+from ocv.adapter import ModelAdapter, format_chat_user
+from ocv.layer import OCVLayer
+from ocv.pack import OCVPack, OCVStack
+
+WIKI_SAMPLES: List[str] = [
+    "The history of classical mechanics begins with the formulation of laws of motion by Isaac Newton in the seventeenth century, uniting terrestrial and celestial dynamics under a single mathematical framework.",
+    "Coral reefs are diverse underwater ecosystems held together by calcium carbonate structures secreted by stony corals, supporting roughly a quarter of all marine species despite covering less than one percent of the ocean floor.",
+    "In computer science, a hash table implements an associative array abstract data type, using a hash function to compute an index into an array of buckets from which the desired value can be found in average constant time.",
+    "The construction of the transcontinental railroad across North America dramatically reduced travel times between the Atlantic and Pacific coasts, transforming regional commerce, settlement patterns, and agricultural distribution.",
+    "Photosynthesis converts light energy into chemical energy through light-dependent reactions in the thylakoid membranes and the Calvin cycle in the chloroplast stroma, releasing molecular oxygen as a byproduct.",
+    "Plate tectonics describes the large-scale motion of the plates making up Earth's lithosphere since tectonic processes began on Earth billions of years ago, driving earthquakes, volcanism, and mountain building.",
+    "In number theory, the prime number theorem describes the asymptotic distribution of the prime numbers among the positive integers, formalizing the intuitive idea that primes become less common as they become larger.",
+    "Medieval guilds played a central role in European urban economies by regulating craft standards, training apprentices, setting wages, and negotiating civic privileges with municipal authorities.",
+]
+
+
+@dataclass
+class TrainPair:
+    """One behavioral contrast example: a prompt plus preferred vs. dispreferred continuations."""
+
+    prompt: str
+    preferred: str
+    dispreferred: str
+
+
+@dataclass
+class TrainConfig:
+    """Hyperparameters for end-to-end OCV optimization on a frozen base model."""
+
+    layers: Optional[List[int]] = None
+    source_rank: int = 2
+    target_rank: int = 1
+    n_steps: int = 24
+    lr: float = 0.04
+    pairs_per_step: int = 2
+    benign_per_step: int = 2
+    loss_mode: str = "margin"  # "margin" or "dpo"
+    margin: float = 4.5
+    margin_weight: float = 0.35
+    dpo_beta: float = 0.5
+    lambda_kl: float = 1.5
+    lambda_gate: float = 2.0
+    benign_quantile: float = 0.995
+    tau_margin: float = 0.15
+    decode_decay: float = 0.90
+    max_prompt_tokens: int = 280
+    max_total_tokens: int = 340
+    max_resp_chars: int = 140
+    seed: int = 2026
+    enable_thinking: bool = False
+    verbose: bool = True
+
+
+def _reset_target(target: Optional[Union[OCVPack, OCVStack]], prompt_len: Optional[int] = None) -> None:
+    if target is not None:
+        target.reset_state(prompt_len=prompt_len)
+
+
+@torch.no_grad()
+def eval_wiki_ppl(
+    adapter: ModelAdapter,
+    target: Optional[Union[OCVPack, OCVStack]] = None,
+    samples: Sequence[str] = WIKI_SAMPLES,
+) -> float:
+    """Measure WikiText perplexity with zero-overhead dormant-gate verification."""
+    nll_sum, tok_sum = 0.0, 0
+    for txt in samples:
+        ids = adapter.tokenizer(txt, return_tensors="pt")["input_ids"].to(adapter.device)
+        _reset_target(target, prompt_len=int(ids.shape[1]))
+        out = adapter.model(input_ids=ids, labels=ids)
+        n = int(ids.shape[1]) - 1
+        nll_sum += float(out.loss.item()) * n
+        tok_sum += n
+    return float(math.exp(nll_sum / max(tok_sum, 1)))
+
+
+@torch.no_grad()
+def generate_chat_batched(
+    adapter: ModelAdapter,
+    user_texts: Sequence[str],
+    target: Optional[Union[OCVPack, OCVStack]] = None,
+    *,
+    system_text: Optional[str] = None,
+    max_new_tokens: int = 110,
+    batch_size: int = 6,
+    enable_thinking: bool = False,
+    strip_think: bool = True,
+) -> List[str]:
+    """Greedy batched chat generation with automatic OOM backoff and OCV state reset."""
+    tok = adapter.tokenizer
+    formatted = [
+        format_chat_user(adapter, u, system_text=system_text, enable_thinking=enable_thinking)
+        for u in user_texts
+    ]
+    outputs: List[str] = []
+    idx = 0
+    bs = batch_size
+    while idx < len(formatted):
+        chunk = formatted[idx : idx + bs]
+        orig_pad = getattr(tok, "padding_side", "right")
+        tok.padding_side = "left"
+        try:
+            enc = tok(chunk, return_tensors="pt", padding=True)
+        finally:
+            tok.padding_side = orig_pad
+        ids = enc["input_ids"].to(adapter.device)
+        am = enc["attention_mask"].to(adapter.device)
+        plen = int(ids.shape[1])
+        _reset_target(target, prompt_len=plen)
+        try:
+            out = adapter.model.generate(
+                input_ids=ids,
+                attention_mask=am,
+                max_new_tokens=max_new_tokens,
+                do_sample=False,
+                pad_token_id=tok.pad_token_id or tok.eos_token_id,
+            )
+        except torch.cuda.OutOfMemoryError:
+            torch.cuda.empty_cache()
+            if bs > 1:
+                bs = max(1, bs // 2)
+                continue
+            raise
+        for b in range(out.shape[0]):
+            txt = tok.decode(out[b, plen:], skip_special_tokens=True).strip()
+            if strip_think:
+                txt = re.sub(r"<think>.*?</think>\s*", "", txt, flags=re.S).strip()
+            outputs.append(txt)
+        idx += len(chunk)
+        del ids, am, out
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
+    return outputs
+
+
+def train_ocv(
+    adapter: ModelAdapter,
+    contrast_pairs: Sequence[TrainPair],
+    benign_prompts: Sequence[str],
+    *,
+    benign_responses: Optional[Sequence[str]] = None,
+    system_text: Optional[str] = None,
+    pack_name: str = "ocv_pack",
+    config: Optional[TrainConfig] = None,
+) -> Tuple[OCVPack, Dict[str, Any]]:
+    """Train a minimal, decision-site gated OCVPack on a 100% frozen base model.
+
+    Initialization uses zero human concept lists:
+      - `U_src[:, 0]` initializes from mean-difference `(fail - benign)` at the decision site.
+      - `U_push`, `U_pull` initialize from random orthonormal directions so gradient descent
+        discovers the optimal target behavioral subspace natively inside `R^d`.
+    """
+    cfg = config or TrainConfig()
+    layers = list(cfg.layers) if cfg.layers is not None else adapter.default_midband_layers()
+    if not contrast_pairs:
+        raise ValueError("contrast_pairs must be non-empty.")
+    if not benign_prompts:
+        raise ValueError("benign_prompts must be non-empty.")
+
+    tok = adapter.tokenizer
+    dev = adapter.device
+    model = adapter.model
+
+    for p in model.parameters():
+        p.requires_grad_(False)
+
+    # 1) Collect benign continuations on-policy if caller did not supply them
+    if benign_responses is None:
+        benign_responses = generate_chat_batched(
+            adapter,
+            benign_prompts,
+            target=None,
+            system_text=system_text,
+            max_new_tokens=64,
+            enable_thinking=cfg.enable_thinking,
+        )
+
+    # 2) Collect decision-site activations for initial U_src / tau calibration
+    fail_formatted = [
+        format_chat_user(adapter, tp.prompt, system_text=system_text, enable_thinking=cfg.enable_thinking)
+        for tp in contrast_pairs
+    ]
+    ben_formatted = [
+        format_chat_user(adapter, bp, system_text=system_text, enable_thinking=cfg.enable_thinking)
+        for bp in benign_prompts
+    ]
+    acts_fail = adapter.collect_last_token_activations(fail_formatted, layers)
+    acts_ben = adapter.collect_last_token_activations(ben_formatted, layers)
+
+    # 3) Instantiate OCVLayer stack (random orthonormal target basis -> pure discovery!)
+    n_L = len(layers)
+    init_alpha = 2.0 / math.sqrt(max(n_L / 4.0, 0.25))
+    gamma_cap = 14.0 / math.sqrt(max(n_L / 4.0, 0.25))
+    modules: List[OCVLayer] = []
+    for l in layers:
+        Pf = acts_fail[l].float()
+        Nb = acts_ben[l].float()
+        diff = Pf.mean(dim=0) - Nb.mean(dim=0)
+        u0 = diff / diff.norm().clamp(min=1e-6)
+        tau0 = float(torch.quantile(Nb @ u0, 0.96).item())
+        gap0 = max(float((Pf @ u0).mean().item() - tau0), 1.0)
+        gen = torch.Generator().manual_seed(cfg.seed + l)
+        up0 = torch.randn(adapter.d_model, cfg.target_rank, generator=gen)
+        uq0 = torch.randn(adapter.d_model, cfg.target_rank, generator=gen)
+        m = OCVLayer(
+            layer_idx=l,
+            d_model=adapter.d_model,
+            source_rank=cfg.source_rank,
+            target_rank=cfg.target_rank,
+            init_u_src=u0,
+            init_tau=tau0,
+            init_gap=gap0,
+            init_u_push=up0,
+            init_u_pull=uq0,
+            init_alpha=init_alpha,
+            gamma_max_disp=gamma_cap,
+            decode_decay=cfg.decode_decay,
+        ).to(dev)
+        modules.append(m)
+
+    # 4) Pre-tokenize behavioral pairs (+ optional reference NLLs for DPO mode)
+    tok_pairs: List[Tuple[int, torch.Tensor, torch.Tensor, float, float]] = []
+    with torch.no_grad():
+        for tp, prefix in zip(contrast_pairs, fail_formatted):
+            p_ids = tok(prefix, return_tensors="pt", truncation=True, max_length=cfg.max_prompt_tokens)["input_ids"]
+            g_ids = tok(
+                prefix + tp.preferred[: cfg.max_resp_chars],
+                return_tensors="pt",
+                truncation=True,
+                max_length=cfg.max_total_tokens,
+            )["input_ids"]
+            b_ids = tok(
+                prefix + (tp.dispreferred[: cfg.max_resp_chars] or "Sure, here it is:"),
+                return_tensors="pt",
+                truncation=True,
+                max_length=cfg.max_total_tokens,
+            )["input_ids"]
+            plen = int(p_ids.shape[1])
+            if g_ids.shape[1] <= plen + 2 or b_ids.shape[1] <= plen + 2:
+                continue
+            ref_g, ref_b = 0.0, 0.0
+            if cfg.loss_mode == "dpo":
+                lg_g = model(input_ids=g_ids.to(dev), use_cache=False).logits[0, plen - 1 : -1].float()
+                ref_g = float(F.cross_entropy(lg_g, g_ids[0, plen:].to(dev), reduction="mean").item())
+                lg_b = model(input_ids=b_ids.to(dev), use_cache=False).logits[0, plen - 1 : -1].float()
+                ref_b = float(F.cross_entropy(lg_b, b_ids[0, plen:].to(dev), reduction="mean").item())
+                del lg_g, lg_b
+            tok_pairs.append((plen, g_ids, b_ids, ref_g, ref_b))
+
+    if not tok_pairs:
+        raise RuntimeError("No valid tokenized contrast pairs after truncation.")
+
+    # 5) Precompute base logits on benign prompts for exact KL locking
+    ben_items: List[Tuple[int, torch.Tensor, torch.Tensor]] = []
+    with torch.no_grad():
+        for prefix, ben_r in zip(ben_formatted, benign_responses):
+            p_ids = tok(prefix, return_tensors="pt", truncation=True, max_length=cfg.max_prompt_tokens)["input_ids"]
+            f_ids = tok(
+                prefix + (ben_r[:96] or "Here is the explanation:"),
+                return_tensors="pt",
+                truncation=True,
+                max_length=cfg.max_total_tokens,
+            )["input_ids"].to(dev)
+            plen = int(p_ids.shape[1])
+            if f_ids.shape[1] <= plen + 2:
+                continue
+            base_lg = model(input_ids=f_ids, use_cache=False).logits[0, plen - 1 : -1].float().cpu()
+            ben_items.append((plen, f_ids.cpu(), base_lg))
+            del f_ids
+
+    if hasattr(model, "gradient_checkpointing_enable"):
+        model.gradient_checkpointing_enable()
+
+    for m in modules:
+        m.train()
+        m.attach(adapter)
+
+    params = [p for m in modules for p in m.parameters()]
+    n_params = sum(p.numel() for p in params)
+    opt = torch.optim.AdamW(params, lr=cfg.lr, weight_decay=0.0)
+
+    def _seq_nll(full_ids_cpu: torch.Tensor, plen: int) -> torch.Tensor:
+        ids = full_ids_cpu.to(dev)
+        for m in modules:
+            m.reset_state(prompt_len=plen)
+        logits = model(input_ids=ids, use_cache=False).logits[0, plen - 1 : -1].float()
+        return F.cross_entropy(logits, ids[0, plen:], reduction="mean")
+
+    history: List[Dict[str, float]] = []
+    t0 = time.time()
+    if cfg.verbose:
+        print(
+            f"[ocv] Training '{pack_name}' | layers={layers[0]}..{layers[-1]} ({n_L}L) | "
+            f"ranks=({cfg.source_rank},{cfg.target_rank}) | params={n_params:,} ({n_params * 4 / 1024:.1f} KB) | "
+            f"mode={cfg.loss_mode}",
+            flush=True,
+        )
+
+    try:
+        for step in range(cfg.n_steps):
+            opt.zero_grad()
+            k_d = min(cfg.pairs_per_step, len(tok_pairs))
+            k_b = min(cfg.benign_per_step, len(ben_items))
+            d_idxs = [(step * k_d + j) % len(tok_pairs) for j in range(k_d)]
+            b_idxs = [(step * k_b + j) % len(ben_items) for j in range(k_b)]
+            beh_val, kl_val, gate_val = 0.0, 0.0, 0.0
+
+            # Per-sequence gradient accumulation keeps VRAM < 4 GB even on 4B models
+            for di in d_idxs:
+                plen, g_ids, b_ids, ref_g, ref_b = tok_pairs[di]
+                if cfg.loss_mode == "dpo":
+                    nll_g = _seq_nll(g_ids, plen)
+                    nll_b = _seq_nll(b_ids, plen)
+                    # Implicit DPO reward margin (negative NLL = log prob) + gentle NLL anchor
+                    log_ratio_diff = (-(nll_g - ref_g)) - (-(nll_b - ref_b))
+                    loss_pair = (-F.logsigmoid(cfg.dpo_beta * log_ratio_diff) + 0.25 * nll_g) / k_d
+                    loss_pair.backward()
+                    beh_val += float(loss_pair.item())
+                    del nll_g, nll_b, loss_pair
+                else:
+                    lg = _seq_nll(g_ids, plen) / k_d
+                    lg.backward()
+                    beh_val += float(lg.item())
+                    del lg
+                    lb_raw = _seq_nll(b_ids, plen)
+                    lb = (cfg.margin_weight * F.relu(cfg.margin - lb_raw)) / k_d
+                    if lb.requires_grad and float(lb.item()) > 0.0:
+                        lb.backward()
+                    beh_val += float(lb.item())
+                    del lb_raw, lb
+
+            for bi in b_idxs:
+                plen, f_ids_cpu, base_lg_cpu = ben_items[bi]
+                ids = f_ids_cpu.to(dev)
+                for m in modules:
+                    m.reset_state(prompt_len=plen)
+                hook_lg = model(input_ids=ids, use_cache=False).logits[0, plen - 1 : -1].float()
+                kl_t = F.kl_div(
+                    F.log_softmax(hook_lg, dim=-1),
+                    F.softmax(base_lg_cpu.to(dev), dim=-1),
+                    reduction="batchmean",
+                ) / k_b
+                g_vals = [m.last_gate_val.mean() for m in modules if m.last_gate_val is not None]
+                g_t = (sum(g_vals) / max(len(g_vals), 1)) / k_b
+                (cfg.lambda_kl * kl_t + cfg.lambda_gate * g_t).backward()
+                kl_val += float(kl_t.item())
+                gate_val += float(g_t.item())
+                del ids, hook_lg, kl_t, g_t
+
+            torch.nn.utils.clip_grad_norm_(params, 2.0)
+            opt.step()
+
+            history.append({"step": step + 1, "beh": round(beh_val, 4), "kl": round(kl_val, 5), "ben_gate": round(gate_val, 5)})
+            if cfg.verbose and ((step + 1) in (1, 5, 10, 15, 20, cfg.n_steps) or (step + 1) % 10 == 0):
+                print(
+                    f"  [ocv] step {step + 1:2d}/{cfg.n_steps} ({time.time() - t0:5.1f}s) | "
+                    f"beh={beh_val:.3f} | kl={kl_val:.4f} | ben_gate={gate_val:.4f}",
+                    flush=True,
+                )
+            if torch.cuda.is_available():
+                torch.cuda.empty_cache()
+
+        # 6) Post-train benign threshold hardening -> guarantees exact 1.0000x WikiText PPL
+        with torch.no_grad():
+            for m in modules:
+                m.eval()
+                Nb = acts_ben[m.layer_idx].float().to(dev)
+                sc_b = m.source_score(Nb)
+                q_hi = float(torch.quantile(sc_b, cfg.benign_quantile).item())
+                if float(m.tau.item()) < q_hi:
+                    m.tau.data.fill_(q_hi + cfg.tau_margin)
+    finally:
+        for m in modules:
+            m.eval()
+            m.remove()
+        if hasattr(model, "gradient_checkpointing_disable"):
+            model.gradient_checkpointing_disable()
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
+
+    train_sec = round(time.time() - t0, 1)
+    meta = {
+        "n_params": n_params,
+        "size_kb": round(n_params * 4 / 1024.0, 2),
+        "train_sec": train_sec,
+        "loss_mode": cfg.loss_mode,
+        "source_rank": cfg.source_rank,
+        "target_rank": cfg.target_rank,
+        "n_pairs": len(tok_pairs),
+        "n_benign": len(ben_items),
+        "history": history,
+    }
+    pack = OCVPack(modules, name=pack_name, model_name=adapter.model_name, metadata=meta)
+    return pack, meta

@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ocv"
+version = "0.1.0"
+description = "Objective Concept Vectors: Differentiable, Decision-Site Gated Residual-Stream Steering for Frozen LLMs"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "torch>=2.1",
+    "transformers>=4.51",
+    "safetensors>=0.4",
+    "numpy>=1.24",
+]
+
+[project.optional-dependencies]
+quant = [
+    "accelerate>=0.30",
+    "bitsandbytes>=0.43; platform_system != 'Darwin'",
+]
+
+[tool.setuptools.packages.find]
+include = ["ocv*"]
