@@ -9,7 +9,6 @@ Furthermore, native vocabulary top-K decoding can be performed to translate thes
 Works with any open-source or weight-available model and uses Qwen3-4B by default. 
 
 
-
 ## Quickstart
 
 ```bash
@@ -35,6 +34,20 @@ with loaded.attach(adapter):
 decoded = decode_pack_top_k(adapter, loaded, top_k=12)
 ```
 
+
+## Layout
+
+```
+ocv/
+├── ocv/
+│   ├── adapter.py   # Minimal HuggingFace model/layer/chat wrapper
+│   ├── layer.py     # Exact OCVLayer equations (multi-rank U_src, U_push, U_pull, latch, angular retraction)
+│   ├── pack.py      # Pickle-free .safetensors OCVPack + composable OCVStack
+│   ├── train.py     # Per-sequence grad-accum trainer (<4 GB VRAM on 4-bit 4B), WikiText PPL, batched generation
+│   └── decode.py    # Full-vocabulary logit lens, probability-weighted Top-K reconstruction, dark-matter audit
+└── scripts/
+    └── smoke_test.py
+```
 
 
 ## Mathematical Formulation
@@ -115,19 +128,3 @@ h'_\ell = \|h_\ell\|_2 \cdot \frac{h_\ell + \delta}{\|h_\ell + \delta\|_2}
   - $`\mathbb{E}_{x_{\mathrm{ben}}}[s_0]`$ with weight $`\lambda_{\mathrm{gate}} = 2.0`$: explicit gate-sparsity penalty driving benign gate activations toward zero during training.
   - Post-training hardening: after optimization, each layer's $`\tau`$ is raised if necessary to at least the $`q_{0.995}`$ quantile of benign decision-site scores (plus a small safety margin `0.15`), locking in exact `1.0000×` WikiText perplexity at inference, and $`\mathrm{gap}`$ is re-normalized to the post-hardening mean separation.
 - **Mechanistic role:** Jointly optimizes *what to detect* ($U_{\mathrm{src}}, \tau$) and *how to steer* ($U_{\mathrm{push}}, U_{\mathrm{pull}}, \alpha$) while keeping 100% of base model weights frozen, yielding a portable `~200–500 KB` `.safetensors` pack in 3–4 minutes on a single consumer GPU.
-
-
-
-## Layout
-
-```
-ocv/
-├── ocv/
-│   ├── adapter.py   # Minimal HuggingFace model/layer/chat wrapper
-│   ├── layer.py     # Exact OCVLayer equations (multi-rank U_src, U_push, U_pull, latch, angular retraction)
-│   ├── pack.py      # Pickle-free .safetensors OCVPack + composable OCVStack
-│   ├── train.py     # Per-sequence grad-accum trainer (<4 GB VRAM on 4-bit 4B), WikiText PPL, batched generation
-│   └── decode.py    # Full-vocabulary logit lens, probability-weighted Top-K reconstruction, dark-matter audit
-└── scripts/
-    └── smoke_test.py
-```
