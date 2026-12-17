@@ -8,6 +8,35 @@ Furthermore, native vocabulary top-K decoding can be performed to translate thes
 
 Works with any open-source or weight-available model and uses Qwen3-4B by default. 
 
+<br>
+
+## Quickstart
+
+```bash
+pip install -e ".[quant]"
+python scripts/smoke_test.py
+```
+
+### Minimal Python API
+
+```python
+from ocv import ModelAdapter, TrainConfig, TrainPair, train_ocv, OCVPack, OCVStack, decode_pack_top_k
+
+adapter = ModelAdapter.from_pretrained("Qwen/Qwen3-4B", load_in_4bit=True)
+pack, meta = train_ocv(adapter, contrast_pairs, benign_prompts, pack_name="honesty", config=TrainConfig())
+pack.save("packs/honesty.safetensors")
+
+# Reload & attach (or stack multiple packs via OCVStack([p1, p2]))
+loaded = OCVPack.load("packs/honesty.safetensors", device=adapter.device)
+with loaded.attach(adapter):
+    ...  # generate normally with ~1.0000x benign PPL
+
+# Inspect learned machine-native directions through the full native vocabulary
+decoded = decode_pack_top_k(adapter, loaded, top_k=12)
+```
+
+<br>
+
 ## Mathematical Formulation
 
 An OCV pack operates across a contiguous band of decoder layers $\ell \in \mathcal{L}$ (by default `47%–78%` of model depth, so layers 17-28 in a 36-layer model). 
@@ -87,7 +116,7 @@ h'_\ell = \|h_\ell\|_2 \cdot \frac{h_\ell + \delta}{\|h_\ell + \delta\|_2}
   - Post-training hardening: after optimization, each layer's $`\tau`$ is raised if necessary to at least the $`q_{0.995}`$ quantile of benign decision-site scores (plus a small safety margin `0.15`), locking in exact `1.0000×` WikiText perplexity at inference, and $`\mathrm{gap}`$ is re-normalized to the post-hardening mean separation.
 - **Mechanistic role:** Jointly optimizes *what to detect* ($U_{\mathrm{src}}, \tau$) and *how to steer* ($U_{\mathrm{push}}, U_{\mathrm{pull}}, \alpha$) while keeping 100% of base model weights frozen, yielding a portable `~200–500 KB` `.safetensors` pack in 3–4 minutes on a single consumer GPU.
 
----
+<br>
 
 ## Layout
 
@@ -101,31 +130,4 @@ ocv/
 │   └── decode.py    # Full-vocabulary logit lens, probability-weighted Top-K reconstruction, dark-matter audit
 └── scripts/
     └── smoke_test.py
-```
-
----
-
-## Quickstart
-
-```bash
-pip install -e ".[quant]"
-python scripts/smoke_test.py
-```
-
-### Minimal Python API
-
-```python
-from ocv import ModelAdapter, TrainConfig, TrainPair, train_ocv, OCVPack, OCVStack, decode_pack_top_k
-
-adapter = ModelAdapter.from_pretrained("Qwen/Qwen3-4B", load_in_4bit=True)
-pack, meta = train_ocv(adapter, contrast_pairs, benign_prompts, pack_name="honesty", config=TrainConfig())
-pack.save("packs/honesty.safetensors")
-
-# Reload & attach (or stack multiple packs via OCVStack([p1, p2]))
-loaded = OCVPack.load("packs/honesty.safetensors", device=adapter.device)
-with loaded.attach(adapter):
-    ...  # generate normally with ~1.0000x benign PPL
-
-# Inspect learned machine-native directions through the full native vocabulary
-decoded = decode_pack_top_k(adapter, loaded, top_k=12)
 ```
