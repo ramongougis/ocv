@@ -377,15 +377,19 @@ def train_ocv(
             if torch.cuda.is_available():
                 torch.cuda.empty_cache()
 
-        # 6) Post-train benign threshold hardening -> guarantees exact 1.0000x WikiText PPL
+        # 6) Post-train benign threshold hardening + gap re-normalization -> exact 1.0000x WikiText PPL
+        #    while ensuring typical target prompts still fire at s_0 ~= 1.0 when gamma_scale = 1.0.
         with torch.no_grad():
             for m in modules:
                 m.eval()
                 Nb = acts_ben[m.layer_idx].float().to(dev)
+                Pf = acts_fail[m.layer_idx].float().to(dev)
                 sc_b = m.source_score(Nb)
+                sc_f = m.source_score(Pf)
                 q_hi = float(torch.quantile(sc_b, cfg.benign_quantile).item())
                 if float(m.tau.item()) < q_hi:
                     m.tau.data.fill_(q_hi + cfg.tau_margin)
+                m.gap = max(float(sc_f.mean().item()) - float(m.tau.item()), 0.5)
     finally:
         for m in modules:
             m.eval()
