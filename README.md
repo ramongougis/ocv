@@ -12,9 +12,11 @@ Works with any open-source or weight-available model and uses Qwen3-4B by defaul
 
 ## Mathematical Formulation
 
-An OCV pack operates across a contiguous band of decoder layers $\ell \in \mathcal{L}$ (by default **`47%–78%` of model depth**, e.g. `L17..L28` on a 36-layer model). This default band is empirically grounded in pre-verbal trajectory probing: before token 0 is emitted, fail-vs-pass residual divergence remains nearly flat across early layers (`0%–45%` depth, AUROC `0.51–0.73`), undergoes a sharp phase transition around `47%` depth (`AUROC ≥ 0.85`), and peaks near `75%–78%` depth (`AUROC ~0.97`) just before the late unembedding layers (`80%–100%`) lock in surface phrasing.
+An OCV pack operates across a contiguous band of decoder layers $\ell \in \mathcal{L}$ (by default `47%–78%` of model depth, so layers 17-28 in a 36-layer model). 
 
-At each layer $\ell \in \mathcal{L}$ with residual stream $h_\ell \in \mathbb{R}^{B \times T \times d}$ (batch size $B$, sequence length $T$, hidden dimension $d$):
+This default band is empirically grounded in pre-verbal trajectory probing: before token 0 is emitted, fail-vs-pass residual divergence remains nearly flat across early layers (`0%–45%` depth, AUROC `0.51–0.73`), undergoes a sharp phase transition around `47%` depth (`AUROC ≥ 0.85`), and peaks near `75%–78%` depth (`AUROC ~0.97`) just before the late unembedding layers (`80%–100%`) lock in surface phrasing.
+
+At each layer $\ell$ with residual stream $h_\ell \in \mathbb{R}^{B \times T \times d}$ (batch size $B$, sequence length $T$, hidden dimension $d$):
 
 ### 1. Multi-Rank Orthonormal Source Detector ($U_{\mathrm{src}} \in \mathbb{R}^{d \times r}$)
 
