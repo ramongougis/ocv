@@ -16,22 +16,22 @@ An OCV pack operates across a contiguous band of decoder layers $\ell \in \mathc
 
 This default band is empirically grounded in pre-verbal trajectory probing: before token 0 is emitted, fail-vs-pass residual divergence remains nearly flat across early layers (`0%–45%` depth, AUROC `0.51–0.73`), undergoes a sharp phase transition around `47%` depth (`AUROC ≥ 0.85`), and peaks near `75%–78%` depth (`AUROC ~0.97`) just before the late unembedding layers (`80%–100%`) lock in surface phrasing.
 
-At each layer $\ell$ with residual stream $h_\ell \in \mathbb{R}^{B \times T \times d}$ (batch size $B$, sequence length $T$, hidden dimension $d$):
+At each layer $\ell$ with residual stream $h_\ell \in \mathbb{R}^{B \times T \times d}$ (batch size $B$, sequence length $T$, hidden dimension $d$), we perform:
 
-### 1. Multi-Rank Orthonormal Source Detector ($U_{\mathrm{src}} \in \mathbb{R}^{d \times r}$)
+### 1. Multi-Rank Orthonormal Source Detection ($U_{\mathrm{src}} \in \mathbb{R}^{d \times r}$)
 
 ```math
 p_0 = h_\ell[t_{\mathrm{dec}}]\, U_{\mathrm{src}} \in \mathbb{R}^{B \times r}, \qquad \mathrm{score} = p_{0,0} + \sum_{k=1}^{r-1} w_k\, \mathrm{softplus}(p_{0,k})
 ```
 
 - **Variables:**
-  - $t_{\mathrm{dec}} = T_{\mathrm{prompt}} - 1$: the **decision site** — the final prompt token position immediately preceding generation of token 0.
-  - $U_{\mathrm{src}} \in \mathbb{R}^{d \times r}$: learnable rank-$r$ detector basis (default $r = 2$), differentiably orthonormalized column-by-column via Modified Gram-Schmidt so secondary directions cannot collapse onto the primary axis.
+  - $t_{\mathrm{dec}} = T_{\mathrm{prompt}} - 1$: the **decision site**, a.k.a. the final prompt token position immediately preceding generation of token 0.
+  - $U_{\mathrm{src}} \in \mathbb{R}^{d \times r}$: learnable rank-r detector basis (default $r = 2$), differentiably orthonormalized column-by-column via Modified Gram-Schmidt so secondary directions cannot collapse onto the primary axis.
   - $p_0$: projections of the decision-site residual state onto each detector column.
   - $w_k \ge 0$: learnable non-negative weights (initialized at `0.35`) combining auxiliary subspace axes.
-- **Mechanistic role:** Measures whether the model's internal pre-verbal state at $t_{\mathrm{dec}}$ has entered the target behavioral failure subspace — capturing both lexical cues and orthogonal "behavioral dark matter" signals before a single output token is chosen.
+- **Mechanistic role:** Measures whether the model's internal pre-verbal state at $t_{\mathrm{dec}}$ has entered the target behavioral failure subspace, capturing both lexical cues and orthogonal "behavioral dark matter" signals before a single output token is chosen.
 
-### 2. Decision-Site Gate with Exact Benign Dormancy
+### 2. Decision-Site Gating with Exact Benign Dormancy
 
 ```math
 s_0 = \begin{cases}
@@ -45,9 +45,9 @@ s_0 = \begin{cases}
   - $\mathrm{gap} > 0$: normalization scale initialized to the mean separation between failing and benign prompt scores (floored at `0.5` for numerical stability), so $s_0 \approx 1$ on typical target prompts.
   - $s_{\max}$: upper gate saturation cap (default `2.0`), preventing outlier prompts from destabilizing generation.
   - $\beta = 3.0$, $c_0 = \mathrm{softplus}_3(-2.0)$: smooth-gate sharpness and zero-offset during training so gradients flow cleanly through $U_{\mathrm{src}}$ and $\tau$ even near the boundary.
-- **Mechanistic role:** Acts as a hard behavioral switch. At inference, `ReLU(score - tau)` evaluates to **exact zero** on benign text, guaranteeing the forward pass is bit-for-bit identical to the base model (`1.0000×` WikiText perplexity) whenever the gate stays dormant.
+- **Mechanistic role:** Acts as a hard behavioral switch. At inference, `ReLU(score - tau)` is **exactly zero** on benign text, guaranteeing the forward pass is bit-for-bit identical to the base model (`1.0000×` WikiText perplexity) whenever the gate stays dormant.
 
-### 3. Exponential Decode Latch
+### 3. Exponential Decode Latching
 
 ```math
 s(t_{\mathrm{dec}}) = \eta_{\mathrm{prefill}}\, s_0, \qquad s(t_{\mathrm{dec}} + k) = s_0 \cdot \rho^k \qquad (k \ge 1,\;\; \text{clamped to } 0 \text{ when } s < 10^{-3})
@@ -59,7 +59,7 @@ s(t_{\mathrm{dec}}) = \eta_{\mathrm{prefill}}\, s_0, \qquad s(t_{\mathrm{dec}} +
   - $\rho$: per-token exponential decay factor (default **`0.90`**). Setting $\rho = 0.90$ keeps steering active across the critical opening ~`10–25` commitment tokens ($\rho^{10} \approx 0.35$, $\rho^{20} \approx 0.12$) — long enough to steer the model's framing and initial response trajectory — before naturally decaying to zero ($\rho^{66} < 10^{-3}$) so long-form syntax and fluency are never degraded. For Chain-of-Thought (`<think>...</think>`) models, an optional `trigger_repulse()` call resets $k \leftarrow 0$ at `</think>` so the final answer receives fresh steering after internal reasoning.
 - **Mechanistic role:** Decouples *when to fire* (computed once at the clean pre-verbal decision boundary) from *how long to steer*, preventing mid-sentence re-triggering or drift on generated tokens.
 
-### 4. Factorized Push/Pull Target & Norm-Preserving Angular Retraction
+### 4. Factorized Push/Pull Targeting & Norm-Preserving Angular Retraction
 
 ```math
 v_{\mathrm{tgt}} = U_{\mathrm{push}}\, \alpha_{\mathrm{push}} + U_{\mathrm{pull}}\, \alpha_{\mathrm{pull}}, \qquad \delta = \mathrm{clip\_norm}\!\left(\gamma\, s(t)\, v_{\mathrm{tgt}},\, \gamma_{\max}\right)
@@ -74,7 +74,7 @@ h'_\ell = \|h_\ell\|_2 \cdot \frac{h_\ell + \delta}{\|h_\ell + \delta\|_2}
   - $\gamma$: inference-time global strength multiplier (`gamma_scale`, default `1.0`) for post-hoc Pareto tuning without retraining.
   - $\gamma_{\max}$: per-layer L2 displacement norm cap (scaled inversely with $\sqrt{|\mathcal{L}|/4}$ across layers) preventing extreme residual jumps.
   - $h'_\ell$: updated residual vector projected back onto the hypersphere of radius $\|h_\ell\|_2$.
-- **Mechanistic role:** Rotates the residual vector *toward* the desired behavioral subspace (`push`) and *away* from the undesired compliance/antagonist subspace (`pull`) while preserving exact residual L2 norm — eliminating the LayerNorm/RMSNorm scale distortion that plagues naive additive steering.
+- **Mechanistic role:** Rotates the residual vector *toward* the desired behavioral subspace (`push`) and *away* from the undesired behavioral subspace (`pull`) while preserving exact residual L2 norm, eliminating the LayerNorm/RMSNorm scale distortion that plagues naive additive steering.
 
 ### 5. End-to-End Objective (Frozen Base Model)
 
@@ -83,11 +83,11 @@ h'_\ell = \|h_\ell\|_2 \cdot \frac{h_\ell + \delta}{\|h_\ell + \delta\|_2}
 ```
 
 - **Variables:**
-  - $\mathcal{L}_{\mathrm{beh}}$: behavioral contrast loss on target prompts — either bounded-margin contrast $\mathrm{NLL}(\text{preferred}) + w_m \max(0,\, m - \mathrm{NLL}(\text{dispreferred}))$ (`loss_mode="margin"`) or reference-anchored DPO preference loss (`loss_mode="dpo"`).
+  - $\mathcal{L}_{\mathrm{beh}}$: behavioral contrast loss on target prompts; either bounded-margin contrast $\mathrm{NLL}(\text{preferred}) + w_m \max(0,\, m - \mathrm{NLL}(\text{dispreferred}))$ (`loss_mode="margin"`) or reference-anchored DPO preference loss (`loss_mode="dpo"`).
   - $\mathrm{KL}(p_{\mathrm{base}} \| p_{\mathrm{ocv}})$ with weight $\lambda_{\mathrm{KL}} = 1.5$: locks output token probabilities on benign prompts $x_{\mathrm{ben}}$ to the frozen base model.
   - $\mathbb{E}_{x_{\mathrm{ben}}}[s_0]$ with weight $\lambda_{\mathrm{gate}} = 2.0$: explicit gate-sparsity penalty driving benign gate activations toward zero during training.
   - Post-training hardening: after optimization, each layer's $\tau$ is raised if necessary to at least the $q_{0.995}$ quantile of benign decision-site scores (plus a small safety margin `0.15`), locking in exact `1.0000×` WikiText perplexity at inference.
-- **Mechanistic role:** Jointly optimizes *what to detect* ($U_{\mathrm{src}}, \tau$) and *how to steer* ($U_{\mathrm{push}}, U_{\mathrm{pull}}, \alpha$) while keeping 100% of base model weights frozen — yielding a portable `~200–500 KB` `.safetensors` pack in ~3–4 minutes on a single consumer GPU.
+- **Mechanistic role:** Jointly optimizes *what to detect* ($U_{\mathrm{src}}, \tau$) and *how to steer* ($U_{\mathrm{push}}, U_{\mathrm{pull}}, \alpha$) while keeping 100% of base model weights frozen, yielding a portable `~200–500 KB` `.safetensors` pack in 3–4 minutes on a single consumer GPU.
 
 ---
 
