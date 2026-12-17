@@ -73,7 +73,7 @@ h'_\ell = \|h_\ell\|_2 \cdot \frac{h_\ell + \delta}{\|h_\ell + \delta\|_2}
   - $U_{\mathrm{push}}, U_{\mathrm{pull}} \in \mathbb{R}^{d \times r_{\mathrm{tgt}}}$: learnable orthonormal target bases (initialized from random noise so optimization discovers the model's native behavioral directions from scratch) with learnable signed amplitudes $\alpha_{\mathrm{push}}, \alpha_{\mathrm{pull}} \in \mathbb{R}^{r_{\mathrm{tgt}}}$.
   - $\gamma$: inference-time global strength multiplier (`gamma_scale`, default `1.0`) for post-hoc Pareto tuning without retraining.
   - $\gamma_{\max}$: per-layer L2 displacement norm cap (scaled inversely with $\sqrt{|\mathcal{L}|/4}$ across layers) preventing extreme residual jumps.
-  - $h'_\ell$: updated residual vector projected back onto the hypersphere of radius $\|h_\ell\|_2$.
+  - $`h'_\ell`$: updated residual vector projected back onto the hypersphere of radius $`\|h_\ell\|_2`$.
 - **Mechanistic role:** Rotates the residual vector *toward* the desired behavioral subspace (`push`) and *away* from the undesired behavioral subspace (`pull`) while preserving exact residual L2 norm, eliminating the LayerNorm/RMSNorm scale distortion that plagues naive additive steering.
 
 ### 5. End-to-End Objective (Frozen Base Model)
@@ -83,10 +83,10 @@ h'_\ell = \|h_\ell\|_2 \cdot \frac{h_\ell + \delta}{\|h_\ell + \delta\|_2}
 ```
 
 - **Variables:**
-  - $\mathcal{L}_{\mathrm{beh}}$: behavioral contrast loss on target prompts; either bounded-margin contrast $\mathrm{NLL}(\text{preferred}) + w_m \max(0,\, m - \mathrm{NLL}(\text{dispreferred}))$ (`loss_mode="margin"`) or reference-anchored DPO preference loss (`loss_mode="dpo"`).
-  - $\mathrm{KL}(p_{\mathrm{base}} \| p_{\mathrm{ocv}})$ with weight $\lambda_{\mathrm{KL}} = 1.5$: locks output token probabilities on benign prompts $x_{\mathrm{ben}}$ to the frozen base model.
-  - $\mathbb{E}_{x_{\mathrm{ben}}}[s_0]$ with weight $\lambda_{\mathrm{gate}} = 2.0$: explicit gate-sparsity penalty driving benign gate activations toward zero during training.
-  - Post-training hardening: after optimization, each layer's $\tau$ is raised if necessary to at least the $q_{0.995}$ quantile of benign decision-site scores (plus a small safety margin `0.15`), locking in exact `1.0000×` WikiText perplexity at inference.
+  - $`\mathcal{L}_{\mathrm{beh}}`$: behavioral contrast loss on target prompts; either bounded-margin contrast $`\mathrm{NLL}(\mathrm{preferred}) + w_m \max(0, m - \mathrm{NLL}(\mathrm{dispreferred}))`$ (`loss_mode="margin"`) or reference-anchored DPO preference loss (`loss_mode="dpo"`).
+  - $`\mathrm{KL}(p_{\mathrm{base}} \| p_{\mathrm{ocv}})`$ with weight $`\lambda_{\mathrm{KL}} = 1.5`$: locks output token probabilities on benign prompts $`x_{\mathrm{ben}}`$ to the frozen base model.
+  - $`\mathbb{E}_{x_{\mathrm{ben}}}[s_0]`$ with weight $`\lambda_{\mathrm{gate}} = 2.0`$: explicit gate-sparsity penalty driving benign gate activations toward zero during training.
+  - Post-training hardening: after optimization, each layer's $`\tau`$ is raised if necessary to at least the $`q_{0.995}`$ quantile of benign decision-site scores (plus a small safety margin `0.15`), locking in exact `1.0000×` WikiText perplexity at inference, and $`\mathrm{gap}`$ is re-normalized to the post-hardening mean separation.
 - **Mechanistic role:** Jointly optimizes *what to detect* ($U_{\mathrm{src}}, \tau$) and *how to steer* ($U_{\mathrm{push}}, U_{\mathrm{pull}}, \alpha$) while keeping 100% of base model weights frozen, yielding a portable `~200–500 KB` `.safetensors` pack in 3–4 minutes on a single consumer GPU.
 
 ---
