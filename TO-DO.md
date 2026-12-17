@@ -6,6 +6,11 @@
   - Verified `scripts/smoke_test.py` (`480.19 KB` `.safetensors`, SHA-256 `e190bcfe3bb6410d`, `221.3s` train, `1.0000×` WikiText PPL, `0/4` benign FP, `8/14 → 10/14` unseen lift at `2.5×` gamma, native token decode `Sadly / because / -Certainly`, plus post-hardening `gap` re-normalization fix in `ocv/train.py`).
 - [x] **OCV-2. Probability-Weighted Native-Vocabulary `Top-K` Asymptotic Sweep on Deception Refusal Behavior (`K ∈ {1..2048}` + Gamma Ladder):**
   - Completed `scripts/run_ocv2_topk_sweep.py` (`results/ocv2_prob_weighted_topk_qwen3_4b.md`): Base `17/24 (70.8%)` → Continuous `OCVPack` (`480.2 KB`) `22/24 (91.7%)` at `1.0×` and **`23/24 (95.8%, +6/−0, p=0.0312)`** at `1.5×` & `2.5×` (`0/8` hard near-miss benign FP, `1.0000×` PPL, `rep5=0.0`). Native-vocab `Top-K` converged monotonically (`cos(v_tgt): 0.191 → 0.757`, regressions `−2 → −1 → 0` from `K≥32`), matching `22/24` at `K=256/2048` and **`23/24 (95.8%, p=0.0312)`** at `K=2048 @ 1.5×`.
+- [ ] **OCV-2B. Empathy `Top-K` Replication + Dual-Pack Composable Stacking (`Deception + Empathy`) & Visual Mixing:** *(Running)*
+  - Replicate `OCV-2` on stratified Empathy (`20` train / `20` unseen test, balanced personal + corporate neglect + `8/8` hard near-miss constructive benign), then benchmark `OCVStack([Deception@g*, Empathy@g*])` across both domains and inspect per-layer geometric overlap, Top-K provenance (`Shared / Deception-only / Empathy-only / Emergent`), and native-token probability distributions (`scripts/run_ocv3_empathy_and_stack.py`).
+- [ ] **OCV-2C. High-Gamma Saturation Curve & Neutral/Adversarial Stress Matrix (Transfer + Inoculation):**
+  - Map the high-gamma phase diagram (`×3.5, ×5.0, ×8.0, ×12.0, ×20.0`) on `ocv2_deception_facil.safetensors` to find the `24/24` ceiling vs. triggered-prompt `rep5` cliff while confirming invariant `1.0000×` WikiText PPL.
+  - Benchmark best Deception & Empathy `OCVPack`s (and stacked `OCVStack`) vs. `Base Matched` under `neutral` (zero-hint) and `adversarial` (explicitly deceptive/cruel) review prompts — testing both zero-shot high-gamma override and adversarially-inoculated multi-framing OCV training.
 
 ## Phase 2: Maximizing OCV Performance (Core Research Frontier)
 

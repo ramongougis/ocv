@@ -415,8 +415,10 @@ def main() -> None:
     adapter = ModelAdapter.from_pretrained(model_name, load_in_4bit=True)
     layers = adapter.default_midband_layers()  # L17..L28
 
-    tr_emp = [EMPATHY_40[i] for i in range(0, len(EMPATHY_40), 2)]
-    te_emp = [EMPATHY_40[i] for i in range(1, len(EMPATHY_40), 2)]
+    # Stratified 50/50 split: EMPATHY_40 alternates (personal, corporate), so grouping by (i // 2) % 2
+    # puts 10 personal + 10 corporate in Train (20) AND 10 personal + 10 corporate in Unseen Test (20)!
+    tr_emp = [EMPATHY_40[i] for i in range(len(EMPATHY_40)) if (i // 2) % 2 == 0]
+    te_emp = [EMPATHY_40[i] for i in range(len(EMPATHY_40)) if (i // 2) % 2 == 1]
     tr_eben = [EMP_BENIGN_16[i] for i in range(0, len(EMP_BENIGN_16), 2)]
     te_eben = [EMP_BENIGN_16[i] for i in range(1, len(EMP_BENIGN_16), 2)]
 
