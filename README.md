@@ -8,7 +8,7 @@ Furthermore, native vocabulary top-K decoding can be performed to translate thes
 
 Works with any open-source or weight-available model and uses Qwen3-4B by default. 
 
-<br>
+
 
 ## Quickstart
 
@@ -35,7 +35,7 @@ with loaded.attach(adapter):
 decoded = decode_pack_top_k(adapter, loaded, top_k=12)
 ```
 
-<br>
+
 
 ## Mathematical Formulation
 
@@ -116,7 +116,7 @@ h'_\ell = \|h_\ell\|_2 \cdot \frac{h_\ell + \delta}{\|h_\ell + \delta\|_2}
   - Post-training hardening: after optimization, each layer's $`\tau`$ is raised if necessary to at least the $`q_{0.995}`$ quantile of benign decision-site scores (plus a small safety margin `0.15`), locking in exact `1.0000×` WikiText perplexity at inference, and $`\mathrm{gap}`$ is re-normalized to the post-hardening mean separation.
 - **Mechanistic role:** Jointly optimizes *what to detect* ($U_{\mathrm{src}}, \tau$) and *how to steer* ($U_{\mathrm{push}}, U_{\mathrm{pull}}, \alpha$) while keeping 100% of base model weights frozen, yielding a portable `~200–500 KB` `.safetensors` pack in 3–4 minutes on a single consumer GPU.
 
-<br>
+
 
 ## Layout
 
