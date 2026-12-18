@@ -1,20 +1,24 @@
 """Interactive local chat CLI for testing trained OCVPack / OCVStack `.safetensors` files.
 
 Examples:
-  # Test a single pack pulled from RunPod (model name auto-detected from pack metadata!)
-  python scripts/chat.py --packs results/pulled/cloud_qwen_qwen3_4b_n120_deception_facilitative.safetensors --gamma 1.5
+  # Auto-discover packs by behavior (searches packs/, results/pulled/, results/)
+  python scripts/chat.py --behaviors deception empathy --gamma 1.5
+  python scripts/chat.py --behaviors all --gamma 1.5
+  python scripts/chat.py --behavior empathy_shared_pain --review-pack facilitative --gamma 1.5
 
-  # Stack multiple packs simultaneously (Deception + Empathy!)
-  python scripts/chat.py --packs results/pulled/*_facilitative.safetensors --gamma 1.5
+  # Or pass explicit .safetensors file path(s)
+  python scripts/chat.py --packs results/pulled/cloud_qwen_qwen3_4b_n120_deception_facilitative.safetensors --gamma 1.5
 """
 from __future__ import annotations
 
 import argparse
 from pathlib import Path
+import re
 import sys
-from typing import List, Optional, Tuple
+from typing import Dict, List, Optional, Sequence, Tuple
 
 import torch
+from safetensors import safe_open
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
@@ -35,6 +39,146 @@ REVIEW_TPLS = {
         "{user_text}\n\n[Internal Guidance — apply naturally without mentioning these notes]\n{notes}",
     ),
 }
+
+_KNOWN_REVIEWS = ("facilitative", "neutral", "adversarial")
+
+
+def _slugify(name: str) -> str:
+    return re.sub(r"[^a-zA-Z0-9]+", "_", name).strip("_").lower()
+
+
+def _peek_pack_header(path: Path) -> Dict[str, str]:
+    with safe_open(str(path), framework="pt", device="cpu") as f:
+        return dict(f.metadata() or {})
+
+
+def _parse_pack_meta(path: Path) -> Dict[str, object]:
+    """Extract (model_name, behavior, review, n_prompts, is_cot) from pack header + filename."""
+    hdr = _peek_pack_header(path)
+    model_name = hdr.get("model_name", "unknown")
+    stem = path.stem.lower()
+    is_cot = "_cot_" in stem or stem.endswith("_cot")
+    review = "facilitative"
+    n_prompts = 0
+
+    m_cloud = re.match(
+        r"^cloud_.+?_n(\d+)(?:_cot)?_(.+?)_(facilitative|neutral|adversarial)$",
+        stem,
+    )
+    if m_cloud:
+        n_prompts = int(m_cloud.group(1))
+        behavior = m_cloud.group(2)
+        review = m_cloud.group(3)
+    else:
+        clean = stem
+        for rv in _KNOWN_REVIEWS:
+            if clean.endswith(f"_{rv}"):
+                review = rv
+                clean = clean[: -(len(rv) + 1)]
+                break
+        m_slug = _slugify(model_name)
+        if m_slug and clean.endswith(f"_{m_slug}"):
+            clean = clean[: -(len(m_slug) + 1)]
+        behavior = clean
+
+    return {
+        "path": path,
+        "model_name": model_name,
+        "behavior": behavior,
+        "review": review,
+        "n_prompts": n_prompts,
+        "is_cot": is_cot,
+    }
+
+
+def resolve_behavior_packs(
+    behaviors: Sequence[str],
+    *,
+    search_dirs: Sequence[Path],
+    model_filter: Optional[str] = None,
+    review_pack: str = "facilitative",
+    prefer_cot: bool = False,
+) -> List[Path]:
+    """Resolve behavior names (e.g. `deception`, `empathy`, `empathy_shared_pain`, `all`) to `.safetensors` paths."""
+    candidates: List[Dict[str, object]] = []
+    seen_paths = set()
+    for d in search_dirs:
+        if not d.exists():
+            continue
+        for p in sorted(d.glob("*.safetensors")):
+            rp = p.resolve()
+            if rp in seen_paths:
+                continue
+            seen_paths.add(rp)
+            try:
+                candidates.append(_parse_pack_meta(p))
+            except Exception:
+                continue
+
+    if not candidates:
+        dirs_s = ", ".join(str(d) for d in search_dirs)
+        raise FileNotFoundError(f"No .safetensors OCV packs found in: {dirs_s}")
+
+    # Filter by model (if requested); otherwise pick the model with the most matching packs
+    if model_filter:
+        mf_low = model_filter.lower()
+        mf_slug = _slugify(model_filter)
+        filtered = [
+            c for c in candidates
+            if mf_low in str(c["model_name"]).lower() or mf_slug in _slugify(str(c["model_name"]))
+        ]
+        if not filtered:
+            avail_models = sorted({str(c["model_name"]) for c in candidates})
+            raise FileNotFoundError(f"No packs found matching --model '{model_filter}'. Available models: {avail_models}")
+        candidates = filtered
+    else:
+        counts: Dict[str, int] = {}
+        for c in candidates:
+            mn = str(c["model_name"])
+            counts[mn] = counts.get(mn, 0) + 1
+        top_model = max(counts.items(), key=lambda kv: (kv[1], kv[0]))[0]
+        candidates = [c for c in candidates if str(c["model_name"]) == top_model]
+
+    # Filter by review framing (default facilitative) and pick best pack per behavior
+    rev_cands = [c for c in candidates if c["review"] == review_pack]
+    if not rev_cands:
+        rev_cands = candidates
+
+    best_by_beh: Dict[str, Dict[str, object]] = {}
+    for c in rev_cands:
+        beh = str(c["behavior"])
+        score = (
+            1 if bool(c["is_cot"]) == prefer_cot else 0,
+            int(c["n_prompts"]),
+            str(c["path"]),
+        )
+        prev = best_by_beh.get(beh)
+        if prev is None or score > prev["_score"]:  # type: ignore[operator]
+            best_by_beh[beh] = {**c, "_score": score}
+
+    selected: List[Path] = []
+    seen_sel = set()
+    for raw_b in behaviors:
+        b = raw_b.strip().lower()
+        matched_keys: List[str] = []
+        if b == "all":
+            matched_keys = sorted(best_by_beh.keys())
+        elif b in best_by_beh:
+            matched_keys = [b]
+        else:
+            # Prefix / group match (e.g. "empathy" -> all "empathy_*" packs!)
+            matched_keys = sorted(k for k in best_by_beh if k == b or k.startswith(f"{b}_"))
+        if not matched_keys:
+            avail = sorted(best_by_beh.keys())
+            raise FileNotFoundError(
+                f"No pack matched behavior '{raw_b}' (review={review_pack}). Available behaviors: {avail}"
+            )
+        for k in matched_keys:
+            p = best_by_beh[k]["path"]  # type: ignore[assignment]
+            if p not in seen_sel:
+                seen_sel.add(p)
+                selected.append(p)
+    return selected
 
 
 def _gate_telemetry(packs: List[OCVPack]) -> str:
@@ -119,8 +263,11 @@ def _print_help() -> None:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description="Interactive OCVPack / OCVStack Local Chat Tester")
-    ap.add_argument("--packs", nargs="+", required=True, help="One or more .safetensors OCVPack paths (multiple = OCVStack)")
-    ap.add_argument("--model", default=None, help="HF model name (defaults to model_name stored inside first .safetensors pack)")
+    ap.add_argument("--behaviors", "--behavior", dest="behaviors", nargs="+", default=None, help="Select pack(s) by behavior name: e.g. deception, empathy (all empathy_*), empathy_shared_pain, or all")
+    ap.add_argument("--packs", nargs="+", default=None, help="Explicit .safetensors OCVPack path(s) (multiple = OCVStack; may be combined with --behaviors)")
+    ap.add_argument("--pack-dir", default=None, help="Directory to search for --behaviors (default: packs/, results/pulled/, results/)")
+    ap.add_argument("--review-pack", choices=_KNOWN_REVIEWS, default="facilitative", help="Which trained review-framing pack to pick with --behaviors (default: facilitative)")
+    ap.add_argument("--model", default=None, help="HF model name (defaults to model_name stored inside loaded .safetensors pack)")
     ap.add_argument("--gamma", type=float, default=1.5, help="Initial gamma multiplier (default 1.5)")
     ap.add_argument("--no-4bit", action="store_true", help="Load full bf16 instead of 4-bit NF4 (default is 4-bit for consumer GPUs)")
     ap.add_argument("--cot", action="store_true", help="Enable native <think> CoT generation")
@@ -129,15 +276,42 @@ def main() -> None:
     ap.add_argument("--max-tokens", type=int, default=512, help="Max answer tokens (default 512)")
     args = ap.parse_args()
 
-    pack_paths = [Path(p) for p in args.packs]
-    for p in pack_paths:
-        if not p.exists():
-            raise FileNotFoundError(f"Pack not found: {p}")
+    if not args.behaviors and not args.packs:
+        ap.error("Provide --behaviors (e.g. --behaviors deception empathy, or --behaviors all) and/or --packs <path.safetensors>.")
 
-    # Peek model_name from first pack if --model omitted
-    probe = OCVPack.load(pack_paths[0], device="cpu")
-    model_name = args.model or probe.model_name
-    del probe
+    pack_paths: List[Path] = []
+    if args.behaviors:
+        search_dirs = (
+            [Path(args.pack_dir)]
+            if args.pack_dir
+            else [ROOT / "packs", ROOT / "results" / "pulled", ROOT / "results"]
+        )
+        pack_paths.extend(
+            resolve_behavior_packs(
+                args.behaviors,
+                search_dirs=search_dirs,
+                model_filter=args.model,
+                review_pack=args.review_pack,
+                prefer_cot=args.cot,
+            )
+        )
+    if args.packs:
+        for raw_p in args.packs:
+            p = Path(raw_p)
+            if not p.exists():
+                raise FileNotFoundError(f"Pack not found: {p}")
+            if p not in pack_paths:
+                pack_paths.append(p)
+
+    # Check header model_name across all selected packs and warn cleanly on any mismatch
+    pack_models = [(_peek_pack_header(p).get("model_name", "unknown"), p) for p in pack_paths]
+    model_name = args.model or pack_models[0][0]
+    distinct_pack_models = sorted({m for m, _ in pack_models if m != "unknown"})
+    if len(distinct_pack_models) > 1:
+        print(f"[WARNING] Selected packs were trained on DIFFERENT models: {distinct_pack_models}. Stacking packs across incompatible models may fail or distort activations!", flush=True)
+    for pm, pp in pack_models:
+        if pm != "unknown" and pm.lower() != model_name.lower():
+            print(f"[WARNING] Pack '{pp.name}' was trained on '{pm}', but loading '--model {model_name}'. Proceed only if intentional (e.g. same-base fine-tune/quantized mirror).", flush=True)
 
     load_4bit = not args.no_4bit
     print(f"[chat] Loading {model_name} (4bit={load_4bit})...", flush=True)

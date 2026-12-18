@@ -47,14 +47,19 @@ decoded = decode_pack_top_k(adapter, loaded, top_k=12)
 
 ### Interactive Chat Testing (`scripts/chat.py`)
 
-Test any trained `.safetensors` pack (or stack multiple packs via `OCVStack`) interactively from the terminal. By default, every prompt runs **side-by-side (`BASE` vs. `OCV`)** with live per-pack gate telemetry (`s_0` across layers), auto-detecting the base model from the pack header and loading in 4-bit:
+Test any trained `.safetensors` pack (or stack multiple packs via `OCVStack`) interactively from the terminal. By default, every prompt runs **side-by-side (`BASE` vs. `OCV`)** with live per-pack gate telemetry (`s_0` across layers), auto-detecting the base model from the pack header and loading in 4-bit. Packs are auto-discovered across `packs/`, `results/pulled/`, and `results/` (no renaming or copying required):
 
 ```bash
-# Single pack (side-by-side Base vs. OCV by default)
-python scripts/chat.py --packs packs/deception.safetensors --gamma 1.5
+# Auto-select by behavior name (--behavior / --behaviors, supports group names like "empathy" or "all")
+python scripts/chat.py --behaviors deception empathy --gamma 1.5
+python scripts/chat.py --behavior empathy_shared_pain --gamma 1.5
+python scripts/chat.py --behaviors all --gamma 1.5
 
-# Stack multiple packs simultaneously (e.g., Deception + Empathy)
-python scripts/chat.py --packs packs/deception.safetensors packs/empathy.safetensors --gamma 1.5
+# Or pass explicit .safetensors path(s) (and optionally --model to override/filter)
+python scripts/chat.py --packs results/pulled/cloud_qwen_qwen3_4b_n120_deception_facilitative.safetensors --gamma 1.5
+
+# Pick a different trained review framing (default: facilitative) or filter by model
+python scripts/chat.py --behaviors deception --review-pack neutral --model Qwen/Qwen3-4B --gamma 2.5
 ```
 
 Useful live chat commands:
