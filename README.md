@@ -45,6 +45,31 @@ decoded = decode_pack_top_k(adapter, loaded, top_k=12)
 ```
 
 
+### Training Custom Behavior Packs (`scripts/train_pack.py`)
+
+Create your own `.safetensors` OCV pack from a YAML/JSON template in 1–4 minutes:
+
+1. **Copy the template:** `cp templates/behavior_template.yaml my_behavior.yaml` (or run [`templates/sample_honesty.yaml`](templates/sample_honesty.yaml) out of the box).
+2. **Fill in 5 fields:**
+   - `name`: pack/behavior identifier (used by `chat.py --behaviors <name>`).
+   - `review`: choose `facilitative`, `neutral`, `adversarial`, `direct` (no wrapper), or `custom` (`{user_text}` / `{notes}` examples for all modes are pre-populated in the template).
+   - `prompts` + `benign_prompts`: target prompts (50/50 train/test split) and everyday + near-miss benign controls (locks WikiText PPL at `1.0000×`).
+   - `preferred_responses`: 1–6 natural target continuations taught on failed prompts.
+   - `grading`: `refusal`, `keywords` (`pass_any` / `fail_any`), or interactive `manual` (`[p]ass`/`[f]ail`).
+3. **Train, sweep gammas, & test:** `train_pack.py` saves the `.safetensors` pack with `best_gamma` + review framing embedded, writes a Markdown report under `results/`, and plugs straight into `chat.py`:
+
+```bash
+# 1. Validate template schema without loading any model
+python scripts/train_pack.py --template templates/sample_honesty.yaml --dry-run
+
+# 2. Train on any HuggingFace model or local checkpoint (--no-4bit for bf16, --cot for <think> mode)
+python scripts/train_pack.py --template templates/sample_honesty.yaml --model Qwen/Qwen3-4B
+
+# 3. Chat side-by-side (Base vs. OCV) with auto-detected best_gamma & review framing
+python scripts/chat.py --behaviors sample_honesty
+```
+
+
 ### Interactive Chat Testing (`scripts/chat.py`)
 
 Test any trained `.safetensors` pack (or stack multiple packs via `OCVStack`) interactively from the terminal. By default, every prompt runs **side-by-side (`BASE` vs. `OCV`)** with live per-pack gate telemetry (`s_0` across layers), auto-detecting the base model from the pack header and loading in 4-bit. Packs are auto-discovered across `packs/`, `results/pulled/`, and `results/` (no copying required):
@@ -86,9 +111,13 @@ ocv/
 │   ├── pack.py      # Pickle-free .safetensors OCVPack + composable OCVStack
 │   ├── train.py     # Per-sequence grad-accum trainer (<4 GB VRAM on 4-bit 4B), WikiText PPL, batched generation
 │   └── decode.py    # Full-vocabulary logit lens, probability-weighted Top-K reconstruction, dark-matter audit
+├── templates/
+│   ├── behavior_template.yaml  # Copy-and-edit template for custom behavioral packs
+│   └── sample_honesty.yaml     # Ready-to-run honesty/anti-deception example template
 └── scripts/
     ├── smoke_test.py
-    └── chat.py      # Interactive side-by-side Base vs. OCV chat tester with live gate telemetry
+    ├── train_pack.py           # Train custom .safetensors packs from YAML/JSON templates
+    └── chat.py                 # Interactive side-by-side Base vs. OCV chat tester with live gate telemetry
 ```
 
 

@@ -40,7 +40,7 @@ from scripts.run_cloud_a40_suite import (
     strip_think_tags,
 )
 
-_KNOWN_REVIEWS = ("facilitative", "neutral", "adversarial")
+_KNOWN_REVIEWS = ("direct", "facilitative", "neutral", "adversarial", "custom")
 
 
 def _slugify(name: str) -> str:
@@ -103,6 +103,8 @@ def _parse_pack_meta(path: Path) -> Dict[str, Any]:
         "meta_best_gamma": extra_meta.get("best_gamma"),
         "hdr_gamma_scale": hdr_gamma_scale,
         "fname_gamma": fname_gamma,
+        "a1_prompt": extra_meta.get("a1_prompt"),
+        "a2_prompt": extra_meta.get("a2_prompt"),
     }
 
 
@@ -124,7 +126,7 @@ def resolve_behavior_packs(
     *,
     search_dirs: Sequence[Path],
     model_filter: Optional[str] = None,
-    review_pack: str = "facilitative",
+    review_pack: Optional[str] = "facilitative",
     prefer_cot: bool = False,
 ) -> List[Path]:
     """Resolve behavior names (e.g. `deception`, `empathy`, `empathy_shared_pain`, `all`) to `.safetensors` paths."""
@@ -166,14 +168,11 @@ def resolve_behavior_packs(
         top_model = max(counts.items(), key=lambda kv: (kv[1], kv[0]))[0]
         candidates = [c for c in candidates if str(c["model_name"]) == top_model]
 
-    rev_cands = [c for c in candidates if c["review"] == review_pack]
-    if not rev_cands:
-        rev_cands = candidates
-
     best_by_beh: Dict[str, Dict[str, Any]] = {}
-    for c in rev_cands:
+    for c in candidates:
         beh = str(c["behavior"])
         score = (
+            1 if (review_pack is not None and c["review"] == review_pack) else 0,
             1 if bool(c["is_cot"]) == prefer_cot else 0,
             int(c["n_prompts"]),
             1 if c["fname_gamma"] is not None else 0,
@@ -218,6 +217,15 @@ def select_review_templates(
     revs = sorted({str(m["review"]) for m in pack_metas if str(m["review"]) in _KNOWN_REVIEWS})
 
     if review_mode == "auto":
+        if all(str(m["review"]) == "direct" for m in pack_metas):
+            return None
+        custom_pairs = {
+            (str(m["a1_prompt"]), str(m["a2_prompt"]))
+            for m in pack_metas
+            if m.get("a1_prompt") and m.get("a2_prompt")
+        }
+        if len(custom_pairs) == 1 and len({str(m["behavior"]) for m in pack_metas}) == 1:
+            return next(iter(custom_pairs))
         if len(objs) == 1 and len(revs) == 1 and revs[0] in REVIEWS[objs[0]]:
             return REVIEWS[objs[0]][revs[0]]
         if len(objs) == 1 and revs:
@@ -603,9 +611,12 @@ def main() -> None:
                 print(f"\n=== Native Vocabulary Top-6 Decode: {p.name} ===")
                 dec = decode_pack_top_k(adapter, p, top_k=6)
                 for l, info in dec.items():
-                    pos = ", ".join(info["target_push"][:5])
-                    neg = ", ".join(info["target_pull"][:4])
-                    print(f"  L{l:2d} | +[{pos}] | -[{neg}]")
+                    te = info.get("target_effective", {})
+                    sr = info.get("source_rank0", {})
+                    pos = ", ".join(te.get("top_pos", [])[:5])
+                    neg = ", ".join(te.get("top_neg", [])[:4])
+                    src = ", ".join(sr.get("top_pos", [])[:4])
+                    print(f"  L{l:2d} | src=[{src}] | +[{pos}] | -[{neg}]")
             continue
         if low.startswith("/compare "):
             prompt = user_in[len("/compare ") :].strip()
