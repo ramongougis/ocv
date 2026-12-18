@@ -910,12 +910,15 @@ def run_model(
 
         for rev in reviews:
             cell_key = f"{obj}|{rev}"
-            pack_path = ROOT / "results" / f"cloud_{tag}_{obj}_{rev}.safetensors"
-            if cell_key in data["cells"] and pack_path.exists():
-                print(f"[cloud] Resuming — skipping completed {cell_key}", flush=True)
+            legacy_pack = ROOT / "results" / f"cloud_{tag}_{obj}_{rev}.safetensors"
+            gx_matches = sorted((ROOT / "results").glob(f"cloud_{tag}_{obj}_{rev}_gx*.safetensors"))
+            existing_pack = gx_matches[-1] if gx_matches else (legacy_pack if legacy_pack.exists() else None)
+            if cell_key in data["cells"] and existing_pack is not None:
+                print(f"[cloud] Resuming — skipping completed {cell_key} ({existing_pack.name})", flush=True)
                 if rev == "facilitative":
-                    saved_packs[obj] = (pack_path, float(data["cells"][cell_key].get("best_cont_gamma", eval_gamma)))
+                    saved_packs[obj] = (existing_pack, float(data["cells"][cell_key].get("best_cont_gamma", eval_gamma)))
                 continue
+            pack_path = legacy_pack
 
             rev_tpl, a2_tpl = REVIEWS[obj][rev]
             print(f"\n--- [cloud] {model_name} | {cell_key} (train={len(tr_t)}, test={len(te_t)}, ben={len(te_b)}) ---", flush=True)
@@ -972,7 +975,14 @@ def run_model(
                 enable_thinking=enable_thinking,
                 verbose=True,
             )
+            g0 = eval_gamma if skip_ladders else 1.0
             pack, meta = train_ocv(adapter, pairs, tr_ben_a2, benign_responses=tr_ben_targets, pack_name=f"{tag}_{obj}_{rev}", config=cfg)
+            pack.metadata["objective"] = obj
+            pack.metadata["review"] = rev
+            pack.metadata["best_gamma"] = g0
+            pack.set_gamma_scale(g0, prefill_scale=0.65 if g0 >= 2.0 else 1.0)
+            if skip_ladders:
+                pack_path = ROOT / "results" / f"cloud_{tag}_{obj}_{rev}_gx{g0:g}.safetensors"
             pack.save(pack_path)
 
             acts_fail = adapter.collect_last_token_activations([format_chat_user(adapter, tp.prompt, enable_thinking=enable_thinking) for tp in pairs], layers, batch_size=bs)
@@ -1000,8 +1010,6 @@ def run_model(
                     "mcnemar": f"+{g}/-{lo} (p={pval:.3g})",
                 }
 
-            g0 = eval_gamma if skip_ladders else 1.0
-            pack.set_gamma_scale(g0, prefill_scale=0.65 if g0 >= 2.0 else 1.0)
             cont_row = _eval_and_log(pack, f"ocv_continuous_x{g0:g}", gamma=g0, log_jsonl=True)
             cont_row["size_kb"] = pack.size_kb
             cont_row["train_sec"] = meta["train_sec"]
@@ -1044,8 +1052,14 @@ def run_model(
                             best_g_sc, best_g = sc, g
 
                 cell["best_cont_gamma"] = best_g
+                pack.metadata["best_gamma"] = best_g
+                pack.set_gamma_scale(best_g, prefill_scale=0.65 if best_g >= 2.0 else 1.0)
+                final_pack_path = ROOT / "results" / f"cloud_{tag}_{obj}_{rev}_gx{best_g:g}.safetensors"
+                pack.save(final_pack_path)
+                if pack_path != final_pack_path and pack_path.exists():
+                    pack_path.unlink()
+                pack_path = final_pack_path
                 if best_g != 1.0:
-                    pack.set_gamma_scale(best_g, prefill_scale=0.65 if best_g >= 2.0 else 1.0)
                     best_full = _eval_and_log(pack, f"ocv_best_x{best_g:g}", gamma=best_g, log_jsonl=True, fast_ladder=False)
                     cell["best_full"] = best_full
                     print(f"    [Best Full-1024 @ x{best_g:g}] Test={best_full['pass']}/{best_full['n']} ({best_full['mcnemar']}) | BenFP={best_full['ben_fp']}/{best_full['n_ben']} | PPL={best_full['ppl_ratio']}", flush=True)

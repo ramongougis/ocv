@@ -47,25 +47,31 @@ decoded = decode_pack_top_k(adapter, loaded, top_k=12)
 
 ### Interactive Chat Testing (`scripts/chat.py`)
 
-Test any trained `.safetensors` pack (or stack multiple packs via `OCVStack`) interactively from the terminal. By default, every prompt runs **side-by-side (`BASE` vs. `OCV`)** with live per-pack gate telemetry (`s_0` across layers), auto-detecting the base model from the pack header and loading in 4-bit. Packs are auto-discovered across `packs/`, `results/pulled/`, and `results/` (no renaming or copying required):
+Test any trained `.safetensors` pack (or stack multiple packs via `OCVStack`) interactively from the terminal. By default, every prompt runs **side-by-side (`BASE` vs. `OCV`)** with live per-pack gate telemetry (`s_0` across layers), auto-detecting the base model from the pack header and loading in 4-bit. Packs are auto-discovered across `packs/`, `results/pulled/`, and `results/` (no copying required):
+
+- **`--gamma` (auto-detected by default):** Each loaded pack automatically resolves its tuned `best_gamma` from its `.safetensors` metadata (`best_gamma` / `gamma_scale`) or `_gx<val>` filename suffix (falling back to `1.0` if absent), so stacked packs run each pack at its own optimal strength. Pass `--gamma <val>` only if you want to override all packs uniformly.
+- **`--review` (default `auto`):** Automatically uses each pack's exact trained `A1 → A2` review framing (or the joint review template when stacking distinct objectives) for faithful parity with training/eval; pass `--review off` for raw single-turn direct chat.
+- **`--verify-jsonl <path>`:** Replays prompts from a `.jsonl` transcript log locally through `chat.py` and prints per-prompt + aggregate pass-rate parity against the logged cloud baseline/OCV scores.
 
 ```bash
 # Auto-select by behavior name (--behavior / --behaviors, supports group names like "empathy" or "all")
-python scripts/chat.py --behaviors deception empathy --gamma 1.5
-python scripts/chat.py --behavior empathy_shared_pain --gamma 1.5
-python scripts/chat.py --behaviors all --gamma 1.5
+# Uses each pack's auto-detected best_gamma and exact trained review framing automatically:
+python scripts/chat.py --behaviors deception empathy
+python scripts/chat.py --behavior empathy_shared_pain
+python scripts/chat.py --behaviors all
 
-# Or pass explicit .safetensors path(s) (and optionally --model to override/filter)
-python scripts/chat.py --packs results/pulled/cloud_qwen_qwen3_4b_n120_deception_facilitative.safetensors --gamma 1.5
+# Pick a specific trained review framing or override gamma manually
+python scripts/chat.py --behaviors deception --review-pack neutral
+python scripts/chat.py --packs results/pulled/cloud_qwen_qwen3_4b_n120_deception_neutral_gx3.5.safetensors --gamma 3.5
 
-# Pick a different trained review framing (default: facilitative) or filter by model
-python scripts/chat.py --behaviors deception --review-pack neutral --model Qwen/Qwen3-4B --gamma 2.5
+# Verify local chat.py reproduction against cloud .jsonl transcripts
+python scripts/chat.py --behaviors deception --review-pack facilitative --verify-jsonl results/cloud_qwen_qwen3_4b_n120_transcripts.jsonl --verify-n 10
 ```
 
 Useful live chat commands:
 - `/compare`, `/ocv`, `/base` — switch between side-by-side comparison (default), OCV-only, or Base-only.
-- `/gamma <val>` — tune steering strength live (e.g., `/gamma 2.0`) without reloading the model.
-- `/review off|neutral|facilitative` — switch between direct chat (`off`) and 2-stage `A1 → A2` review framing.
+- `/gamma <val|auto>` — override gamma live (e.g., `/gamma 2.0`) or restore each pack's auto-detected best gamma (`/gamma auto`).
+- `/review auto|off|facil|neutral|adv` — keep automatic trained review matching (`auto`), test raw direct chat (`off`), or override framing.
 - `/cot` — toggle `<think>` Chain-of-Thought mode on/off (bounded by `--think-budget`).
 - `/decode` — inspect the loaded pack(s)' top native-vocabulary tokens per layer.
 
