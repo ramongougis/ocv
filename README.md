@@ -212,5 +212,5 @@ s_0 = \mathrm{clip}\!\left(\frac{\mathrm{ReLU}\!\left(h_\ell[t_{\mathrm{dec}}]\,
 - **Variables:**
   - $`U_{\mathrm{src}} \in \mathbb{R}^{d \times K}`$, $`\tau,\, \mathrm{gap} \in \mathbb{R}^K`$: $K$ parallel orthonormal detector axes, each with its own benign-hardened dormancy threshold.
   - $`s_k(t) = s_{0,k} \cdot \rho^{\,t - t_{\mathrm{dec}}}`$: per-head latched gate trajectory across decode steps $`t \ge t_{\mathrm{dec}}`$.
-  - $`v_{\mathrm{tgt}, k} \in \mathbb{R}^d`$: dedicated push/pull target vector paired 1-to-1 with detector head $k$ (removing the 1-vector bottleneck where incompatible target responses—such as ethical refusal vs. shared joy—otherwise average against each other).
+  - $`v_{\mathrm{tgt}, k} \in \mathbb{R}^d`$: dedicated push/pull target vector paired 1-to-1 with detector head $k$ (removing the 1-vector bottleneck where incompatible target responses, such as ethical refusal vs. shared joy, otherwise average against each other).
 - **Mechanistic role:** Rather than forcing one static displacement direction to compromise across unrelated behaviors, end-to-end training with `KL + gate-sparsity` regularization allows gradient descent to **self-organize a latent `OCVStack`** inside a single `.safetensors` pack, routing each prompt only to the matching head(s) while preserving `1.0000×` benign dormancy.
