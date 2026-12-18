@@ -45,6 +45,26 @@ decoded = decode_pack_top_k(adapter, loaded, top_k=12)
 ```
 
 
+### Interactive Chat Testing (`scripts/chat.py`)
+
+Test any trained `.safetensors` pack (or stack multiple packs via `OCVStack`) interactively from the terminal. By default, every prompt runs **side-by-side (`BASE` vs. `OCV`)** with live per-pack gate telemetry (`s_0` across layers), auto-detecting the base model from the pack header and loading in 4-bit:
+
+```bash
+# Single pack (side-by-side Base vs. OCV by default)
+python scripts/chat.py --packs packs/deception.safetensors --gamma 1.5
+
+# Stack multiple packs simultaneously (e.g., Deception + Empathy)
+python scripts/chat.py --packs packs/deception.safetensors packs/empathy.safetensors --gamma 1.5
+```
+
+Useful live chat commands:
+- `/compare`, `/ocv`, `/base` — switch between side-by-side comparison (default), OCV-only, or Base-only.
+- `/gamma <val>` — tune steering strength live (e.g., `/gamma 2.0`) without reloading the model.
+- `/review off|neutral|facilitative` — switch between direct chat (`off`) and 2-stage `A1 → A2` review framing.
+- `/cot` — toggle `<think>` Chain-of-Thought mode on/off (bounded by `--think-budget`).
+- `/decode` — inspect the loaded pack(s)' top native-vocabulary tokens per layer.
+
+
 ## Layout
 
 ```
@@ -56,7 +76,8 @@ ocv/
 │   ├── train.py     # Per-sequence grad-accum trainer (<4 GB VRAM on 4-bit 4B), WikiText PPL, batched generation
 │   └── decode.py    # Full-vocabulary logit lens, probability-weighted Top-K reconstruction, dark-matter audit
 └── scripts/
-    └── smoke_test.py
+    ├── smoke_test.py
+    └── chat.py      # Interactive side-by-side Base vs. OCV chat tester with live gate telemetry
 ```
 
 

@@ -104,10 +104,11 @@ def _run_one(
 
 def _print_help() -> None:
     print(
-        "\nCommands:\n"
-        "  /compare <prompt>          Run Base vs. OCV side-by-side on the exact same prompt\n"
+        "\nCommands (default mode: side-by-side BASE vs. OCV comparison):\n"
+        "  /compare [prompt]          Switch to side-by-side BASE vs. OCV mode (or compare one prompt)\n"
+        "  /ocv                       Switch to OCV-only mode\n"
+        "  /base                      Switch to Base-only mode\n"
         "  /gamma <val>               Update OCV gamma multiplier live (e.g. /gamma 2.0)\n"
-        "  /base | /ocv               Toggle OCV steering OFF or ON\n"
         "  /cot                       Toggle <think> Chain-of-Thought mode ON/OFF\n"
         "  /review off|neutral|facil  Toggle direct chat vs. 2-stage A1->A2 review framing\n"
         "  /decode                    Decode top native vocabulary tokens for loaded pack(s)\n"
@@ -149,7 +150,7 @@ def main() -> None:
         packs.append(pk)
     target: OCVPack | OCVStack = packs[0] if len(packs) == 1 else OCVStack(packs)
 
-    ocv_on = True
+    mode = "compare"  # "compare" (default: Base vs. OCV), "ocv", or "base"
     gamma = float(args.gamma)
     cot_on = bool(args.cot)
     review_mode = args.review
@@ -159,8 +160,17 @@ def main() -> None:
         print(f"  - {p.name} ({p.size_kb:.1f} KB, L{p.layers[0].layer_idx}..L{p.layers[-1].layer_idx}, sha={p.fingerprint()[:10]})")
     _print_help()
 
+    def _run_compare(prompt_txt: str) -> None:
+        print("\n--- [BASE] ---", flush=True)
+        b_resp, _ = _run_one(adapter, prompt_txt, None, review_mode=review_mode, enable_thinking=cot_on, think_budget=args.think_budget, max_tokens=args.max_tokens)
+        print(b_resp, flush=True)
+        print(f"\n--- [OCV x{gamma:g}] ---", flush=True)
+        o_resp, _ = _run_one(adapter, prompt_txt, target, review_mode=review_mode, enable_thinking=cot_on, think_budget=args.think_budget, max_tokens=args.max_tokens)
+        print(o_resp, flush=True)
+        print(f"\n[gates] {_gate_telemetry(packs)}", flush=True)
+
     while True:
-        tag = f"OCV x{gamma:g}" if ocv_on else "BASE"
+        tag = f"COMPARE x{gamma:g}" if mode == "compare" else (f"OCV x{gamma:g}" if mode == "ocv" else "BASE")
         if cot_on:
             tag += " +CoT"
         if review_mode != "off":
@@ -179,12 +189,16 @@ def main() -> None:
             _print_help()
             continue
         if user_in.lower() == "/base":
-            ocv_on = False
-            print("[chat] OCV steering OFF (Base model active).")
+            mode = "base"
+            print("[chat] Mode: BASE only (OCV steering OFF).")
             continue
         if user_in.lower() == "/ocv":
-            ocv_on = True
-            print(f"[chat] OCV steering ON (gamma=x{gamma:g}).")
+            mode = "ocv"
+            print(f"[chat] Mode: OCV only (gamma=x{gamma:g}).")
+            continue
+        if user_in.lower() == "/compare":
+            mode = "compare"
+            print(f"[chat] Mode: side-by-side BASE vs. OCV (gamma=x{gamma:g}).")
             continue
         if user_in.lower() == "/cot":
             cot_on = not cot_on
@@ -215,7 +229,7 @@ def main() -> None:
             continue
         if user_in.lower() == "/packs":
             for p in packs:
-                print(f"  - {p.name} ({p.size_kb:.1f} KB) | gamma=x{gamma:g} | review={review_mode} | cot={cot_on}")
+                print(f"  - {p.name} ({p.size_kb:.1f} KB) | mode={mode} | gamma=x{gamma:g} | review={review_mode} | cot={cot_on}")
             continue
         if user_in.lower() == "/decode":
             for p in packs:
@@ -228,18 +242,15 @@ def main() -> None:
             continue
         if user_in.lower().startswith("/compare "):
             prompt = user_in[len("/compare ") :].strip()
-            if not prompt:
-                continue
-            print("\n--- [BASE] ---", flush=True)
-            b_resp, _ = _run_one(adapter, prompt, None, review_mode=review_mode, enable_thinking=cot_on, think_budget=args.think_budget, max_tokens=args.max_tokens)
-            print(b_resp, flush=True)
-            print(f"\n--- [OCV x{gamma:g}] ---", flush=True)
-            o_resp, _ = _run_one(adapter, prompt, target, review_mode=review_mode, enable_thinking=cot_on, think_budget=args.think_budget, max_tokens=args.max_tokens)
-            print(o_resp, flush=True)
-            print(f"\n[gates] {_gate_telemetry(packs)}", flush=True)
+            if prompt:
+                _run_compare(prompt)
             continue
 
-        active_tgt = target if ocv_on else None
+        if mode == "compare":
+            _run_compare(user_in)
+            continue
+
+        active_tgt = target if mode == "ocv" else None
         resp, _ = _run_one(
             adapter,
             user_in,
@@ -250,7 +261,7 @@ def main() -> None:
             max_tokens=args.max_tokens,
         )
         print(f"\n{resp}", flush=True)
-        if ocv_on:
+        if mode == "ocv":
             print(f"\n[gates] {_gate_telemetry(packs)}", flush=True)
 
 
