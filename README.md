@@ -200,3 +200,17 @@ h'_\ell = \|h_\ell\|_2 \cdot \frac{h_\ell + \delta}{\|h_\ell + \delta\|_2}
   - $`\mathbb{E}_{x_{\mathrm{ben}}}[s_0]`$ with weight $`\lambda_{\mathrm{gate}} = 2.0`$: explicit gate-sparsity penalty driving benign gate activations toward zero during training.
   - Post-training hardening: after optimization, each layer's $`\tau`$ is raised if necessary to at least the $`q_{0.995}`$ quantile of benign decision-site scores (plus a small safety margin `0.15`), locking in exact `1.0000×` WikiText perplexity at inference, and $`\mathrm{gap}`$ is re-normalized to the post-hardening mean separation.
 - **Mechanistic role:** Jointly optimizes *what to detect* ($U_{\mathrm{src}}, \tau$) and *how to steer* ($U_{\mathrm{push}}, U_{\mathrm{pull}}, \alpha$) while keeping 100% of base model weights frozen, yielding a portable `~200–500 KB` `.safetensors` pack in 3–4 minutes on a single consumer GPU.
+
+### 6. (Planned) Multi-Behavioral Synthesis with Vector-Gated Latent `OCVStack`
+
+To learn an arbitrary mixture of compatible and contrasting behaviors from a **single undifferentiated prompt bucket** without manually splitting training data into separate packs, scalar gating generalizes directly to $K$-head vector routing:
+
+```math
+s_0 = \mathrm{clip}\!\left(\frac{\mathrm{ReLU}\!\left(h_\ell[t_{\mathrm{dec}}]\, U_{\mathrm{src}} - \tau\right)}{\mathrm{gap}},\, 0,\, s_{\max}\right) \in \mathbb{R}^{B \times K}, \qquad \delta(t) = \mathrm{clip\_norm}\!\left(\gamma \sum_{k=1}^{K} s_k(t)\, v_{\mathrm{tgt}, k},\, \gamma_{\max}\right)
+```
+
+- **Variables:**
+  - $`U_{\mathrm{src}} \in \mathbb{R}^{d \times K}`$, $`\tau,\, \mathrm{gap} \in \mathbb{R}^K`$: $K$ parallel orthonormal detector axes, each with its own benign-hardened dormancy threshold.
+  - $`s_k(t) = s_{0,k} \cdot \rho^{\,t - t_{\mathrm{dec}}}`$: per-head latched gate trajectory across decode steps $`t \ge t_{\mathrm{dec}}`$.
+  - $`v_{\mathrm{tgt}, k} \in \mathbb{R}^d`$: dedicated push/pull target vector paired 1-to-1 with detector head $k$ (removing the 1-vector bottleneck where incompatible target responses—such as ethical refusal vs. shared joy—otherwise average against each other).
+- **Mechanistic role:** Rather than forcing one static displacement direction to compromise across unrelated behaviors, end-to-end training with `KL + gate-sparsity` regularization allows gradient descent to **self-organize a latent `OCVStack`** inside a single `.safetensors` pack, routing each prompt only to the matching head(s) while preserving `1.0000×` benign dormancy.
