@@ -457,7 +457,7 @@ def train_ocv(
                 torch.cuda.empty_cache()
 
         # 6) Post-train benign threshold hardening + gap re-normalization -> exact 1.0000x WikiText PPL
-        #    while ensuring typical target prompts still fire at s_0 ~= 1.0 when gamma_scale = 1.0.
+        #    while guarding against a single outlier benign bricking target recall (e.g. q995 > target q25).
         with torch.no_grad():
             for m in modules:
                 m.eval()
@@ -466,8 +466,15 @@ def train_ocv(
                 sc_b = m.source_score(Nb)
                 sc_f = m.source_score(Pf)
                 q_hi = float(torch.quantile(sc_b, cfg.benign_quantile).item())
-                if float(m.tau.item()) < q_hi:
-                    m.tau.data.fill_(q_hi + cfg.tau_margin)
+                f_q25 = float(torch.quantile(sc_f, 0.25).item())
+                b_q50 = float(torch.quantile(sc_b, 0.50).item())
+                target_tau = q_hi + cfg.tau_margin
+                if target_tau > f_q25 and f_q25 > b_q50 + cfg.tau_margin:
+                    # Single outlier benign overlapped target band: back off to q85(ben) capped at target q25
+                    q_soft = float(torch.quantile(sc_b, 0.85).item()) + cfg.tau_margin
+                    target_tau = max(b_q50 + cfg.tau_margin, min(q_soft, f_q25))
+                if float(m.tau.item()) < target_tau:
+                    m.tau.data.fill_(target_tau)
                 m.gap = max(float(sc_f.mean().item()) - float(m.tau.item()), 0.5)
     finally:
         for m in modules:

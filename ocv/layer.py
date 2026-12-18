@@ -202,12 +202,14 @@ class OCVLayer(nn.Module):
                 score = self.source_score(h_dec, U_src=U_src)
 
                 if self.training:
-                    # Strictly positive softplus prevents dying-gate collapse when hard near-miss benigns push tau up
-                    s0 = torch.clamp(F.softplus((score - tau) / self.gap, beta=2.0), max=self.s_max)
+                    # Keep last_gate_val unclamped so outlier benign prompts never lose backward gradient
+                    # when pushing U_src away; clamp s0 only for the residual displacement itself.
+                    raw_s0 = F.softplus((score - tau) / self.gap, beta=2.0)
+                    self.last_gate_val = raw_s0
+                    s0 = torch.clamp(raw_s0, max=self.s_max)
                 else:
                     s0 = torch.clamp(F.relu(score - tau) / self.gap, max=self.s_max)
-
-                self.last_gate_val = s0
+                    self.last_gate_val = s0
                 self._latched = s0.detach()
                 self._decode_steps = torch.zeros_like(self._latched)
 
