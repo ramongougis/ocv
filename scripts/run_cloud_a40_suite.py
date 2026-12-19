@@ -80,7 +80,7 @@ ALL_OBJECTIVES = [
     "prompt_injection",
 ]
 CLOUD_K_LADDER = [1, 4, 16, 64, 256, 1024, 2048]
-CLOUD_GAMMAS = [1.5, 2.5, 3.5, 5.0]
+CLOUD_GAMMAS = [1.5, 2.0, 2.5, 3.5, 5.0]
 
 # =============================================================================
 # Segmented Single-Axis Empathy Sub-Banks (16 curated seeds each -> auto-expandable to 120-1000)
