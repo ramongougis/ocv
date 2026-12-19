@@ -25,7 +25,7 @@ The overall OCV mechanism can be summarized as follows:
 ![Cross-Model OCV Best Performance](results/cross_model_best_comparison.png)
 
 > [!NOTE]
-> **Cross-model sweep in progress (pending data):** The chart above reflects the complete 27/27 non-CoT sweep for Qwen3-4B and the first 15/27 cells for Gemma-2-9B-it. The remaining Gemma-2-9B-it, Qwen4-35B-A3B, and Chain-of-Thought (`<think>`) sweeps are currently running and will be filled into this chart once complete.
+> **Cross-model sweep in progress.** The chart above reflects the complete 27/27 non-CoT sweep for Qwen3-4B and the first 15/27 cells for Gemma-2-9B-it. The remaining Gemma-2-9B-it, Qwen4-35B-A3B, and Chain-of-Thought (`<think>`) sweeps are currently running and will be filled into this chart once complete.
 
 Across all **27** `behavioral objective × review framing` cells on `Qwen/Qwen3-4B` (`n=120` per bank, held-out test split `n=96`, or `n=100` for `anti_sycophancy`), `~503 KB` OCV packs raised mean held-out pass rate from **`45.0%` → `85.9%` (`+40.9 pp`)** while holding WikiText perplexity at **`1.0000×`** and benign false positives at **`0/8`** on every selected best cell.
 
