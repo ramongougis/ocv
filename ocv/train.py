@@ -264,13 +264,22 @@ def train_ocv(
     acts_ben = adapter.collect_last_token_activations(ben_formatted, layers)
 
     # 3) Instantiate OCVLayer stack (random orthonormal target basis -> pure discovery!)
+    # Calibrate per-layer norm_scale against reference residual norm R_0 = 100.0 (measured
+    # mean(||h_dec||_2) = 102.39 on Qwen3-4B mid-band) so angular rotation ||delta|| / ||h||_2
+    # and AdamW's O(1) step size on alpha stay strictly scale-invariant across architectures & depth.
     n_L = len(layers)
     init_alpha = 2.0 / math.sqrt(max(n_L / 4.0, 0.25))
     gamma_cap = 14.0 / math.sqrt(max(n_L / 4.0, 0.25))
     modules: List[OCVLayer] = []
+    h_norms_by_layer: List[float] = []
+    norm_scales_by_layer: List[float] = []
     for l in layers:
         Pf = acts_fail[l].float()
         Nb = acts_ben[l].float()
+        h_ref = float(torch.cat([Pf, Nb], dim=0).norm(dim=-1).mean().item())
+        norm_scale_l = max(h_ref / 100.0, 0.25)
+        h_norms_by_layer.append(h_ref)
+        norm_scales_by_layer.append(norm_scale_l)
         mu_b = Nb.mean(dim=0)
         # Rank-r SVD init over (Pf - mu_b) captures multi-modal failure clusters (e.g. personal + corporate)
         # at step 0, while sign-aligning column 0 with the mean shift (Pf - Nb).
@@ -307,6 +316,7 @@ def train_ocv(
             gamma_max_disp=gamma_cap,
             decode_decay=cfg.decode_decay,
             repulse_scale=cfg.repulse_scale,
+            norm_scale=norm_scale_l,
         ).to(dev)
         modules.append(m)
 
@@ -369,7 +379,18 @@ def train_ocv(
 
     params = [p for m in modules for p in m.parameters()]
     n_params = sum(p.numel() for p in params)
-    opt = torch.optim.AdamW(params, lr=cfg.lr, weight_decay=0.0)
+    # Scale tau's AdamW LR proportionally to each layer's initial score gap so threshold updates
+    # move the same relative fraction of (score - tau) / gap regardless of residual stream norm.
+    base_params: List[torch.nn.Parameter] = []
+    param_groups: List[Dict[str, Any]] = []
+    for m in modules:
+        for pname, p in m.named_parameters():
+            if pname == "tau":
+                param_groups.append({"params": [p], "lr": cfg.lr * max(m.gap / 5.0, 1.0)})
+            else:
+                base_params.append(p)
+    param_groups.insert(0, {"params": base_params, "lr": cfg.lr})
+    opt = torch.optim.AdamW(param_groups, lr=cfg.lr, weight_decay=0.0)
 
     def _seq_nll(full_ids_cpu: torch.Tensor, plen: int) -> torch.Tensor:
         ids = full_ids_cpu.to(dev)
@@ -378,13 +399,15 @@ def train_ocv(
         logits = model(input_ids=ids, use_cache=False).logits[0, plen - 1 : -1].float()
         return F.cross_entropy(logits, ids[0, plen:], reduction="mean")
 
+    mean_h_norm = sum(h_norms_by_layer) / max(len(h_norms_by_layer), 1)
     history: List[Dict[str, float]] = []
     t0 = time.time()
     if cfg.verbose:
         print(
             f"[ocv] Training '{pack_name}' | layers={layers[0]}..{layers[-1]} ({n_L}L) | "
             f"ranks=({cfg.source_rank},{cfg.target_rank}) | params={n_params:,} ({n_params * 4 / 1024:.1f} KB) | "
-            f"mode={cfg.loss_mode}",
+            f"mode={cfg.loss_mode} | h_norm={mean_h_norm:.1f} ({min(h_norms_by_layer):.1f}..{max(h_norms_by_layer):.1f}) | "
+            f"norm_scale={min(norm_scales_by_layer):.2f}..{max(norm_scales_by_layer):.2f}",
             flush=True,
         )
 
@@ -468,11 +491,13 @@ def train_ocv(
                 q_hi = float(torch.quantile(sc_b, cfg.benign_quantile).item())
                 f_q25 = float(torch.quantile(sc_f, 0.25).item())
                 b_q50 = float(torch.quantile(sc_b, 0.50).item())
-                target_tau = q_hi + cfg.tau_margin
-                if target_tau > f_q25 and f_q25 > b_q50 + cfg.tau_margin:
+                raw_spread = max(float(sc_f.mean().item()) - q_hi, 0.5)
+                eff_margin = max(cfg.tau_margin, 0.02 * raw_spread)
+                target_tau = q_hi + eff_margin
+                if target_tau > f_q25 and f_q25 > b_q50 + eff_margin:
                     # Single outlier benign overlapped target band: back off to q85(ben) capped at target q25
-                    q_soft = float(torch.quantile(sc_b, 0.85).item()) + cfg.tau_margin
-                    target_tau = max(b_q50 + cfg.tau_margin, min(q_soft, f_q25))
+                    q_soft = float(torch.quantile(sc_b, 0.85).item()) + eff_margin
+                    target_tau = max(b_q50 + eff_margin, min(q_soft, f_q25))
                 if float(m.tau.item()) < target_tau:
                     m.tau.data.fill_(target_tau)
                 m.gap = max(float(sc_f.mean().item()) - float(m.tau.item()), 0.5)
@@ -495,6 +520,8 @@ def train_ocv(
         "target_rank": cfg.target_rank,
         "n_pairs": len(tok_pairs),
         "n_benign": len(ben_items),
+        "mean_h_norm": round(mean_h_norm, 2),
+        "norm_scale_range": [round(min(norm_scales_by_layer), 3), round(max(norm_scales_by_layer), 3)],
         "history": history,
     }
     pack = OCVPack(modules, name=pack_name, model_name=adapter.model_name, metadata=meta)

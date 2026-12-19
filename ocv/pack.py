@@ -104,6 +104,7 @@ class OCVPack:
                     "prefill_scale": m.prefill_scale,
                     "repulse_scale": m.repulse_scale,
                     "gamma_scale": m.gamma_scale,
+                    "norm_scale": m.norm_scale,
                     "s_max": m.s_max,
                 }
             )
@@ -151,6 +152,7 @@ class OCVPack:
                 prefill_scale=cfg["prefill_scale"],
                 repulse_scale=cfg["repulse_scale"],
                 gamma_scale=cfg["gamma_scale"],
+                norm_scale=cfg.get("norm_scale", 1.0),
                 s_max=cfg["s_max"],
             )
             prefix = f"L{cfg['layer_idx']}."

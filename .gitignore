@@ -12,7 +12,7 @@ results/*.json
 .pytest_cache/
 .DS_Store
 Thumbs.db
-ocv_alignment_theory.pdf
+*.pdf
 runpod_setup.sh
 runpod_setup.ps1
-OCV_and_Activation_Steering_Discussion.pdf
+cost_estimates.md

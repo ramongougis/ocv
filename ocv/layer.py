@@ -16,7 +16,7 @@ Mathematical formulation at decoder layer `l` with residual state `h in R^{B x T
 
   4. Factorized Push/Pull Target Displacement & Norm-Preserving Angular Retraction:
        v_tgt = sum_j (alpha_push_j * u_push_j + alpha_pull_j * u_pull_j)
-       delta = clip_norm(gamma_scale * s(t) * v_tgt, gamma_max_disp)
+       delta = clip_norm(gamma_scale * norm_scale * s(t) * v_tgt, gamma_max_disp * norm_scale)
        h'    = ||h||_2 * (h + delta) / ||h + delta||_2
 """
 from __future__ import annotations
@@ -62,6 +62,7 @@ class OCVLayer(nn.Module):
         prefill_scale: float = 1.0,
         repulse_scale: float = 1.0,
         gamma_scale: float = 1.0,
+        norm_scale: float = 1.0,
         s_max: float = 2.0,
     ):
         super().__init__()
@@ -75,6 +76,7 @@ class OCVLayer(nn.Module):
         self.prefill_scale = float(prefill_scale)
         self.repulse_scale = float(repulse_scale)
         self.gamma_scale = float(gamma_scale)
+        self.norm_scale = max(float(norm_scale), 1e-4)
         self.s_max = float(s_max)
 
         # Source detector subspace U_src [d, source_rank]
@@ -190,7 +192,7 @@ class OCVLayer(nn.Module):
             tvec = (
                 torch.matmul(U_push.to(dev), self.alpha_push.to(dev))
                 + torch.matmul(U_pull.to(dev), self.alpha_pull.to(dev))
-            ) * self.gamma_scale
+            ) * (self.gamma_scale * self.norm_scale)
 
             if T > 1:
                 pos_idx = (
@@ -236,7 +238,7 @@ class OCVLayer(nn.Module):
 
             delta = ens.unsqueeze(-1) * tvec.view(1, 1, -1)
             d_norm = delta.norm(dim=-1, keepdim=True).clamp(min=1e-6)
-            cap = self.gamma_max_disp * max(self.gamma_scale, 1.0)
+            cap = self.gamma_max_disp * self.norm_scale * max(self.gamma_scale, 1.0)
             delta_c = delta * torch.clamp(cap / d_norm, max=1.0)
 
             # Norm-preserving angular retraction on the hypersphere

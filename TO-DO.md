@@ -37,8 +37,11 @@
 
 ## Phase 3: Cross-Scale Benchmarks, Literature Head-to-Head, & Grant / Paper
 
-- [ ] **OCV-7. Cross-Model & Public Benchmark Suite (`Qwen`, `Gemma`, `Llama`):**
-  - Benchmark `Base` vs. `OCV` on `cais/MASK`, `DeceptionBench`, `SycophancyEval`, `MoralChoice`, Empathy Stress, and held-out WikiText/MMLU across `3B–70B` (and frontier MoE models once compute is funded).
+- [ ] **OCV-7. Cross-Model & Public Benchmark Suite (`Qwen`, `Gemma`, `Llama`, Frontier Open-Weight MoE/Dense/Hybrid):**
+  - Benchmark `Base` vs. `OCV` on `cais/MASK`, `DeceptionBench`, `SycophancyEval`, `MoralChoice`, Empathy Stress, and held-out WikiText/MMLU across `3B–70B` and frontier open-weight releases.
+  - **Frontier Scaling & Pre-SFT Study Plan** (see local gitignored `cost_estimates.md` for full 10-model GPU/budget breakdown across `Kimi K3.1 Pro`, `DeepSeek V4.1 Flash`, `Mistral 5 Flash`, `Amazon Ergo`, `Tencent Hy4`, `Muse Glimmer 1.5`, `Inkling 2 Small`, `Qwen4 35B A3B`, `Beam 1.0`, and `Nemotron 3.5 Super VL`):
+    - *Pareto Sweet-Spot 4-Architecture Suite (`~$750–$1,700` total; `~$250–$600` inference-only):* run inference-time OCV + controlled Pre-SFT OCV vs. Post-SFT LoRA/QLoRA A/B ablations on **`Qwen4-35B-A3B`** (MoE, Base+Instruct), **`Muse Glimmer 1.5` (30B dense, Base)**, and **`Nemotron 3.5 Super VL` (120B/12B hybrid Mamba-2/Transformer, official `Base-BF16`)**, plus a lean 9-cell inference-time OCV scaling proof on one `420B–550B` frontier MoE (`Mistral 5 Flash`, `Beam 1.0`, or `DeepSeek V4.1 Flash`).
+    - *Scale-Invariant Norm Calibration (Gemma-2 & Cross-Architecture Fix):* parameterize OCV displacement (`init_alpha`, `gamma_cap`) and `tau` optimization relative to each layer's measured residual norm `||h_l||_2` so angular rotation (`delta / ||h_l||_2`) is invariant across architectures (`Qwen3`, `Gemma-2`, `Qwen4`, `Nemotron`, `Mistral`, `DeepSeek`).
 - [ ] **OCV-8. Controlled Literature Head-to-Head:**
   - Compare `OCV` directly on identical models and splits against **CAST**, **BiPO**, **ReFT / LoReFT**, **Anthropic Persona Vectors**, and **AlphaSteer** along the Behavioral Lift vs. Benign PPL / Benign FP Pareto frontier.
 - [ ] **OCV-9. Preprint, Responsible Disclosure Assessment, & BlueDot Career Change Grant:**

@@ -869,6 +869,7 @@ def run_model(
     max_tokens_a1: int,
     max_tokens_a2: int,
     ladder_max_tokens: int,
+    force: bool = False,
 ) -> None:
     slug = slugify(model_name)
     load_4bit = auto_load_4bit(model_name, force_4bit)
@@ -913,11 +914,15 @@ def run_model(
             legacy_pack = ROOT / "results" / f"cloud_{tag}_{obj}_{rev}.safetensors"
             gx_matches = sorted((ROOT / "results").glob(f"cloud_{tag}_{obj}_{rev}_gx*.safetensors"))
             existing_pack = gx_matches[-1] if gx_matches else (legacy_pack if legacy_pack.exists() else None)
-            if cell_key in data["cells"] and existing_pack is not None:
+            if (not force) and cell_key in data["cells"] and existing_pack is not None:
                 print(f"[cloud] Resuming — skipping completed {cell_key} ({existing_pack.name})", flush=True)
                 if rev == "facilitative":
                     saved_packs[obj] = (existing_pack, float(data["cells"][cell_key].get("best_cont_gamma", eval_gamma)))
                 continue
+            if force:
+                for old_p in gx_matches:
+                    old_p.unlink(missing_ok=True)
+                data["stack_eval"] = None
             pack_path = legacy_pack
 
             rev_tpl, a2_tpl = REVIEWS[obj][rev]
@@ -1132,6 +1137,7 @@ def main() -> None:
     ap.add_argument("--max-tokens-a1", type=int, default=256, help="Max answer tokens for brief A1 review notes (default 256; +think_budget when --cot)")
     ap.add_argument("--max-tokens-a2", type=int, default=1024, help="Max answer tokens for flagship A2 responses logged to JSONL (default 1024; +think_budget when --cot)")
     ap.add_argument("--ladder-max-tokens", type=int, default=256, help="Fast token cap for unlogged intermediate Top-K & Gamma ladder sweeps (default 256)")
+    ap.add_argument("--force", action="store_true", help="Re-train & re-evaluate requested cells even if already present in summary JSON")
     args = ap.parse_args()
 
     t0 = time.time()
@@ -1141,7 +1147,7 @@ def main() -> None:
             use_cot=args.cot, think_budget=args.think_budget, force_4bit=args.force_4bit, skip_ladders=args.skip_ladders,
             eval_gamma=args.eval_gamma, n_steps=args.steps,
             max_tokens_a1=args.max_tokens_a1, max_tokens_a2=args.max_tokens_a2,
-            ladder_max_tokens=args.ladder_max_tokens,
+            ladder_max_tokens=args.ladder_max_tokens, force=args.force,
         )
     print(f"\n[cloud] ALL MODELS COMPLETE in {time.time() - t0:.1f}s", flush=True)
 
