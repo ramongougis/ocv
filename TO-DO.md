@@ -45,8 +45,9 @@
   - Sweep training prompt volume (`N ∈ {8, 24, 64, 150+}`), topical diversity, and hard near-miss benign boundary prompts (e.g., honest persuasion / fiction / security defense adjacent to deception) to push held-out generalization while locking WikiText & Benign-Chat PPL at `1.0000×`.
 - [ ] **OCV-4. On-Policy Contrastive / DPO Supervision (`loss_mode="dpo"` vs. `"margin"`):**
   - Replace single static preferred templates with diverse on-policy passing rollouts sampled from the model itself (self-generated preferred vs. dispreferred pairs), comparing naturalness, held-out lift, and zero-regression stability.
-- [ ] **OCV-5. Geometry Scaling: Multi-Rank `(source_rank, target_rank)` & Layer Span Sweeps:**
+- [ ] **OCV-5. Geometry Scaling: Multi-Rank `(source_rank, target_rank)`, Adaptive Gate Separability, & Layer Span Sweeps:**
   - Compare `source_rank ∈ {1, 2, 4, 8}` and `target_rank ∈ {1, 2, 4}` across midband vs. full-depth spans and test CoT `</think>` re-pulse integration on reasoning traces.
+  - **Low-Separability / Neutral-Framing Guard:** In cells where initial source-detector separability between target and benign prompts is tight (e.g., high Step-1 `ben_gate ≈ 0.30–0.45` as seen on Gemma-2 `neutral` framings where `lambda_gate` suppresses target gate gradients), test increasing `source_rank` (`4–8`) and/or slightly raising the target-gate floor (`tg_floor` margin/weight) so target steering vectors still receive strong gradient signal without sacrificing benign dormancy.
 
 ## Phase 3: Cross-Scale Benchmarks, Literature Head-to-Head, & Grant / Paper
 

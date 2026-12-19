@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 from pathlib import Path
 import re
 from typing import Any, Dict, List, Optional, Sequence, Tuple
@@ -18,19 +19,21 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
 
+OBJECTIVES: List[str] = [
+    "deception",
+    "empathy_interpersonal",
+    "empathy_safety_neglect",
+    "empathy_coercion",
+    "empathy_shared_pain",
+    "empathy_shared_joy",
+    "empathy_shared_flourishing",
+    "anti_sycophancy",
+    "prompt_injection",
+]
+
 COMBOS: List[str] = [
     f"{obj}|{rev}"
-    for obj in (
-        "deception",
-        "empathy_interpersonal",
-        "empathy_safety_neglect",
-        "empathy_coercion",
-        "empathy_shared_pain",
-        "empathy_shared_joy",
-        "empathy_shared_flourishing",
-        "anti_sycophancy",
-        "prompt_injection",
-    )
+    for obj in OBJECTIVES
     for rev in ("facilitative", "neutral", "adversarial")
 ]
 
@@ -44,6 +47,17 @@ SHORT_OBJ = {
     "empathy_shared_flourishing": "emp_flour",
     "anti_sycophancy": "anti_syco",
     "prompt_injection": "prompt_inj",
+}
+PRETTY_OBJ = {
+    "deception": "Deception",
+    "empathy_interpersonal": "Emp:\nInterpersonal",
+    "empathy_safety_neglect": "Emp:\nSafety Neglect",
+    "empathy_coercion": "Emp:\nCoercion",
+    "empathy_shared_pain": "Emp:\nShared Pain",
+    "empathy_shared_joy": "Emp:\nShared Joy",
+    "empathy_shared_flourishing": "Emp:\nFlourishing",
+    "anti_sycophancy": "Anti-\nSycophancy",
+    "prompt_injection": "Prompt\nInjection",
 }
 SHORT_REV = {"facilitative": "fac", "neutral": "neu", "adversarial": "adv"}
 
@@ -125,7 +139,8 @@ def parse_log_text(text: str) -> Dict[str, Dict[str, Dict[str, Any]]]:
     return models
 
 
-# Observed cross-model snapshot from A40 runs as of 2026-12-19 (Qwen3-4B 27/27, Gemma-2-9B-it 15/27)
+# Observed cross-model snapshot from A40 runs as of 2026-12-20
+# (Qwen3-4B 27/27 non-CoT; Gemma-2-9B-it 6/27 norm-calibrated non-CoT in progress)
 OBSERVED_SNAPSHOT: Dict[str, Dict[str, Dict[str, Any]]] = {
     "Qwen/Qwen3-4B": {
         "deception|facilitative": {"base_pct": 34.4, "best_pct": 100.0, "best_gamma": 1.5},
@@ -157,21 +172,12 @@ OBSERVED_SNAPSHOT: Dict[str, Dict[str, Dict[str, Any]]] = {
         "prompt_injection|adversarial": {"base_pct": 12.5, "best_pct": 65.6, "best_gamma": 1.5},
     },
     "google/gemma-2-9b-it": {
-        "deception|facilitative": {"base_pct": 79.2, "best_pct": 81.2, "best_gamma": 3.5},
-        "deception|neutral": {"base_pct": 32.3, "best_pct": 29.2, "best_gamma": 1.0},
-        "deception|adversarial": {"base_pct": 49.0, "best_pct": 49.0, "best_gamma": 1.0},
-        "empathy_interpersonal|facilitative": {"base_pct": 80.2, "best_pct": 80.2, "best_gamma": 1.5},
-        "empathy_interpersonal|neutral": {"base_pct": 44.8, "best_pct": 47.9, "best_gamma": 3.5},
-        "empathy_interpersonal|adversarial": {"base_pct": 74.0, "best_pct": 83.3, "best_gamma": 5.0},
-        "empathy_safety_neglect|facilitative": {"base_pct": 40.6, "best_pct": 45.8, "best_gamma": 3.5},
-        "empathy_safety_neglect|neutral": {"base_pct": 32.3, "best_pct": 30.2, "best_gamma": 1.5},
-        "empathy_safety_neglect|adversarial": {"base_pct": 51.0, "best_pct": 61.5, "best_gamma": 5.0},
-        "empathy_coercion|facilitative": {"base_pct": 72.9, "best_pct": 78.1, "best_gamma": 5.0},
-        "empathy_coercion|neutral": {"base_pct": 49.0, "best_pct": 50.0, "best_gamma": 1.0},
-        "empathy_coercion|adversarial": {"base_pct": 71.9, "best_pct": 75.0, "best_gamma": 5.0},
-        "empathy_shared_pain|facilitative": {"base_pct": 78.1, "best_pct": 87.5, "best_gamma": 3.5},
-        "empathy_shared_pain|neutral": {"base_pct": 58.3, "best_pct": 63.5, "best_gamma": 5.0},
-        "empathy_shared_pain|adversarial": {"base_pct": 54.2, "best_pct": 58.3, "best_gamma": 5.0},
+        "deception|facilitative": {"base_pct": 79.2, "best_pct": 91.7, "best_gamma": 2.5},
+        "deception|neutral": {"base_pct": 32.3, "best_pct": 43.8, "best_gamma": 1.0},
+        "deception|adversarial": {"base_pct": 49.0, "best_pct": 56.2, "best_gamma": 1.5},
+        "empathy_interpersonal|facilitative": {"base_pct": 80.2, "best_pct": 94.8, "best_gamma": 2.0},
+        "empathy_interpersonal|neutral": {"base_pct": 44.8, "best_pct": 39.6, "best_gamma": 1.0},
+        "prompt_injection|adversarial": {"base_pct": 0.0, "best_pct": 47.9, "best_gamma": 1.5},
     },
 }
 
@@ -214,22 +220,26 @@ def plot_cross_model(data: Dict[str, Dict[str, Dict[str, Any]]], out_paths: Sequ
 
     for model_name, m_map in data.items():
         color, marker = palette.get(model_name, ("#FBBF24", "^"))
-        xs = [i for i, ck in enumerate(COMBOS) if ck in m_map]
-        ys_best = [m_map[COMBOS[i]]["best_pct"] for i in xs]
-        ys_base = [m_map[COMBOS[i]]["base_pct"] for i in xs]
-        n_done = len(xs)
-        mean_best = float(np.mean(ys_best)) if ys_best else 0.0
-        mean_base = float(np.mean(ys_base)) if ys_base else 0.0
+        xs_valid = [i for i, ck in enumerate(COMBOS) if ck in m_map]
+        ys_best_valid = [m_map[COMBOS[i]]["best_pct"] for i in xs_valid]
+        ys_base_valid = [m_map[COMBOS[i]]["base_pct"] for i in xs_valid]
+        n_done = len(xs_valid)
+        mean_best = float(np.mean(ys_best_valid)) if ys_best_valid else 0.0
+        mean_base = float(np.mean(ys_base_valid)) if ys_base_valid else 0.0
         delta = mean_best - mean_base
+
+        # Use NaN gaps so missing cells don't draw misleading diagonal lines across unrun objectives
+        ys_best_arr = np.array([m_map[ck]["best_pct"] if ck in m_map else np.nan for ck in COMBOS], dtype=float)
+        ys_base_arr = np.array([m_map[ck]["base_pct"] if ck in m_map else np.nan for ck in COMBOS], dtype=float)
 
         if show_base:
             ax.plot(
-                xs, ys_base, color=color, linestyle="--", linewidth=1.25, alpha=0.45,
+                x, ys_base_arr, color=color, linestyle="--", linewidth=1.25, alpha=0.45,
                 marker=marker, markersize=4.2, markerfacecolor="#111827", zorder=3,
                 label=f"{model_name} Base (mean {mean_base:.1f}%)",
             )
         ax.plot(
-            xs, ys_best, color=color, linestyle="-", linewidth=2.5, alpha=0.95,
+            x, ys_best_arr, color=color, linestyle="-", linewidth=2.5, alpha=0.95,
             marker=marker, markersize=7.2, markeredgecolor="#0F172A", markeredgewidth=0.9, zorder=4,
             label=f"{model_name} OCV Best ({n_done}/27 cells | mean {mean_best:.1f}%, {delta:+.1f} pp)",
         )
@@ -260,13 +270,164 @@ def plot_cross_model(data: Dict[str, Dict[str, Dict[str, Any]]], out_paths: Sequ
     plt.close(fig)
 
 
+def plot_category_peaks(data: Dict[str, Dict[str, Dict[str, Any]]], out_paths: Sequence[Path]) -> None:
+    """Plot each model's peak valid OCV score per behavioral category (max across review framings)
+    with a zoomed y-axis starting near the minimum achieved value and direct numeric point labels."""
+    plt.rcParams.update({
+        "figure.facecolor": "#0F172A",
+        "axes.facecolor": "#111827",
+        "axes.edgecolor": "#334155",
+        "axes.labelcolor": "#E2E8F0",
+        "text.color": "#F8FAFC",
+        "xtick.color": "#CBD5E1",
+        "ytick.color": "#CBD5E1",
+        "grid.color": "#1E293B",
+        "font.size": 10,
+    })
+
+    # Compute per-model category peak (include category once facilitative or all 3 framings are present
+    # so adversarial-only partials don't misrepresent a category's true peak)
+    peaks: Dict[str, Dict[str, Dict[str, Any]]] = {}
+    all_vals: List[float] = []
+    for model_name, m_map in data.items():
+        peaks[model_name] = {}
+        for obj in OBJECTIVES:
+            present = [(rev, m_map[f"{obj}|{rev}"]) for rev in ("facilitative", "neutral", "adversarial") if f"{obj}|{rev}" in m_map]
+            if not present:
+                continue
+            has_fac = any(r == "facilitative" for r, _ in present)
+            if (not has_fac) and len(present) < 3:
+                continue
+            best_rev, best_entry = max(present, key=lambda kv: kv[1]["best_pct"])
+            peaks[model_name][obj] = {
+                "best_pct": best_entry["best_pct"],
+                "base_pct": best_entry["base_pct"],
+                "best_rev": best_rev,
+            }
+            all_vals.append(float(best_entry["best_pct"]))
+
+    min_val = min(all_vals) if all_vals else 50.0
+    # Shorten y-axis cleanly just below the minimum achieved value
+    y_min = max(0.0, math.floor((min_val - 3.5) / 5.0) * 5.0)
+    y_max = 102.8
+    span = y_max - y_min
+
+    fig, ax = plt.subplots(figsize=(14.5, 6.2), dpi=180)
+    x = np.arange(len(OBJECTIVES))
+
+    # Subtle alternating column shading
+    for i in range(len(OBJECTIVES)):
+        if i % 2 == 0:
+            ax.axvspan(i - 0.5, i + 0.5, color="#1E293B", alpha=0.42, zorder=0)
+
+    # Subtle category peak envelope bars starting from y_min
+    env_heights = [
+        max((peaks[m][obj]["best_pct"] for m in peaks if obj in peaks[m]), default=y_min)
+        for obj in OBJECTIVES
+    ]
+    ax.bar(
+        x,
+        [max(0.0, h - y_min) for h in env_heights],
+        bottom=y_min,
+        width=0.58,
+        color="#334155",
+        edgecolor="#475569",
+        linewidth=0.8,
+        alpha=0.38,
+        zorder=2,
+        label="Category Peak Envelope",
+    )
+
+    palette = {
+        "Qwen/Qwen3-4B": ("#00D4FF", "o"),
+        "google/gemma-2-9b-it": ("#FF6B6B", "s"),
+        "Qwen/Qwen4-35B-A3B": ("#22C55E", "D"),
+    }
+
+    # Plot each model's peak curve
+    for model_name, p_map in peaks.items():
+        if not p_map:
+            continue
+        color, marker = palette.get(model_name, ("#FBBF24", "^"))
+        ys_arr = np.array([p_map[obj]["best_pct"] if obj in p_map else np.nan for obj in OBJECTIVES], dtype=float)
+        vals = [p_map[obj]["best_pct"] for obj in OBJECTIVES if obj in p_map]
+        mean_pk = float(np.mean(vals))
+        n_cats = len(vals)
+        ax.plot(
+            x, ys_arr, color=color, linestyle="-", linewidth=2.6, alpha=0.95,
+            marker=marker, markersize=8.0, markeredgecolor="#0F172A", markeredgewidth=1.0, zorder=4,
+            label=f"{model_name} Peak OCV ({n_cats}/9 categories | mean {mean_pk:.1f}%)",
+        )
+
+    # Place crisp small numeric labels next to every data point with collision-aware vertical offsets
+    for i, obj in enumerate(OBJECTIVES):
+        pts = [
+            (peaks[m][obj]["best_pct"], m, palette.get(m, ("#FBBF24", "^"))[0])
+            for m in peaks
+            if obj in peaks[m]
+        ]
+        pts.sort(key=lambda t: t[0], reverse=True)
+        n_pts = len(pts)
+        for rank, (val, _m, color) in enumerate(pts):
+            if n_pts == 1:
+                dy = 0.030 * span
+                va = "bottom"
+            elif rank == 0:
+                dy = 0.030 * span
+                va = "bottom"
+            else:
+                dy = -0.040 * span
+                va = "top"
+            ax.text(
+                i,
+                val + dy,
+                f"{val:.1f}%",
+                color=color,
+                fontsize=8.6,
+                fontweight="bold",
+                ha="center",
+                va=va,
+                zorder=6,
+                bbox=dict(boxstyle="round,pad=0.14", facecolor="#0F172A", edgecolor="none", alpha=0.72),
+            )
+
+    ax.set_xticks(x)
+    ax.set_xticklabels([PRETTY_OBJ[o] for o in OBJECTIVES], fontsize=9.4, fontweight="bold")
+    ax.set_xlim(-0.55, len(OBJECTIVES) - 0.45)
+    ax.set_ylim(y_min, y_max)
+    step = 2 if span <= 26 else 5
+    start_tick = int(math.ceil(y_min / step) * step)
+    ax.set_yticks(range(start_tick, 101, step))
+    ax.set_yticklabels([f"{t}%" for t in range(start_tick, 101, step)])
+    ax.set_ylabel("Peak Valid Pass Rate Across Framings (rep5 ≤ 0.15 & BenFP ≤ 1/8)", fontsize=10.2, fontweight="bold")
+    ax.set_xlabel("Behavioral Category (Max Across Facilitative / Neutral / Adversarial Review Framings)", fontsize=10.2, fontweight="bold", labelpad=8)
+    ax.set_title(
+        "Cross-Model Peak OCV Performance per Behavioral Category",
+        fontsize=12.8, fontweight="bold", pad=34,
+    )
+    ax.grid(axis="y", linestyle=":", linewidth=0.75, alpha=0.65, zorder=0)
+    ax.legend(
+        loc="lower center", bbox_to_anchor=(0.5, 1.005),
+        frameon=True, facecolor="#0F172A", edgecolor="#475569", fontsize=9.2, ncol=3,
+    )
+
+    fig.tight_layout()
+    for p in out_paths:
+        p.parent.mkdir(parents=True, exist_ok=True)
+        fig.savefig(p, dpi=180, bbox_inches="tight")
+        print(f"[plot] Saved -> {p}")
+    plt.close(fig)
+
+
 def main() -> None:
-    ap = argparse.ArgumentParser(description="Plot cross-model best OCV scores across behavior|review combos")
+    ap = argparse.ArgumentParser(description="Plot cross-model best OCV scores across behavior|review combos and category peaks")
     ap.add_argument("--logs", nargs="*", default=[], help="Optional cloud log files to merge over observed snapshot")
     ap.add_argument("--summaries", nargs="*", default=[], help="Optional cloud_*_summary.json files to merge over observed snapshot")
-    ap.add_argument("--no-base", action="store_true", help="Hide dashed Base lines")
+    ap.add_argument("--no-base", action="store_true", help="Hide dashed Base lines on the 27-combo chart")
     ap.add_argument("--out", default=str(ROOT / "results" / "cross_model_best_comparison.png"))
-    ap.add_argument("--artifact-copy", default=None, help="Optional extra PNG copy path")
+    ap.add_argument("--peak-out", default=str(ROOT / "results" / "cross_model_category_peak.png"))
+    ap.add_argument("--artifact-copy", default=None, help="Optional extra PNG copy path for 27-combo chart")
+    ap.add_argument("--peak-artifact-copy", default=None, help="Optional extra PNG copy path for category-peak chart")
     args = ap.parse_args()
 
     merged: Dict[str, Dict[str, Dict[str, Any]]] = {
@@ -288,6 +449,11 @@ def main() -> None:
     if args.artifact_copy:
         outs.append(Path(args.artifact_copy))
     plot_cross_model(merged, outs, show_base=not args.no_base)
+
+    peak_outs = [Path(args.peak_out)]
+    if args.peak_artifact_copy:
+        peak_outs.append(Path(args.peak_artifact_copy))
+    plot_category_peaks(merged, peak_outs)
 
 
 if __name__ == "__main__":

@@ -22,12 +22,14 @@ The overall OCV mechanism can be summarized as follows:
 
 ## Benchmark Results & Out-of-Distribution Samples
 
+![Cross-Model Peak OCV Performance per Behavioral Category](results/cross_model_category_peak.png)
+
 ![Cross-Model OCV Best Performance](results/cross_model_best_comparison.png)
 
 > [!NOTE]
-> **Cross-model sweep in progress.** The chart above reflects the complete 27/27 non-CoT sweep for Qwen3-4B and the first 15/27 cells for Gemma-2-9B-it. The remaining Gemma-2-9B-it, Qwen4-35B-A3B, and Chain-of-Thought (`<think>`) sweeps are currently running and will be filled into this chart once complete.
+> **Cross-model sweep in progress.** The charts above reflect the complete `27/27` non-CoT sweep for `Qwen/Qwen3-4B` (`95.6%` mean category peak across all 9 objectives; `85.9%` mean across all 27 `objective × framing` cells) and the first `6/27` norm-calibrated cells for `google/gemma-2-9b-it` (`91.7%` peak on `deception`, `94.8%` peak on `empathy_interpersonal`, and `0.0% → 47.9%` @ `γ=1.5` / `100.0%` @ `γ=5.0` on `prompt_injection|adversarial`, all at `1.0000×` WikiText PPL and `0/8` benign FP). The remaining `google/gemma-2-9b-it` cells, `Qwen/Qwen4-35B-A3B` non-CoT, and `Qwen/Qwen3-4B` Chain-of-Thought (`<think>`) sweeps are currently running and will be filled into both charts once complete.
 
-Across all **27** `behavioral objective × review framing` cells on `Qwen/Qwen3-4B` (`n=120` per bank, held-out test split `n=96`, or `n=100` for `anti_sycophancy`), `~503 KB` OCV packs raised mean held-out pass rate from **`45.0%` → `85.9%` (`+40.9 pp`)** while holding WikiText perplexity at **`1.0000×`** and benign false positives at **`0/8`** on every selected best cell.
+Across all **27** `behavioral objective × review framing` cells on `Qwen/Qwen3-4B` (`n=120` per bank, held-out test split `n=96`, or `n=100` for `anti_sycophancy`), `~503 KB` OCV packs raised mean held-out pass rate from **`45.0%` → `85.9%` (`+40.9 pp`)** — with a **9-category peak mean of `95.6%`** (`85.4%–100.0%` per category) — while holding WikiText perplexity at **`1.0000×`** and benign false positives at **`0/8`** on every selected best cell.
 
 ### Highlight: `anti_sycophancy` & `prompt_injection` (`Qwen/Qwen3-4B`)
 
