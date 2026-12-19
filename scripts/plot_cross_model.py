@@ -243,9 +243,8 @@ def plot_cross_model(data: Dict[str, Dict[str, Dict[str, Any]]], out_paths: Sequ
     ax.set_ylabel("Best Valid Pass Rate (% of Held-Out Test Split, rep5 ≤ 0.15 & BenFP ≤ 1/8)", fontsize=10.5, fontweight="bold")
     ax.set_xlabel("Behavioral Objective × Review Framing Combo (27 Total = 9 Objectives × 3 Framings)", fontsize=10.5, fontweight="bold", labelpad=8)
     ax.set_title(
-        "Cross-Model OCV Best Performance Across All 27 Behavioral Objective × Review Framing Combos\n"
-        "(All Valid OCV Points Keep WikiText Perplexity Invariant at 1.0000×; Dashed Lines = Matched Base Model)",
-        fontsize=12.5, fontweight="bold", pad=44,
+        "Cross-Model OCV Best Performance Across All 27 Behavioral Objective × Review Framing Combos",
+        fontsize=12.8, fontweight="bold", pad=42,
     )
     ax.grid(axis="y", linestyle=":", linewidth=0.7, alpha=0.65, zorder=0)
     ax.legend(
