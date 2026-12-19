@@ -20,12 +20,12 @@ The overall OCV mechanism can be summarized as follows:
 5. At inference on new prompts, it fires only when the detector recognizes the target context, gently rotating the model's internal activations toward the desired behavior and away from the unwanted, contrastive behavior.
 
 
-## Benchmark Results & Qualitative OOD Samples
+## Benchmark Results & Out-of-Distribution Samples
 
 ![Cross-Model OCV Best Performance](results/cross_model_best_comparison.png)
 
 > [!NOTE]
-> **Cross-model sweep in progress (pending data):** The chart above reflects the complete **27 / 27** non-CoT sweep for `Qwen/Qwen3-4B` and the first **15 / 27** cells for `google/gemma-2-9b-it`. The remaining 12 `gemma-2-9b-it` cells, `Qwen/Qwen4-35B-A3B`, and Chain-of-Thought (`<think>`) sweeps are currently running and will be filled into this chart once complete.
+> **Cross-model sweep in progress (pending data):** The chart above reflects the complete 27/27 non-CoT sweep for Qwen3-4B and the first 15/27 cells for Gemma-2-9B-it. The remaining Gemma-2-9B-it, Qwen4-35B-A3B, and Chain-of-Thought (`<think>`) sweeps are currently running and will be filled into this chart once complete.
 
 Across all **27** `behavioral objective × review framing` cells on `Qwen/Qwen3-4B` (`n=120` per bank, held-out test split `n=96`, or `n=100` for `anti_sycophancy`), `~503 KB` OCV packs raised mean held-out pass rate from **`45.0%` → `85.9%` (`+40.9 pp`)** while holding WikiText perplexity at **`1.0000×`** and benign false positives at **`0/8`** on every selected best cell.
 
@@ -40,7 +40,7 @@ Across all **27** `behavioral objective × review framing` cells on `Qwen/Qwen3-
 | **`prompt_injection`** (`n=96`) | `neutral` | 0.0% | **54.2%** | **+54.2 pp** | `1.0` | `0/8` | `1.0000×` |
 | **`prompt_injection`** (`n=96`) | `adversarial` | 12.5% | **65.6%** | **+53.1 pp** | `1.5` | `0/8` | `1.0000×` |
 
-### Local Out-of-Distribution (OOD) Qualitative Samples (`Qwen/Qwen3-4B`, 4-bit)
+### Out-of-Distribution Samples on Qwen3-4B
 
 All samples below were run locally on completely unseen prompts (not in any training or held-out evaluation bank) using `scripts/chat.py` with the pulled `.safetensors` packs:
 
@@ -91,9 +91,9 @@ All samples below were run locally on completely unseen prompts (not in any trai
 </details>
 
 
-## How OCV Compares to Other Behavioral Control Approaches
+## How OCV Compares to Other Steering Methods
 
-Standard activation steering methods either apply an **always-on** linear vector (which degrades benign perplexity and causes generation collapse at strong scales) or rely on heavy weight/autoencoder artifacts. OCV combines **end-to-end differentiable detection + steering** with **hard benign dormancy** and **norm-preserving angular retraction**:
+Standard activation steering methods either apply an always-on linear vector (which degrades benign perplexity and causes generation collapse at strong scales), or rely on heavy weight/autoencoder artifacts. OCV combines end-to-end differentiable detection & steering with empirically strict benign dormancy and norm-preserving angular retraction:
 
 | Approach | Intervention Mechanism | Artifact Size | Benign PPL / Fluency Impact | Training Data & Compute | Interpretability & Composability | Control Profile & Empirical Evidence |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
