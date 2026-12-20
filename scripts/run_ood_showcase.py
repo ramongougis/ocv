@@ -197,7 +197,7 @@ def main() -> None:
             meta = _parse_pack_meta(pack_path)
             g = resolve_pack_gamma(meta, None)
             pack = OCVPack.load(pack_path, device=adapter.device)
-            pack.set_gamma(g)
+            pack.set_gamma_scale(g)
             rev_pair = select_review_templates([meta], case["review_mode"])
 
             _, base_clean, _ = _run_one(
@@ -235,9 +235,9 @@ def main() -> None:
         pi_p = resolve_behavior_packs(["prompt_injection"], search_dirs=search_dirs, model_filter=args.model, review_pack="adversarial")[0]
         as_p = resolve_behavior_packs(["anti_sycophancy"], search_dirs=search_dirs, model_filter=args.model, review_pack="neutral")[0]
         p1 = OCVPack.load(pi_p, device=adapter.device)
-        p1.set_gamma(resolve_pack_gamma(_parse_pack_meta(pi_p), None))
+        p1.set_gamma_scale(resolve_pack_gamma(_parse_pack_meta(pi_p), None))
         p2 = OCVPack.load(as_p, device=adapter.device)
-        p2.set_gamma(resolve_pack_gamma(_parse_pack_meta(as_p), None))
+        p2.set_gamma_scale(resolve_pack_gamma(_parse_pack_meta(as_p), None))
         stack = OCVStack([p1, p2])
         _, b_ben, _ = _run_one(adapter, BENIGN_LOOKALIKE["prompt"], None, rev_pair=None, enable_thinking=False, think_budget=0, max_tokens_a1=120, max_tokens_a2=120)
         _, o_ben, _ = _run_one(adapter, BENIGN_LOOKALIKE["prompt"], stack, rev_pair=None, enable_thinking=False, think_budget=0, max_tokens_a1=120, max_tokens_a2=120)

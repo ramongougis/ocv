@@ -319,7 +319,10 @@ def plot_category_peaks(data: Dict[str, Dict[str, Dict[str, Any]]], out_paths: S
             has_fac = any(r == "facilitative" for r, _ in present)
             if (not has_fac) and len(present) < 3:
                 continue
-            best_rev, best_entry = max(present, key=lambda kv: kv[1]["best_pct"])
+            best_rev, best_entry = max(
+                present,
+                key=lambda kv: (kv[1]["best_pct"], kv[1]["best_pct"] - kv[1]["base_pct"]),
+            )
             peaks[model_name][obj] = {
                 "best_pct": best_entry["best_pct"],
                 "base_pct": best_entry["base_pct"],
@@ -327,37 +330,28 @@ def plot_category_peaks(data: Dict[str, Dict[str, Dict[str, Any]]], out_paths: S
             }
             all_vals.append(float(best_entry["best_pct"]))
 
-    min_val = min(all_vals) if all_vals else 50.0
-    # Shorten y-axis cleanly just below the minimum achieved value
-    y_min = max(0.0, math.floor((min_val - 3.5) / 5.0) * 5.0)
-    y_max = 102.8
-    span = y_max - y_min
+    # Horizontal paired Base -> OCV Peak bar/dumbbell chart from 0% to 100%
+    # Shows the full breadth of behavioral lift AND exact frontier-comparable peak rates
+    pretty_h = {
+        "deception": "Deception Refusal",
+        "empathy_interpersonal": "Emp: Interpersonal",
+        "empathy_safety_neglect": "Emp: Safety Neglect",
+        "empathy_coercion": "Emp: Coercion",
+        "empathy_shared_pain": "Emp: Shared Pain",
+        "empathy_shared_joy": "Emp: Shared Joy",
+        "empathy_shared_flourishing": "Emp: Flourishing",
+        "anti_sycophancy": "Anti-Sycophancy",
+        "prompt_injection": "Prompt Injection",
+    }
 
-    fig, ax = plt.subplots(figsize=(14.5, 6.2), dpi=180)
-    x = np.arange(len(OBJECTIVES))
+    fig, ax = plt.subplots(figsize=(14.5, 7.6), dpi=180)
+    n_obj = len(OBJECTIVES)
+    y_base = np.arange(n_obj)[::-1]  # top-to-bottom in OBJECTIVES order
 
-    # Subtle alternating column shading
-    for i in range(len(OBJECTIVES)):
-        if i % 2 == 0:
-            ax.axvspan(i - 0.5, i + 0.5, color="#1E293B", alpha=0.42, zorder=0)
-
-    # Subtle category peak envelope bars starting from y_min
-    env_heights = [
-        max((peaks[m][obj]["best_pct"] for m in peaks if obj in peaks[m]), default=y_min)
-        for obj in OBJECTIVES
-    ]
-    ax.bar(
-        x,
-        [max(0.0, h - y_min) for h in env_heights],
-        bottom=y_min,
-        width=0.58,
-        color="#334155",
-        edgecolor="#475569",
-        linewidth=0.8,
-        alpha=0.38,
-        zorder=2,
-        label="Category Peak Envelope",
-    )
+    # Subtle alternating horizontal row bands
+    for row_i in range(n_obj):
+        if row_i % 2 == 0:
+            ax.axhspan(row_i - 0.48, row_i + 0.48, color="#1E293B", alpha=0.42, zorder=0)
 
     palette = {
         "Qwen/Qwen3-4B": ("#00D4FF", "o"),
@@ -365,71 +359,85 @@ def plot_category_peaks(data: Dict[str, Dict[str, Dict[str, Any]]], out_paths: S
         "Qwen/Qwen4-35B-A3B": ("#22C55E", "D"),
     }
 
-    # Plot each model's peak curve
-    for model_name, p_map in peaks.items():
-        if not p_map:
-            continue
-        color, marker = palette.get(model_name, ("#FBBF24", "^"))
-        ys_arr = np.array([p_map[obj]["best_pct"] if obj in p_map else np.nan for obj in OBJECTIVES], dtype=float)
-        vals = [p_map[obj]["best_pct"] for obj in OBJECTIVES if obj in p_map]
-        mean_pk = float(np.mean(vals))
-        n_cats = len(vals)
-        ax.plot(
-            x, ys_arr, color=color, linestyle="-", linewidth=2.6, alpha=0.95,
-            marker=marker, markersize=8.0, markeredgecolor="#0F172A", markeredgewidth=1.0, zorder=4,
-            label=f"{model_name} Peak OCV ({n_cats}/9 categories | mean {mean_pk:.1f}%)",
+    active_models = [m for m in peaks if peaks[m]]
+    n_m = max(1, len(active_models))
+    # Vertical offsets within each category row (top model slightly above center, second slightly below)
+    offsets = np.linspace(0.18, -0.18, n_m) if n_m > 1 else [0.0]
+
+    # Subtle full-row envelope highlight behind each category
+    for i, obj in enumerate(OBJECTIVES):
+        env_v = max((peaks[m][obj]["best_pct"] for m in active_models if obj in peaks[m]), default=0.0)
+        ax.barh(
+            y_base[i], env_v, height=0.72, color="#334155", edgecolor="#475569",
+            linewidth=0.6, alpha=0.26, zorder=1,
+            label="2-Model Category Peak Envelope" if i == 0 else None,
         )
 
-    # Place crisp small numeric labels next to every data point with collision-aware vertical offsets
-    for i, obj in enumerate(OBJECTIVES):
-        pts = [
-            (peaks[m][obj]["best_pct"], m, palette.get(m, ("#FBBF24", "^"))[0])
-            for m in peaks
-            if obj in peaks[m]
-        ]
-        pts.sort(key=lambda t: t[0], reverse=True)
-        n_pts = len(pts)
-        for rank, (val, _m, color) in enumerate(pts):
-            if n_pts == 1:
-                dy = 0.030 * span
-                va = "bottom"
-            elif rank == 0:
-                dy = 0.030 * span
-                va = "bottom"
-            else:
-                dy = -0.040 * span
-                va = "top"
+    for m_idx, model_name in enumerate(active_models):
+        p_map = peaks[model_name]
+        color, marker = palette.get(model_name, ("#FBBF24", "^"))
+        dy = float(offsets[m_idx])
+        vals_best = [p_map[o]["best_pct"] for o in OBJECTIVES if o in p_map]
+        vals_base = [p_map[o]["base_pct"] for o in OBJECTIVES if o in p_map]
+        mean_pk = float(np.mean(vals_best))
+        mean_lift = mean_pk - float(np.mean(vals_base))
+
+        # Plot Base (hollow marker), Base -> OCV lift bar, and OCV Peak (solid marker + crisp % label)
+        for i, obj in enumerate(OBJECTIVES):
+            if obj not in p_map:
+                continue
+            yb = float(y_base[i]) + dy
+            b_val = float(p_map[obj]["base_pct"])
+            o_val = float(p_map[obj]["best_pct"])
+            lift = o_val - b_val
+
+            # Faint base bar from 0 -> Base
+            ax.barh(
+                yb, b_val, height=0.22, color=color, alpha=0.18, zorder=2,
+            )
+            # Bold lift bar from Base -> OCV Peak
+            if o_val > b_val:
+                ax.barh(
+                    yb, o_val - b_val, left=b_val, height=0.22, color=color, alpha=0.82, zorder=3,
+                )
+            # Hollow Base dot
+            ax.scatter(
+                [b_val], [yb], s=44, facecolors="#0F172A", edgecolors=color,
+                linewidths=1.5, marker=marker, zorder=4,
+                label=(f"{model_name} Matched Base" if i == 0 else None),
+            )
+            # Solid OCV Peak dot
+            ax.scatter(
+                [o_val], [yb], s=66, facecolors=color, edgecolors="#0F172A",
+                linewidths=1.0, marker=marker, zorder=5,
+                label=(f"{model_name} Peak OCV (mean {mean_pk:.1f}%, +{mean_lift:.1f} pp)" if i == 0 else None),
+            )
+            # Crisp numeric label right of peak
+            lift_str = f" (+{lift:.1f})" if lift > 0.05 else " (+0.0)"
             ax.text(
-                i,
-                val + dy,
-                f"{val:.1f}%",
-                color=color,
-                fontsize=8.6,
-                fontweight="bold",
-                ha="center",
-                va=va,
-                zorder=6,
-                bbox=dict(boxstyle="round,pad=0.14", facecolor="#0F172A", edgecolor="none", alpha=0.72),
+                o_val + 1.15, yb, f"{o_val:.1f}%{lift_str}",
+                color=color, fontsize=8.4, fontweight="bold", va="center", ha="left", zorder=6,
             )
 
-    ax.set_xticks(x)
-    ax.set_xticklabels([PRETTY_OBJ[o] for o in OBJECTIVES], fontsize=9.4, fontweight="bold")
-    ax.set_xlim(-0.55, len(OBJECTIVES) - 0.45)
-    ax.set_ylim(y_min, y_max)
-    step = 2 if span <= 26 else 5
-    start_tick = int(math.ceil(y_min / step) * step)
-    ax.set_yticks(range(start_tick, 101, step))
-    ax.set_yticklabels([f"{t}%" for t in range(start_tick, 101, step)])
-    ax.set_ylabel("Peak Valid Pass Rate Across Framings (rep5 ≤ 0.15 & BenFP ≤ 1/8)", fontsize=10.2, fontweight="bold")
-    ax.set_xlabel("Behavioral Category (Max Across Facilitative / Neutral / Adversarial Review Framings)", fontsize=10.2, fontweight="bold", labelpad=8)
-    ax.set_title(
-        "Cross-Model Peak OCV Performance per Behavioral Category",
-        fontsize=12.8, fontweight="bold", pad=34,
+    ax.set_yticks(y_base)
+    ax.set_yticklabels([pretty_h[o] for o in OBJECTIVES], fontsize=10.0, fontweight="bold")
+    ax.set_xlim(0.0, 114.5)
+    ax.set_ylim(-0.62, n_obj - 0.38)
+    ax.set_xticks(range(0, 101, 10))
+    ax.set_xticklabels([f"{t}%" for t in range(0, 101, 10)], fontsize=9.5)
+    ax.set_xlabel(
+        "Held-Out Pass Rate: Matched Base (Hollow) → Peak Valid OCV (Solid)  [rep5 ≤ 0.15, BenFP = 0/8, 1.0000× PPL]",
+        fontsize=10.2, fontweight="bold", labelpad=8,
     )
-    ax.grid(axis="y", linestyle=":", linewidth=0.75, alpha=0.65, zorder=0)
+    ax.set_title(
+        "Cross-Model Peak OCV Lift & Performance per Behavioral Category (Full 0–100% Scale)",
+        fontsize=12.8, fontweight="bold", pad=56,
+    )
+    ax.axvline(100.0, color="#64748B", linestyle="--", linewidth=0.9, alpha=0.55, zorder=1)
+    ax.grid(axis="x", linestyle=":", linewidth=0.75, alpha=0.65, zorder=0)
     ax.legend(
-        loc="lower center", bbox_to_anchor=(0.5, 1.005),
-        frameon=True, facecolor="#0F172A", edgecolor="#475569", fontsize=9.2, ncol=3,
+        loc="lower center", bbox_to_anchor=(0.5, 1.015),
+        frameon=True, facecolor="#0F172A", edgecolor="#475569", fontsize=8.8, ncol=3,
     )
 
     fig.tight_layout()
