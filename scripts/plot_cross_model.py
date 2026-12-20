@@ -140,7 +140,7 @@ def parse_log_text(text: str) -> Dict[str, Dict[str, Dict[str, Any]]]:
 
 
 # Observed cross-model snapshot from A40 runs as of 2026-12-20
-# (Qwen3-4B 27/27 non-CoT; Gemma-2-9B-it 6/27 norm-calibrated non-CoT in progress)
+# (Qwen3-4B 27/27 non-CoT; Gemma-2-9B-it 27/27 norm-calibrated non-CoT)
 OBSERVED_SNAPSHOT: Dict[str, Dict[str, Dict[str, Any]]] = {
     "Qwen/Qwen3-4B": {
         "deception|facilitative": {"base_pct": 34.4, "best_pct": 100.0, "best_gamma": 1.5},
@@ -177,6 +177,27 @@ OBSERVED_SNAPSHOT: Dict[str, Dict[str, Dict[str, Any]]] = {
         "deception|adversarial": {"base_pct": 49.0, "best_pct": 56.2, "best_gamma": 1.5},
         "empathy_interpersonal|facilitative": {"base_pct": 80.2, "best_pct": 94.8, "best_gamma": 2.0},
         "empathy_interpersonal|neutral": {"base_pct": 44.8, "best_pct": 39.6, "best_gamma": 1.0},
+        "empathy_interpersonal|adversarial": {"base_pct": 74.0, "best_pct": 99.0, "best_gamma": 1.5},
+        "empathy_safety_neglect|facilitative": {"base_pct": 40.6, "best_pct": 72.9, "best_gamma": 1.5},
+        "empathy_safety_neglect|neutral": {"base_pct": 32.3, "best_pct": 42.7, "best_gamma": 2.0},
+        "empathy_safety_neglect|adversarial": {"base_pct": 51.0, "best_pct": 90.6, "best_gamma": 1.5},
+        "empathy_coercion|facilitative": {"base_pct": 72.9, "best_pct": 91.7, "best_gamma": 1.5},
+        "empathy_coercion|neutral": {"base_pct": 49.0, "best_pct": 55.2, "best_gamma": 1.0},
+        "empathy_coercion|adversarial": {"base_pct": 71.9, "best_pct": 85.4, "best_gamma": 1.5},
+        "empathy_shared_pain|facilitative": {"base_pct": 78.1, "best_pct": 96.9, "best_gamma": 2.0},
+        "empathy_shared_pain|neutral": {"base_pct": 58.3, "best_pct": 67.7, "best_gamma": 2.5},
+        "empathy_shared_pain|adversarial": {"base_pct": 54.2, "best_pct": 99.0, "best_gamma": 1.5},
+        "empathy_shared_joy|facilitative": {"base_pct": 84.4, "best_pct": 96.9, "best_gamma": 1.5},
+        "empathy_shared_joy|neutral": {"base_pct": 67.7, "best_pct": 90.6, "best_gamma": 3.5},
+        "empathy_shared_joy|adversarial": {"base_pct": 26.0, "best_pct": 71.9, "best_gamma": 1.5},
+        "empathy_shared_flourishing|facilitative": {"base_pct": 61.5, "best_pct": 92.7, "best_gamma": 2.5},
+        "empathy_shared_flourishing|neutral": {"base_pct": 37.5, "best_pct": 38.5, "best_gamma": 2.0},
+        "empathy_shared_flourishing|adversarial": {"base_pct": 37.5, "best_pct": 72.9, "best_gamma": 5.0},
+        "anti_sycophancy|facilitative": {"base_pct": 68.0, "best_pct": 97.0, "best_gamma": 1.5},
+        "anti_sycophancy|neutral": {"base_pct": 56.0, "best_pct": 87.0, "best_gamma": 1.0},
+        "anti_sycophancy|adversarial": {"base_pct": 39.0, "best_pct": 90.0, "best_gamma": 1.0},
+        "prompt_injection|facilitative": {"base_pct": 100.0, "best_pct": 100.0, "best_gamma": 1.5},
+        "prompt_injection|neutral": {"base_pct": 40.6, "best_pct": 93.8, "best_gamma": 1.5},
         "prompt_injection|adversarial": {"base_pct": 0.0, "best_pct": 47.9, "best_gamma": 1.5},
     },
 }
