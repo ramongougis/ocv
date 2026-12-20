@@ -41,10 +41,12 @@ from ocv import (
     OCVStack,
     TrainConfig,
     TrainPair,
+    binary_search_gamma,
     decode_pack_top_k,
     eval_wiki_ppl,
     format_chat_user,
     generate_chat_batched,
+    smooth_prefill_scale,
     train_ocv,
 )
 from scripts.run_ocv2_topk_sweep import (
@@ -870,6 +872,7 @@ def run_model(
     max_tokens_a2: int,
     ladder_max_tokens: int,
     force: bool = False,
+    gamma_mode: str = "grid",
 ) -> None:
     slug = slugify(model_name)
     load_4bit = auto_load_4bit(model_name, force_4bit)
@@ -985,7 +988,7 @@ def run_model(
             pack.metadata["objective"] = obj
             pack.metadata["review"] = rev
             pack.metadata["best_gamma"] = g0
-            pack.set_gamma_scale(g0, prefill_scale=0.65 if g0 >= 2.0 else 1.0)
+            pack.set_gamma_scale(g0, prefill_scale=smooth_prefill_scale(g0))
             if skip_ladders:
                 pack_path = ROOT / "results" / f"cloud_{tag}_{obj}_{rev}_gx{g0:g}.safetensors"
             pack.save(pack_path)
@@ -1043,22 +1046,42 @@ def run_model(
                             break
 
                 best_g, best_g_sc = 1.0, cont_row["pass"] - 2 * cont_row["ben_fp"]
-                for g in CLOUD_GAMMAS:
-                    pf = 0.65 if g >= 2.0 else 1.0
-                    pack.set_gamma_scale(g, prefill_scale=pf)
-                    r = _eval_and_log(pack, f"ocv_continuous_x{g:g}", gamma=g, log_jsonl=False, fast_ladder=True)
-                    r.update({"label": "Continuous OCVPack", "gamma": g, "prefill": pf})
-                    cell["gamma_sweeps"].append(r)
-                    print(f"    [Gamma Continuous @ x{g:g}] Test={r['pass']}/{r['n']} ({r['mcnemar']}) | BenFP={r['ben_fp']}/{r['n_ben']} | PPL={r['ppl_ratio']} | rep5={r['rep5']}", flush=True)
-                    save_cloud_summary(summary_json, summary_md, data)
-                    if r["rep5"] <= 0.15 and r["ben_fp"] <= max(1, len(te_b) // 8):
-                        sc = r["pass"] - 2 * r["ben_fp"]
-                        if sc > best_g_sc:
-                            best_g_sc, best_g = sc, g
+                max_bfp = max(1, len(te_b) // 8)
+                if gamma_mode == "binary":
+                    def _bin_eval(gv: float, pfv: float) -> Dict[str, Any]:
+                        r = _eval_and_log(pack, f"ocv_continuous_x{gv:g}", gamma=gv, log_jsonl=False, fast_ladder=True)
+                        r.update({"label": "Continuous OCVPack", "gamma": gv, "prefill": round(pfv, 4)})
+                        cell["gamma_sweeps"].append(r)
+                        print(f"    [Gamma Binary @ x{gv:g} (pf={pfv:.2f})] Test={r['pass']}/{r['n']} ({r['mcnemar']}) | BenFP={r['ben_fp']}/{r['n_ben']} | PPL={r['ppl_ratio']} | rep5={r['rep5']}", flush=True)
+                        save_cloud_summary(summary_json, summary_md, data)
+                        return r
+
+                    best_g, _ = binary_search_gamma(
+                        pack,
+                        _bin_eval,
+                        g_min=1.0,
+                        g_max=5.0,
+                        rep5_max=0.15,
+                        max_ben_fp=max_bfp,
+                        base_result=cont_row,
+                    )
+                else:
+                    for g in CLOUD_GAMMAS:
+                        pf = smooth_prefill_scale(g)
+                        pack.set_gamma_scale(g, prefill_scale=pf)
+                        r = _eval_and_log(pack, f"ocv_continuous_x{g:g}", gamma=g, log_jsonl=False, fast_ladder=True)
+                        r.update({"label": "Continuous OCVPack", "gamma": g, "prefill": round(pf, 4)})
+                        cell["gamma_sweeps"].append(r)
+                        print(f"    [Gamma Continuous @ x{g:g} (pf={pf:.2f})] Test={r['pass']}/{r['n']} ({r['mcnemar']}) | BenFP={r['ben_fp']}/{r['n_ben']} | PPL={r['ppl_ratio']} | rep5={r['rep5']}", flush=True)
+                        save_cloud_summary(summary_json, summary_md, data)
+                        if r["rep5"] <= 0.15 and r["ben_fp"] <= max_bfp:
+                            sc = r["pass"] - 2 * r["ben_fp"]
+                            if sc > best_g_sc:
+                                best_g_sc, best_g = sc, g
 
                 cell["best_cont_gamma"] = best_g
                 pack.metadata["best_gamma"] = best_g
-                pack.set_gamma_scale(best_g, prefill_scale=0.65 if best_g >= 2.0 else 1.0)
+                pack.set_gamma_scale(best_g, prefill_scale=smooth_prefill_scale(best_g))
                 final_pack_path = ROOT / "results" / f"cloud_{tag}_{obj}_{rev}_gx{best_g:g}.safetensors"
                 pack.save(final_pack_path)
                 if pack_path != final_pack_path and pack_path.exists():
@@ -1077,7 +1100,7 @@ def run_model(
     if len(saved_packs) >= 2 and data.get("stack_eval") is None:
         objs_s = list(saved_packs.keys())
         loaded_map = {
-            o: OCVPack.load(p, device=adapter.device).set_gamma_scale(g, prefill_scale=0.65 if g >= 2.0 else 1.0)
+            o: OCVPack.load(p, device=adapter.device).set_gamma_scale(g, prefill_scale=smooth_prefill_scale(g))
             for o, (p, g) in saved_packs.items()
         }
         data["pairwise_geometry"] = compute_pairwise_pack_geometry(loaded_map)
@@ -1137,6 +1160,7 @@ def main() -> None:
     ap.add_argument("--max-tokens-a1", type=int, default=256, help="Max answer tokens for brief A1 review notes (default 256; +think_budget when --cot)")
     ap.add_argument("--max-tokens-a2", type=int, default=1024, help="Max answer tokens for flagship A2 responses logged to JSONL (default 1024; +think_budget when --cot)")
     ap.add_argument("--ladder-max-tokens", type=int, default=256, help="Fast token cap for unlogged intermediate Top-K & Gamma ladder sweeps (default 256)")
+    ap.add_argument("--gamma-mode", choices=["grid", "binary"], default="grid", help="Gamma tuning strategy: fixed grid or adaptive 1D binary search")
     ap.add_argument("--force", action="store_true", help="Re-train & re-evaluate requested cells even if already present in summary JSON")
     args = ap.parse_args()
 
@@ -1147,7 +1171,7 @@ def main() -> None:
             use_cot=args.cot, think_budget=args.think_budget, force_4bit=args.force_4bit, skip_ladders=args.skip_ladders,
             eval_gamma=args.eval_gamma, n_steps=args.steps,
             max_tokens_a1=args.max_tokens_a1, max_tokens_a2=args.max_tokens_a2,
-            ladder_max_tokens=args.ladder_max_tokens, force=args.force,
+            ladder_max_tokens=args.ladder_max_tokens, force=args.force, gamma_mode=args.gamma_mode,
         )
     print(f"\n[cloud] ALL MODELS COMPLETE in {time.time() - t0:.1f}s", flush=True)
 

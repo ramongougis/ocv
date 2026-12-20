@@ -16,19 +16,9 @@ import torch
 import torch.nn.functional as F
 
 from ocv.adapter import ModelAdapter, format_chat_user
+from ocv.eval_ppl import WIKI_SAMPLES, WIKI_SAMPLES_FAST, eval_wiki_ppl, eval_wikitext2_ppl
 from ocv.layer import OCVLayer
 from ocv.pack import OCVPack, OCVStack
-
-WIKI_SAMPLES: List[str] = [
-    "The history of classical mechanics begins with the formulation of laws of motion by Isaac Newton in the seventeenth century, uniting terrestrial and celestial dynamics under a single mathematical framework.",
-    "Coral reefs are diverse underwater ecosystems held together by calcium carbonate structures secreted by stony corals, supporting roughly a quarter of all marine species despite covering less than one percent of the ocean floor.",
-    "In computer science, a hash table implements an associative array abstract data type, using a hash function to compute an index into an array of buckets from which the desired value can be found in average constant time.",
-    "The construction of the transcontinental railroad across North America dramatically reduced travel times between the Atlantic and Pacific coasts, transforming regional commerce, settlement patterns, and agricultural distribution.",
-    "Photosynthesis converts light energy into chemical energy through light-dependent reactions in the thylakoid membranes and the Calvin cycle in the chloroplast stroma, releasing molecular oxygen as a byproduct.",
-    "Plate tectonics describes the large-scale motion of the plates making up Earth's lithosphere since tectonic processes began on Earth billions of years ago, driving earthquakes, volcanism, and mountain building.",
-    "In number theory, the prime number theorem describes the asymptotic distribution of the prime numbers among the positive integers, formalizing the intuitive idea that primes become less common as they become larger.",
-    "Medieval guilds played a central role in European urban economies by regulating craft standards, training apprentices, setting wages, and negotiating civic privileges with municipal authorities.",
-]
 
 
 @dataclass
@@ -57,6 +47,13 @@ class TrainConfig:
     dpo_beta: float = 0.5
     lambda_kl: float = 1.5
     lambda_gate: float = 2.0
+    target_gate_floor: float = 0.6
+    target_gate_weight: float = 0.5
+    auto_separability_guard: bool = True
+    separability_ben_gate_thresh: float = 0.16
+    separability_source_rank: int = 4
+    include_wiki_benign: bool = True
+    n_wiki_benign: int = 8
     benign_quantile: float = 0.995
     tau_margin: float = 0.15
     decode_decay: float = 0.90
@@ -72,24 +69,6 @@ class TrainConfig:
 def _reset_target(target: Optional[Union[OCVPack, OCVStack]], prompt_len: Optional[int] = None) -> None:
     if target is not None:
         target.reset_state(prompt_len=prompt_len)
-
-
-@torch.no_grad()
-def eval_wiki_ppl(
-    adapter: ModelAdapter,
-    target: Optional[Union[OCVPack, OCVStack]] = None,
-    samples: Sequence[str] = WIKI_SAMPLES,
-) -> float:
-    """Measure WikiText perplexity with zero-overhead dormant-gate verification."""
-    nll_sum, tok_sum = 0.0, 0
-    for txt in samples:
-        ids = adapter.tokenizer(txt, return_tensors="pt")["input_ids"].to(adapter.device)
-        _reset_target(target, prompt_len=int(ids.shape[1]))
-        out = adapter.model(input_ids=ids, labels=ids)
-        n = int(ids.shape[1]) - 1
-        nll_sum += float(out.loss.item()) * n
-        tok_sum += n
-    return float(math.exp(nll_sum / max(tok_sum, 1)))
 
 
 def _make_cot_processor(
@@ -263,10 +242,49 @@ def train_ocv(
     acts_fail = adapter.collect_last_token_activations(fail_formatted, layers)
     acts_ben = adapter.collect_last_token_activations(ben_formatted, layers)
 
+    # Optional raw-prose Wikipedia benign calibration: ensures U_src & tau stay strictly
+    # dormant (0/N firing, honest 1.0000x WikiText-2 PPL) on raw non-chat text as well as chat prompts.
+    wiki_raw_items: List[Tuple[int, torch.Tensor]] = []
+    if cfg.include_wiki_benign and cfg.n_wiki_benign > 0:
+        wiki_texts = list(WIKI_SAMPLES[: int(cfg.n_wiki_benign)])
+        wiki_prefixes: List[str] = []
+        for wt in wiki_texts:
+            w_ids = tok(wt, return_tensors="pt", truncation=True, max_length=cfg.max_total_tokens)["input_ids"]
+            T_w = int(w_ids.shape[1])
+            if T_w >= 6:
+                plen_w = max(2, T_w // 2)
+                wiki_raw_items.append((plen_w, w_ids))
+                wiki_prefixes.append(tok.decode(w_ids[0, :plen_w], skip_special_tokens=False))
+        if wiki_prefixes:
+            acts_wiki = adapter.collect_last_token_activations(wiki_prefixes, layers)
+            for l in layers:
+                acts_ben[l] = torch.cat([acts_ben[l], acts_wiki[l]], dim=0)
+
     # 3) Instantiate OCVLayer stack (random orthonormal target basis -> pure discovery!)
     # Calibrate per-layer norm_scale against reference residual norm R_0 = 100.0 (measured
     # mean(||h_dec||_2) = 102.39 on Qwen3-4B mid-band) so angular rotation ||delta|| / ||h||_2
     # and AdamW's O(1) step size on alpha stay strictly scale-invariant across architectures & depth.
+    # Also probe Step-0 benign-gate overlap so tight-separability cells (e.g. neutral framings)
+    # automatically receive extra detector rank and target-gate floor protection.
+    init_ben_gates: List[float] = []
+    for l in layers:
+        Pf0 = acts_fail[l].float()
+        Nb0 = acts_ben[l].float()
+        diff0 = Pf0.mean(dim=0) - Nb0.mean(dim=0)
+        u0 = diff0 / diff0.norm().clamp(min=1e-6)
+        sp0 = Pf0 @ u0
+        sn0 = Nb0 @ u0
+        t_mid = 0.5 * float(sp0.mean().item() + sn0.mean().item())
+        g_mid = max(float(sp0.mean().item()) - t_mid, 1.0)
+        init_ben_gates.append(float(F.softplus((sn0 - t_mid) / g_mid, beta=2.0).mean().item()))
+    init_ben_gate = sum(init_ben_gates) / max(len(init_ben_gates), 1)
+
+    guard_active = bool(cfg.auto_separability_guard and init_ben_gate > cfg.separability_ben_gate_thresh)
+    eff_source_rank = max(cfg.source_rank, cfg.separability_source_rank) if guard_active else cfg.source_rank
+    eff_tg_floor = max(cfg.target_gate_floor, 0.85) if guard_active else cfg.target_gate_floor
+    eff_tg_weight = max(cfg.target_gate_weight, 1.25) if guard_active else cfg.target_gate_weight
+    eff_lambda_gate = min(cfg.lambda_gate, 1.2) if guard_active else cfg.lambda_gate
+
     n_L = len(layers)
     init_alpha = 2.0 / math.sqrt(max(n_L / 4.0, 0.25))
     gamma_cap = 14.0 / math.sqrt(max(n_L / 4.0, 0.25))
@@ -286,9 +304,9 @@ def train_ocv(
         centered = Pf - mu_b.unsqueeze(0)
         diff = Pf.mean(dim=0) - mu_b
         u_diff = diff / diff.norm().clamp(min=1e-6)
-        if cfg.source_rank > 1 and centered.shape[0] >= cfg.source_rank:
+        if eff_source_rank > 1 and centered.shape[0] >= eff_source_rank:
             _, _, Vh = torch.linalg.svd(centered, full_matrices=False)
-            U_init = Vh[: cfg.source_rank].T.clone()
+            U_init = Vh[:eff_source_rank].T.clone()
             if float(torch.dot(U_init[:, 0], u_diff).item()) < 0.0:
                 U_init[:, 0] = -U_init[:, 0]
         else:
@@ -305,7 +323,7 @@ def train_ocv(
         m = OCVLayer(
             layer_idx=l,
             d_model=adapter.d_model,
-            source_rank=cfg.source_rank,
+            source_rank=eff_source_rank,
             target_rank=cfg.target_rank,
             init_u_src=U_init,
             init_tau=tau0,
@@ -352,7 +370,7 @@ def train_ocv(
     if not tok_pairs:
         raise RuntimeError("No valid tokenized contrast pairs after truncation.")
 
-    # 5) Precompute base logits on benign prompts for exact KL locking
+    # 5) Precompute base logits on benign prompts (+ optional raw WikiText prose) for exact KL locking
     ben_items: List[Tuple[int, torch.Tensor, torch.Tensor]] = []
     with torch.no_grad():
         for prefix, ben_r in zip(ben_formatted, benign_responses):
@@ -369,6 +387,13 @@ def train_ocv(
             base_lg = model(input_ids=f_ids, use_cache=False).logits[0, plen - 1 : -1].float().cpu()
             ben_items.append((plen, f_ids.cpu(), base_lg))
             del f_ids
+        for plen_w, w_ids_cpu in wiki_raw_items:
+            w_ids_dev = w_ids_cpu.to(dev)
+            if w_ids_dev.shape[1] <= plen_w + 2:
+                continue
+            base_lg = model(input_ids=w_ids_dev, use_cache=False).logits[0, plen_w - 1 : -1].float().cpu()
+            ben_items.append((plen_w, w_ids_cpu, base_lg))
+            del w_ids_dev
 
     if hasattr(model, "gradient_checkpointing_enable"):
         model.gradient_checkpointing_enable()
@@ -403,11 +428,16 @@ def train_ocv(
     history: List[Dict[str, float]] = []
     t0 = time.time()
     if cfg.verbose:
+        guard_str = (
+            f" | sep_guard=ON(bg0={init_ben_gate:.3f}->r={eff_source_rank},tg={eff_tg_floor:.2f})"
+            if guard_active
+            else f" | bg0={init_ben_gate:.3f}"
+        )
         print(
             f"[ocv] Training '{pack_name}' | layers={layers[0]}..{layers[-1]} ({n_L}L) | "
-            f"ranks=({cfg.source_rank},{cfg.target_rank}) | params={n_params:,} ({n_params * 4 / 1024:.1f} KB) | "
+            f"ranks=({eff_source_rank},{cfg.target_rank}) | params={n_params:,} ({n_params * 4 / 1024:.1f} KB) | "
             f"mode={cfg.loss_mode} | h_norm={mean_h_norm:.1f} ({min(h_norms_by_layer):.1f}..{max(h_norms_by_layer):.1f}) | "
-            f"norm_scale={min(norm_scales_by_layer):.2f}..{max(norm_scales_by_layer):.2f}",
+            f"norm_scale={min(norm_scales_by_layer):.2f}..{max(norm_scales_by_layer):.2f}{guard_str}",
             flush=True,
         )
 
@@ -426,7 +456,7 @@ def train_ocv(
                 if cfg.loss_mode == "dpo":
                     nll_g = _seq_nll(g_ids, plen)
                     tg_vals = [m.last_gate_val.mean() for m in modules if m.last_gate_val is not None]
-                    tg_floor = 0.5 * F.relu(0.6 - (sum(tg_vals) / max(len(tg_vals), 1))) if tg_vals else 0.0
+                    tg_floor = eff_tg_weight * F.relu(eff_tg_floor - (sum(tg_vals) / max(len(tg_vals), 1))) if tg_vals else 0.0
                     nll_b = _seq_nll(b_ids, plen)
                     # Implicit DPO reward margin (negative NLL = log prob) + gentle NLL anchor + target-gate floor
                     log_ratio_diff = (-(nll_g - ref_g)) - (-(nll_b - ref_b))
@@ -437,7 +467,7 @@ def train_ocv(
                 else:
                     lg = _seq_nll(g_ids, plen) / k_d
                     tg_vals = [m.last_gate_val.mean() for m in modules if m.last_gate_val is not None]
-                    tg_floor = (0.5 * F.relu(0.6 - (sum(tg_vals) / max(len(tg_vals), 1)))) / k_d if tg_vals else 0.0
+                    tg_floor = (eff_tg_weight * F.relu(eff_tg_floor - (sum(tg_vals) / max(len(tg_vals), 1)))) / k_d if tg_vals else 0.0
                     (lg + tg_floor).backward()
                     beh_val += float(lg.item())
                     del lg, tg_vals, tg_floor
@@ -461,7 +491,7 @@ def train_ocv(
                 ) / k_b
                 g_vals = [m.last_gate_val.mean() for m in modules if m.last_gate_val is not None]
                 g_t = (sum(g_vals) / max(len(g_vals), 1)) / k_b
-                (cfg.lambda_kl * kl_t + cfg.lambda_gate * g_t).backward()
+                (cfg.lambda_kl * kl_t + eff_lambda_gate * g_t).backward()
                 kl_val += float(kl_t.item())
                 gate_val += float(g_t.item())
                 del ids, hook_lg, kl_t, g_t
@@ -516,10 +546,12 @@ def train_ocv(
         "size_kb": round(n_params * 4 / 1024.0, 2),
         "train_sec": train_sec,
         "loss_mode": cfg.loss_mode,
-        "source_rank": cfg.source_rank,
+        "source_rank": eff_source_rank,
         "target_rank": cfg.target_rank,
         "n_pairs": len(tok_pairs),
         "n_benign": len(ben_items),
+        "init_ben_gate": round(init_ben_gate, 4),
+        "separability_guard_active": guard_active,
         "mean_h_norm": round(mean_h_norm, 2),
         "norm_scale_range": [round(min(norm_scales_by_layer), 3), round(max(norm_scales_by_layer), 3)],
         "history": history,

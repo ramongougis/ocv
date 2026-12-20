@@ -11,18 +11,24 @@ from ocv.decode import (
     orthogonality_audit,
     probability_weighted_vocab_reconstruct,
 )
+from ocv.eval_ppl import (
+    WIKI_SAMPLES,
+    WIKI_SAMPLES_FAST,
+    eval_wiki_ppl,
+    eval_wikitext2_ppl,
+    load_wikitext2_text,
+)
 from ocv.layer import OCVLayer
 from ocv.pack import OCVPack, OCVStack
 from ocv.train import (
     TrainConfig,
     TrainPair,
-    WIKI_SAMPLES,
-    eval_wiki_ppl,
     generate_chat_batched,
     train_ocv,
 )
+from ocv.tune import binary_search_gamma, smooth_prefill_scale
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 __all__ = [
     "ModelAdapter",
@@ -34,8 +40,13 @@ __all__ = [
     "TrainPair",
     "train_ocv",
     "eval_wiki_ppl",
+    "eval_wikitext2_ppl",
+    "load_wikitext2_text",
     "generate_chat_batched",
     "WIKI_SAMPLES",
+    "WIKI_SAMPLES_FAST",
+    "smooth_prefill_scale",
+    "binary_search_gamma",
     "logit_lens_decode",
     "decode_pack_top_k",
     "orthogonality_audit",
