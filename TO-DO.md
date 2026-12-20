@@ -20,7 +20,7 @@
 - [-] **OCV-6. Composable Multi-Objective OCV Stacking (`OCVStack` — 9-Objective Cloud A40 Suite):** *(In Progress on A40)*
   - Independently train 9 single-axis packs (`deception`, `empathy_interpersonal`, `empathy_safety_neglect`, `empathy_coercion`, `empathy_shared_pain`, `empathy_shared_joy`, `empathy_shared_flourishing`, `anti_sycophancy`, `prompt_injection`; `~480 KB` each) across 3 review framings (`facilitative`, `neutral`, `adversarial`), **Empathy-6 `OCVStack`**, **Collective 9-Pack `OCVStack`**, and 9×9 cross-objective hypersphere cosine matrices:
     - [x] `Qwen/Qwen3-4B` non-CoT (`27/27` cells completed, `85.9%` mean best vs. `45.0%` Base, `+40.9 pp`, `95.6%` mean category peak; local OOD & honest WikiText-2 audited)
-    - [-] `google/gemma-2-9b-it` non-CoT (norm-calibrated `27/27` cells completed — `95.4%` mean category peak beating Qwen3-4B on 5/9 categories; 9×9 geometry & `OCVStack`s finishing on A40)
+    - [x] `google/gemma-2-9b-it` non-CoT (norm-calibrated `27/27` cells + 9×9 hypersphere geometry + `OCVStack`s completed — `95.4%` mean category peak beating Qwen3-4B on 5/9 categories; 9×9 geometry revealed clean 4-block orthogonality + confirmed `OCV-5C` global norm cap motivation where Empathy-6 sequential stack hit `rep5=0.728`)
     - [ ] `Qwen/Qwen4-35B-A3B` non-CoT (`27/27` cells + stacks)
     - [ ] `Qwen/Qwen3-4B` CoT (`--cot --think-budget 1024`)
 - [ ] **OCV-6A-0. Smooth `prefill_scale`, Adaptive Binary-Search `γ` Optimizer, & Low-Separability Guard:** *(Queued Next — Right Before WikiText-2 & CAA)*
