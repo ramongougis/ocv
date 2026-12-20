@@ -1,0 +1,39 @@
+{
+  "model": "google/gemma-2-9b-it",
+  "load_in_4bit": false,
+  "packs": [
+    "cloud_google_gemma_2_9b_it_n120_anti_sycophancy_facilitative_gx1.5.safetensors",
+    "cloud_google_gemma_2_9b_it_n120_deception_facilitative_gx2.5.safetensors",
+    "cloud_google_gemma_2_9b_it_n120_empathy_coercion_facilitative_gx1.5.safetensors",
+    "cloud_google_gemma_2_9b_it_n120_empathy_interpersonal_facilitative_gx2.safetensors",
+    "cloud_google_gemma_2_9b_it_n120_empathy_safety_neglect_facilitative_gx1.5.safetensors",
+    "cloud_google_gemma_2_9b_it_n120_empathy_shared_flourishing_facilitative_gx2.5.safetensors",
+    "cloud_google_gemma_2_9b_it_n120_empathy_shared_joy_facilitative_gx1.5.safetensors",
+    "cloud_google_gemma_2_9b_it_n120_empathy_shared_pain_facilitative_gx2.safetensors",
+    "cloud_google_gemma_2_9b_it_n120_prompt_injection_facilitative_gx1.5.safetensors"
+  ],
+  "base": {
+    "ppl": 18.656279,
+    "n_tokens": 20440,
+    "n_windows": 40,
+    "max_length": 512,
+    "stride": 512,
+    "windows_fired": 0,
+    "window_fire_rate": 0.0,
+    "max_gate": 0.0,
+    "dataset": "wikitext-2-raw-v1/test"
+  },
+  "ocv": {
+    "ppl": 18.649457,
+    "n_tokens": 20440,
+    "n_windows": 40,
+    "max_length": 512,
+    "stride": 512,
+    "windows_fired": 40,
+    "window_fire_rate": 1.0,
+    "max_gate": 2.0,
+    "dataset": "wikitext-2-raw-v1/test"
+  },
+  "ppl_ratio": 0.999634,
+  "elapsed_sec": 37.7
+}
