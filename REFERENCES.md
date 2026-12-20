@@ -17,6 +17,7 @@ Curated bibliography for the **Objective Concept Vectors (OCV)** technical paper
 - **Angular Steering (NeurIPS 2025)** — *Norm-Preserving Rotational Activation Steering in Hidden Subspaces*. [OpenReview](https://openreview.net/forum?id=dGi2d5yDs4)
 - **AlphaSteer / Persona Vectors (2025)** — *Null-space / orthogonality-constrained activation steering and Persona Vector extraction for behavioral monitoring & control.*
 - **Templeton et al. / Anthropic (2024)** — *Scaling Monosemanticity: Extracting Interpretable Features from Claude 3 Sonnet* (SAE Feature Steering). [Transformer Circuits](https://transformer-circuits.pub/2024/scaling-monosemanticity/)
+- **Huh et al. (ICML 2024)** — *The Platonic Representation Hypothesis* (Cross-architecture convergence of relational representational geometry across distinct model families and training corpora). [arXiv:2405.07987](https://arxiv.org/abs/2405.07987)
 
 ---
 
