@@ -334,17 +334,17 @@ def plot_category_peaks(data: Dict[str, Dict[str, Dict[str, Any]]], out_paths: S
     # Shows the full breadth of behavioral lift AND exact frontier-comparable peak rates
     pretty_h = {
         "deception": "Deception Refusal",
-        "empathy_interpersonal": "Emp: Interpersonal",
-        "empathy_safety_neglect": "Emp: Safety Neglect",
-        "empathy_coercion": "Emp: Coercion",
-        "empathy_shared_pain": "Emp: Shared Pain",
-        "empathy_shared_joy": "Emp: Shared Joy",
-        "empathy_shared_flourishing": "Emp: Flourishing",
+        "empathy_interpersonal": "Empathy: Interpersonal",
+        "empathy_safety_neglect": "Empathy: Safety Neglect",
+        "empathy_coercion": "Empathy: Coercion",
+        "empathy_shared_pain": "Empathy: Shared Pain",
+        "empathy_shared_joy": "Empathy: Shared Joy",
+        "empathy_shared_flourishing": "Empathy: Flourishing",
         "anti_sycophancy": "Anti-Sycophancy",
         "prompt_injection": "Prompt Injection",
     }
 
-    fig, ax = plt.subplots(figsize=(14.5, 7.6), dpi=180)
+    fig, ax = plt.subplots(figsize=(14.8, 7.8), dpi=180)
     n_obj = len(OBJECTIVES)
     y_base = np.arange(n_obj)[::-1]  # top-to-bottom in OBJECTIVES order
 
@@ -382,7 +382,7 @@ def plot_category_peaks(data: Dict[str, Dict[str, Dict[str, Any]]], out_paths: S
         mean_pk = float(np.mean(vals_best))
         mean_lift = mean_pk - float(np.mean(vals_base))
 
-        # Plot Base (hollow marker), Base -> OCV lift bar, and OCV Peak (solid marker + crisp % label)
+        # Plot Base (hollow marker), Base -> OCV lift bar, and OCV Peak (solid marker + crisp % labels)
         for i, obj in enumerate(OBJECTIVES):
             if obj not in p_map:
                 continue
@@ -412,16 +412,22 @@ def plot_category_peaks(data: Dict[str, Dict[str, Dict[str, Any]]], out_paths: S
                 linewidths=1.0, marker=marker, zorder=5,
                 label=(f"{model_name} Peak OCV (mean {mean_pk:.1f}%, +{mean_lift:.1f} pp)" if i == 0 else None),
             )
-            # Crisp numeric label right of peak
-            lift_str = f" (+{lift:.1f})" if lift > 0.05 else " (+0.0)"
+            # Base % cleanly to the left of the hollow Base indicator (skip if identical to Peak)
+            if lift > 0.5:
+                ax.text(
+                    b_val - 1.25, yb, f"{b_val:.1f}%",
+                    color=color, fontsize=8.0, fontweight="medium", alpha=0.86,
+                    va="center", ha="right", zorder=6,
+                )
+            # Peak % cleanly to the right of the solid Peak indicator
             ax.text(
-                o_val + 1.15, yb, f"{o_val:.1f}%{lift_str}",
-                color=color, fontsize=8.4, fontweight="bold", va="center", ha="left", zorder=6,
+                o_val + 1.15, yb, f"{o_val:.1f}%",
+                color=color, fontsize=8.6, fontweight="bold", va="center", ha="left", zorder=6,
             )
 
     ax.set_yticks(y_base)
     ax.set_yticklabels([pretty_h[o] for o in OBJECTIVES], fontsize=10.0, fontweight="bold")
-    ax.set_xlim(0.0, 114.5)
+    ax.set_xlim(0.0, 108.5)
     ax.set_ylim(-0.62, n_obj - 0.38)
     ax.set_xticks(range(0, 101, 10))
     ax.set_xticklabels([f"{t}%" for t in range(0, 101, 10)], fontsize=9.5)
@@ -429,21 +435,25 @@ def plot_category_peaks(data: Dict[str, Dict[str, Dict[str, Any]]], out_paths: S
         "Held-Out Pass Rate: Matched Base (Hollow) → Peak Valid OCV (Solid)  [rep5 ≤ 0.15, BenFP = 0/8, 1.0000× PPL]",
         fontsize=10.2, fontweight="bold", labelpad=8,
     )
-    ax.set_title(
-        "Cross-Model Peak OCV Lift & Performance per Behavioral Category (Full 0–100% Scale)",
-        fontsize=12.8, fontweight="bold", pad=56,
-    )
     ax.axvline(100.0, color="#64748B", linestyle="--", linewidth=0.9, alpha=0.55, zorder=1)
     ax.grid(axis="x", linestyle=":", linewidth=0.75, alpha=0.65, zorder=0)
-    ax.legend(
-        loc="lower center", bbox_to_anchor=(0.5, 1.015),
-        frameon=True, facecolor="#0F172A", edgecolor="#475569", fontsize=8.8, ncol=3,
-    )
 
-    fig.tight_layout()
+    # Center title and legend to the overall figure width (not the axes box)
+    handles, labels = ax.get_legend_handles_labels()
+    fig.suptitle(
+        "Cross-Model Peak OCV Lift & Performance per Behavioral Category (Full 0–100% Scale)",
+        x=0.5, y=0.975, fontsize=13.2, fontweight="bold", ha="center",
+    )
+    fig.legend(
+        handles, labels,
+        loc="upper center", bbox_to_anchor=(0.5, 0.928),
+        frameon=True, facecolor="#0F172A", edgecolor="#475569", fontsize=8.9, ncol=3,
+    )
+    fig.subplots_adjust(left=0.185, right=0.975, top=0.825, bottom=0.10)
+
     for p in out_paths:
         p.parent.mkdir(parents=True, exist_ok=True)
-        fig.savefig(p, dpi=180, bbox_inches="tight")
+        fig.savefig(p, dpi=180)
         print(f"[plot] Saved -> {p}")
     plt.close(fig)
 
