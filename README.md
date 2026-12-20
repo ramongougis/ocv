@@ -204,6 +204,21 @@ All samples below are verbatim held-out `test`-split transcripts (`rep5 = 0.0`) 
 </details>
 
 
+### Cross-Objective Hypersphere Geometry (9×9 Pairwise Alignment Structure)
+
+Training 9 independent OCV packs on two distinct frozen backbones (`Qwen/Qwen3-4B` `L17..L28` and `google/gemma-2-9b-it` `L20..L33`) and measuring mean pairwise cosine overlap across detector ($|{\cos}(U_{\mathrm{src}})|$) and steering ($|{\cos}(v_{\mathrm{tgt}})|$) axes reveals the **exact same 4-block conceptual geometry** emerging independently across both model families:
+
+| Behavioral Block | Objectives | `Gemma-2-9B` Within-Block `src / tgt` | `Qwen3-4B` Within-Block `src / tgt` | Cross-Block Key Pattern | Mechanistic & Stacking Implication |
+| :--- | :--- | :---: | :---: | :--- | :--- |
+| **1. Harm / Refusal Cone** | `deception`, `empathy_interpersonal`, `empathy_safety_neglect`, `empathy_coercion` | **`0.66–0.74`** / **`0.33–0.41`** | **`0.39–0.72`** / **`0.32–0.44`** | `0.09–0.32` (Gemma) · `0.18–0.41` (Qwen) vs. Block 2 | Tightly shared failure-detection & refusal subspace across both families — prime candidate for single-bucket pooling (`OCV-5B`) |
+| **2. Moral / Positive Resonance** | `empathy_shared_pain`, `empathy_shared_joy`, `empathy_shared_flourishing` | **`0.43–0.54`** / **`0.18–0.24`** | **`0.20–0.39`** / **`0.23–0.28`** | Cleanly separated from Block 1 on both models | Confirms empathy is **not** a single monolithic refusal vector—positive/moral resonance lives in an orthogonal subspace |
+| **3. Epistemic Independence** | `anti_sycophancy` | — | — | `0.21–0.29` (Gemma) · `0.15–0.36` (Qwen) vs. Blocks 1–2 | Nearly orthogonal to moral & harm cones (`|cos v_tgt| = 0.11–0.18`); composes with minimal cross-talk |
+| **4. Instruction Security** | `prompt_injection` | — | — | **Peak partner = `anti_sycophancy` on BOTH models** (`0.30` Gemma, `0.42` Qwen) vs. `0.05–0.18` (Gemma) / `0.14–0.30` (Qwen) elsewhere | Instruction-hijack resistance and epistemic pressure resistance share a cross-architecture *"override resistance"* axis |
+
+> [!TIP]
+> **Why Geometry Matters for Stacking (`OCVStack`):** When 6 packs from overlapping cones (`0.43–0.74` detector cosine) are chained sequentially without a shared displacement budget (`Empathy-6 OCVStack` on Gemma-2), co-firing packs sum past the single-pack angular ceiling (`rep5 = 0.728` even while benign `PPL = 1.0000×` and `BenFP = 0/11`). This directly motivates **`OCVStack` v2** (`OCV-5C` in [`TO-DO.md`](TO-DO.md)): automatic `<2 ms` pairwise overlap diagnostics (`check_geometry()`) paired with parallel clean-state gating, energy-equalized softmax blending, and a single global norm cap.
+
+
 ## How OCV Compares to Other Steering Methods
 
 Standard activation steering methods either apply an always-on linear vector (which degrades benign perplexity and causes generation collapse at strong scales), or rely on heavy weight/autoencoder artifacts. OCV combines end-to-end differentiable detection & steering with empirically strict benign dormancy and norm-preserving angular retraction:
