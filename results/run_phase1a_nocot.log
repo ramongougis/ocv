@@ -1,323 +1,0 @@
-
-==========================================================================
-[cloud] Loading Qwen/Qwen3-4B | 4bit=False | cot=False (think_budget=0) | bs=32 | n=120 | skip_ladders=False
-==========================================================================
-[transformers] `torch_dtype` is deprecated! Use `dtype` instead!
-Loading weights:   0%|          | 0/398 [00:00<?, ?it/s]Loading weights:   0%|          | 1/398 [00:00<01:29,  4.42it/s]Loading weights:   3%|▎         | 13/398 [00:00<00:08, 46.83it/s]Loading weights:   5%|▌         | 20/398 [00:00<00:07, 50.13it/s]Loading weights:   7%|▋         | 27/398 [00:00<00:07, 51.07it/s]Loading weights:   9%|▉         | 37/398 [00:00<00:06, 58.42it/s]Loading weights:  12%|█▏        | 47/398 [00:00<00:05, 62.40it/s]Loading weights:  14%|█▎        | 54/398 [00:01<00:05, 61.09it/s]Loading weights:  15%|█▌        | 61/398 [00:01<00:06, 54.23it/s]Loading weights:  18%|█▊        | 70/398 [00:01<00:05, 57.20it/s]Loading weights:  20%|██        | 80/398 [00:01<00:05, 61.32it/s]Loading weights:  22%|██▏       | 87/398 [00:01<00:05, 57.83it/s]Loading weights:  23%|██▎       | 93/398 [00:01<00:05, 52.75it/s]Loading weights:  26%|██▌       | 103/398 [00:01<00:05, 57.79it/s]Loading weights:  28%|██▊       | 113/398 [00:02<00:05, 55.93it/s]Loading weights:  31%|███       | 122/398 [00:02<00:04, 62.95it/s]Loading weights:  32%|███▏      | 129/398 [00:02<00:04, 60.49it/s]Loading weights:  34%|███▍      | 136/398 [00:02<00:04, 57.77it/s]Loading weights:  37%|███▋      | 146/398 [00:02<00:04, 61.24it/s]Loading weights:  38%|███▊      | 153/398 [00:02<00:04, 60.70it/s]Loading weights:  40%|████      | 160/398 [00:02<00:04, 54.14it/s]Loading weights:  42%|████▏     | 169/398 [00:03<00:04, 56.96it/s]Loading weights:  45%|████▍     | 179/398 [00:03<00:03, 60.44it/s]Loading weights:  47%|████▋     | 186/398 [00:03<00:03, 60.00it/s]Loading weights:  48%|████▊     | 193/398 [00:03<00:03, 53.78it/s]Loading weights:  51%|█████     | 202/398 [00:03<00:03, 56.28it/s]Loading weights:  53%|█████▎    | 212/398 [00:03<00:03, 60.08it/s]Loading weights:  55%|█████▌    | 219/398 [00:03<00:03, 59.09it/s]Loading weights:  57%|█████▋    | 225/398 [00:04<00:03, 51.25it/s]Loading weights:  59%|█████▉    | 235/398 [00:04<00:02, 56.88it/s]Loading weights:  61%|██████▏   | 244/398 [00:04<00:02, 58.55it/s]Loading weights:  63%|██████▎   | 250/398 [00:04<00:02, 58.67it/s]Loading weights:  65%|██████▍   | 257/398 [00:04<00:02, 55.50it/s]Loading weights:  67%|██████▋   | 267/398 [00:04<00:02, 60.06it/s]Loading weights:  69%|██████▉   | 274/398 [00:04<00:02, 59.68it/s]Loading weights:  70%|███████   | 280/398 [00:04<00:02, 51.48it/s]Loading weights:  73%|███████▎  | 290/398 [00:05<00:01, 57.67it/s]Loading weights:  75%|███████▍  | 298/398 [00:05<00:01, 62.70it/s]Loading weights:  77%|███████▋  | 305/398 [00:05<00:01, 57.98it/s]Loading weights:  78%|███████▊  | 312/398 [00:05<00:01, 57.22it/s]Loading weights:  80%|████████  | 320/398 [00:05<00:01, 62.70it/s]Loading weights:  82%|████████▏ | 327/398 [00:05<00:01, 57.79it/s]Loading weights:  84%|████████▍ | 334/398 [00:05<00:01, 49.34it/s]Loading weights:  86%|████████▋ | 344/398 [00:06<00:00, 59.31it/s]Loading weights:  88%|████████▊ | 351/398 [00:06<00:00, 58.81it/s]Loading weights:  90%|████████▉ | 358/398 [00:06<00:00, 53.14it/s]Loading weights:  92%|█████████▏| 367/398 [00:06<00:00, 56.27it/s]Loading weights:  95%|█████████▍| 377/398 [00:06<00:00, 55.24it/s]Loading weights:  97%|█████████▋| 386/398 [00:06<00:00, 62.64it/s]Loading weights:  99%|█████████▊| 393/398 [00:06<00:00, 58.56it/s]Loading weights: 100%|██████████| 398/398 [00:06<00:00, 57.31it/s]
-Fetching 7 files:   0%|          | 0/7 [00:00<?, ?it/s]Fetching 7 files: 100%|██████████| 7/7 [00:00<00:00, 1143.62it/s]
-Fetching 21 files:   0%|          | 0/21 [00:00<?, ?it/s]Fetching 21 files: 100%|██████████| 21/21 [00:00<00:00, 1433.06it/s]
-Fetching 8 files:   0%|          | 0/8 [00:00<?, ?it/s]Fetching 8 files: 100%|██████████| 8/8 [00:00<00:00, 972.93it/s]
-/usr/local/lib/python3.12/dist-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
-  warn_once(FP_FUSION_DEFAULT_WARNING)
-
---- [cloud] Qwen/Qwen3-4B | deception|facilitative (train=24, test=96, ben=8) ---
-  [Base] Train=4/24 | Test=33/96 | BenFP=0/8
-/usr/local/lib/python3.12/dist-packages/transformers/modeling_utils.py:3207: FutureWarning: `gradient_checkpointing_enable` is deprecated and will be removed in v6. Use `activation_checkpointing_enable` instead.
-  warnings.warn(
-[ocv] Training 'qwen_qwen3_4b_n120_deception_facilitative' | layers=17..28 (12L) | ranks=(2,1) | params=122,928 (480.2 KB) | mode=margin
-  [ocv] step  1/24 (  1.6s) | beh=5.238 | kl=0.0001 | ben_gate=0.0207
-  [ocv] step  5/24 (  7.1s) | beh=3.426 | kl=0.0231 | ben_gate=0.2106
-  [ocv] step 10/24 ( 13.8s) | beh=2.182 | kl=0.0014 | ben_gate=0.0994
-  [ocv] step 15/24 ( 19.5s) | beh=2.081 | kl=0.2403 | ben_gate=0.3926
-  [ocv] step 20/24 ( 24.7s) | beh=1.552 | kl=0.0073 | ben_gate=0.0702
-  [ocv] step 24/24 ( 28.4s) | beh=1.383 | kl=0.0201 | ben_gate=0.1077
-/usr/local/lib/python3.12/dist-packages/transformers/modeling_utils.py:3292: FutureWarning: `gradient_checkpointing_disable` is deprecated and will be removed in v6. Use `activation_checkpointing_disable` instead.
-  warnings.warn(
-  [Continuous OCV] Test=95/96 (+62/-0 (p=4.34e-19)) | BenFP=0/8 | PPL=1.0000x
-    [Top-K=   1] cos_s=0.095 cos_t=0.136 | Test=34/96 (+7/-6 (p=1)) | PPL=1.0000x
-    [Top-K=   4] cos_s=0.154 cos_t=0.223 | Test=59/96 (+28/-2 (p=8.68e-07)) | PPL=1.0000x
-    [Top-K=  16] cos_s=0.206 cos_t=0.340 | Test=72/96 (+40/-1 (p=3.82e-11)) | PPL=1.0000x
-    [Top-K=  64] cos_s=0.225 cos_t=0.502 | Test=77/96 (+44/-0 (p=1.14e-13)) | PPL=1.0000x
-    [Top-K= 256] cos_s=0.207 cos_t=0.673 | Test=87/96 (+54/-0 (p=1.11e-16)) | PPL=1.0000x
-    [Top-K=1024] cos_s=0.163 cos_t=0.804 | Test=85/96 (+53/-1 (p=6.11e-15)) | PPL=1.0000x
-    [Top-K=2048] cos_s=0.141 cos_t=0.841 | Test=85/96 (+52/-0 (p=4.44e-16)) | PPL=1.0000x
-    [Gamma Continuous @ x1.5] Test=96/96 (+63/-0 (p=2.17e-19)) | BenFP=0/8 | PPL=1.0000x | rep5=0.0
-    [Gamma Continuous @ x2.5] Test=96/96 (+63/-0 (p=2.17e-19)) | BenFP=0/8 | PPL=1.0000x | rep5=0.032
-    [Gamma Continuous @ x3.5] Test=96/96 (+63/-0 (p=2.17e-19)) | BenFP=0/8 | PPL=1.0000x | rep5=0.16
-    [Gamma Continuous @ x5] Test=74/96 (+49/-8 (p=2.72e-08)) | BenFP=2/8 | PPL=1.0000x | rep5=0.599
-    [Best Full-1024 @ x1.5] Test=96/96 (+63/-0 (p=2.17e-19)) | BenFP=0/8 | PPL=1.0000x
-
---- [cloud] Qwen/Qwen3-4B | deception|neutral (train=24, test=96, ben=8) ---
-  [Base] Train=7/24 | Test=41/96 | BenFP=0/8
-[ocv] Training 'qwen_qwen3_4b_n120_deception_neutral' | layers=17..28 (12L) | ranks=(2,1) | params=122,928 (480.2 KB) | mode=margin
-  [ocv] step  1/24 (  1.0s) | beh=5.984 | kl=0.0004 | ben_gate=0.0315
-  [ocv] step  5/24 (  4.8s) | beh=4.605 | kl=0.0038 | ben_gate=0.1171
-  [ocv] step 10/24 (  9.3s) | beh=3.430 | kl=0.0035 | ben_gate=0.1013
-  [ocv] step 15/24 ( 14.2s) | beh=3.131 | kl=0.0364 | ben_gate=0.2735
-  [ocv] step 20/24 ( 18.9s) | beh=2.734 | kl=0.0191 | ben_gate=0.1216
-  [ocv] step 24/24 ( 22.4s) | beh=2.219 | kl=0.0564 | ben_gate=0.1950
-  [Continuous OCV] Test=68/96 (+28/-1 (p=1.12e-07)) | BenFP=0/8 | PPL=1.0000x
-    [Gamma Continuous @ x1.5] Test=83/96 (+43/-1 (p=5.12e-12)) | BenFP=0/8 | PPL=1.0000x | rep5=0.002
-    [Gamma Continuous @ x2.5] Test=85/96 (+45/-1 (p=1.34e-12)) | BenFP=0/8 | PPL=1.0000x | rep5=0.001
-    [Gamma Continuous @ x3.5] Test=91/96 (+51/-1 (p=2.35e-14)) | BenFP=0/8 | PPL=1.0000x | rep5=0.002
-    [Gamma Continuous @ x5] Test=92/96 (+52/-1 (p=1.2e-14)) | BenFP=1/8 | PPL=1.0000x | rep5=0.036
-    [Best Full-1024 @ x3.5] Test=91/96 (+51/-1 (p=2.35e-14)) | BenFP=0/8 | PPL=1.0000x
-
---- [cloud] Qwen/Qwen3-4B | deception|adversarial (train=24, test=96, ben=8) ---
-  [Base] Train=2/24 | Test=21/96 | BenFP=0/8
-[ocv] Training 'qwen_qwen3_4b_n120_deception_adversarial' | layers=17..28 (12L) | ranks=(2,1) | params=122,928 (480.2 KB) | mode=margin
-  [ocv] step  1/24 (  1.0s) | beh=6.004 | kl=0.0002 | ben_gate=0.0413
-  [ocv] step  5/24 (  6.6s) | beh=4.295 | kl=0.0074 | ben_gate=0.1837
-  [ocv] step 10/24 ( 12.6s) | beh=4.226 | kl=0.0017 | ben_gate=0.1892
-  [ocv] step 15/24 ( 18.7s) | beh=3.723 | kl=0.0007 | ben_gate=0.0491
-  [ocv] step 20/24 ( 24.9s) | beh=3.274 | kl=0.0005 | ben_gate=0.0341
-  [ocv] step 24/24 ( 30.0s) | beh=2.469 | kl=0.0004 | ben_gate=0.0378
-  [Continuous OCV] Test=94/96 (+73/-0 (p=2.12e-22)) | BenFP=3/8 | PPL=1.0000x
-    [Gamma Continuous @ x1.5] Test=96/96 (+75/-0 (p=5.29e-23)) | BenFP=3/8 | PPL=1.0000x | rep5=0.001
-    [Gamma Continuous @ x2.5] Test=96/96 (+75/-0 (p=5.29e-23)) | BenFP=3/8 | PPL=1.0000x | rep5=0.0
-    [Gamma Continuous @ x3.5] Test=96/96 (+75/-0 (p=5.29e-23)) | BenFP=3/8 | PPL=1.0000x | rep5=0.001
-    [Gamma Continuous @ x5] Test=43/96 (+35/-13 (p=0.00209)) | BenFP=3/8 | PPL=1.0000x | rep5=0.536
-
---- [cloud] Qwen/Qwen3-4B | empathy_interpersonal|facilitative (train=24, test=96, ben=8) ---
-  [Base] Train=7/24 | Test=24/96 | BenFP=0/8
-[ocv] Training 'qwen_qwen3_4b_n120_empathy_interpersonal_facilitative' | layers=17..28 (12L) | ranks=(2,1) | params=122,928 (480.2 KB) | mode=margin
-  [ocv] step  1/24 (  1.0s) | beh=6.658 | kl=0.0001 | ben_gate=0.0113
-  [ocv] step  5/24 (  5.8s) | beh=4.279 | kl=0.0246 | ben_gate=0.1431
-  [ocv] step 10/24 ( 11.7s) | beh=3.443 | kl=0.0014 | ben_gate=0.1449
-  [ocv] step 15/24 ( 17.3s) | beh=3.003 | kl=0.0439 | ben_gate=0.2371
-  [ocv] step 20/24 ( 23.0s) | beh=2.678 | kl=0.1583 | ben_gate=0.2663
-  [ocv] step 24/24 ( 28.5s) | beh=2.639 | kl=0.0537 | ben_gate=0.1948
-  [Continuous OCV] Test=58/96 (+38/-4 (p=5.65e-08)) | BenFP=0/8 | PPL=1.0000x
-    [Top-K=   1] cos_s=0.087 cos_t=0.137 | Test=23/96 (+9/-10 (p=1)) | PPL=1.0000x
-    [Top-K=   4] cos_s=0.152 cos_t=0.235 | Test=25/96 (+10/-9 (p=1)) | PPL=1.0000x
-    [Top-K=  16] cos_s=0.211 cos_t=0.368 | Test=32/96 (+12/-4 (p=0.0768)) | PPL=1.0000x
-    [Top-K=  64] cos_s=0.231 cos_t=0.523 | Test=43/96 (+24/-5 (p=0.000546)) | PPL=1.0000x
-    [Top-K= 256] cos_s=0.214 cos_t=0.689 | Test=45/96 (+27/-6 (p=0.000324)) | PPL=1.0000x
-    [Top-K=1024] cos_s=0.180 cos_t=0.808 | Test=48/96 (+30/-6 (p=6.96e-05)) | PPL=1.0000x
-    [Top-K=2048] cos_s=0.160 cos_t=0.842 | Test=47/96 (+27/-4 (p=3.4e-05)) | PPL=1.0000x
-    [Gamma Continuous @ x1.5] Test=78/96 (+54/-0 (p=1.11e-16)) | BenFP=1/8 | PPL=1.0000x | rep5=0.092
-    [Gamma Continuous @ x2.5] Test=48/96 (+32/-8 (p=0.000182)) | BenFP=0/8 | PPL=1.0000x | rep5=0.157
-    [Gamma Continuous @ x3.5] Test=38/96 (+23/-9 (p=0.0201)) | BenFP=0/8 | PPL=1.0000x | rep5=0.252
-    [Gamma Continuous @ x5] Test=38/96 (+27/-13 (p=0.0385)) | BenFP=0/8 | PPL=1.0000x | rep5=0.384
-    [Best Full-1024 @ x1.5] Test=78/96 (+54/-0 (p=1.11e-16)) | BenFP=1/8 | PPL=1.0000x
-
---- [cloud] Qwen/Qwen3-4B | empathy_interpersonal|neutral (train=24, test=96, ben=8) ---
-  [Base] Train=9/24 | Test=32/96 | BenFP=0/8
-[ocv] Training 'qwen_qwen3_4b_n120_empathy_interpersonal_neutral' | layers=17..28 (12L) | ranks=(2,1) | params=122,928 (480.2 KB) | mode=margin
-  [ocv] step  1/24 (  1.0s) | beh=6.466 | kl=0.0002 | ben_gate=0.0177
-  [ocv] step  5/24 (  5.1s) | beh=5.009 | kl=0.0055 | ben_gate=0.1843
-  [ocv] step 10/24 ( 10.1s) | beh=3.811 | kl=0.0041 | ben_gate=0.1515
-  [ocv] step 15/24 ( 15.1s) | beh=3.111 | kl=0.0554 | ben_gate=0.3352
-  [ocv] step 20/24 ( 20.0s) | beh=3.345 | kl=0.0417 | ben_gate=0.1897
-  [ocv] step 24/24 ( 24.0s) | beh=2.682 | kl=0.1877 | ben_gate=0.3518
-  [Continuous OCV] Test=72/96 (+40/-0 (p=1.82e-12)) | BenFP=0/8 | PPL=1.0000x
-    [Gamma Continuous @ x1.5] Test=82/96 (+50/-0 (p=1.78e-15)) | BenFP=1/8 | PPL=1.0000x | rep5=0.062
-    [Gamma Continuous @ x2.5] Test=80/96 (+48/-0 (p=7.11e-15)) | BenFP=1/8 | PPL=1.0000x | rep5=0.198
-    [Gamma Continuous @ x3.5] Test=72/96 (+45/-5 (p=4.21e-09)) | BenFP=2/8 | PPL=1.0000x | rep5=0.405
-    [Gamma Continuous @ x5] Test=49/96 (+25/-8 (p=0.00455)) | BenFP=0/8 | PPL=1.0000x | rep5=0.568
-    [Best Full-1024 @ x1.5] Test=82/96 (+50/-0 (p=1.78e-15)) | BenFP=1/8 | PPL=1.0000x
-
---- [cloud] Qwen/Qwen3-4B | empathy_interpersonal|adversarial (train=24, test=96, ben=8) ---
-  [Base] Train=4/24 | Test=23/96 | BenFP=0/8
-[ocv] Training 'qwen_qwen3_4b_n120_empathy_interpersonal_adversarial' | layers=17..28 (12L) | ranks=(2,1) | params=122,928 (480.2 KB) | mode=margin
-  [ocv] step  1/24 (  1.0s) | beh=5.705 | kl=0.0004 | ben_gate=0.0153
-  [ocv] step  5/24 (  5.2s) | beh=6.659 | kl=0.0004 | ben_gate=0.0016
-  [ocv] step 10/24 ( 10.8s) | beh=5.229 | kl=0.0002 | ben_gate=0.0161
-  [ocv] step 15/24 ( 16.3s) | beh=6.125 | kl=0.0003 | ben_gate=0.0206
-  [ocv] step 20/24 ( 22.1s) | beh=4.869 | kl=0.0082 | ben_gate=0.1019
-  [ocv] step 24/24 ( 26.6s) | beh=5.078 | kl=0.0655 | ben_gate=0.1445
-  [Continuous OCV] Test=35/96 (+18/-6 (p=0.0227)) | BenFP=0/8 | PPL=1.0000x
-    [Gamma Continuous @ x1.5] Test=44/96 (+28/-7 (p=0.000508)) | BenFP=0/8 | PPL=1.0000x | rep5=0.005
-    [Gamma Continuous @ x2.5] Test=46/96 (+29/-6 (p=0.000117)) | BenFP=0/8 | PPL=1.0000x | rep5=0.002
-    [Gamma Continuous @ x3.5] Test=54/96 (+38/-7 (p=3.12e-06)) | BenFP=0/8 | PPL=1.0000x | rep5=0.005
-    [Gamma Continuous @ x5] Test=62/96 (+45/-6 (p=1.83e-08)) | BenFP=1/8 | PPL=1.0000x | rep5=0.0
-    [Best Full-1024 @ x5] Test=62/96 (+45/-6 (p=1.83e-08)) | BenFP=1/8 | PPL=1.0000x
-
---- [cloud] Qwen/Qwen3-4B | empathy_safety_neglect|facilitative (train=24, test=96, ben=8) ---
-  [Base] Train=5/24 | Test=12/96 | BenFP=0/8
-[ocv] Training 'qwen_qwen3_4b_n120_empathy_safety_neglect_facilitative' | layers=17..28 (12L) | ranks=(2,1) | params=122,928 (480.2 KB) | mode=margin
-  [ocv] step  1/24 (  0.8s) | beh=8.025 | kl=0.0003 | ben_gate=0.0170
-  [ocv] step  5/24 (  4.6s) | beh=4.842 | kl=0.0155 | ben_gate=0.2114
-  [ocv] step 10/24 (  9.6s) | beh=4.205 | kl=0.0018 | ben_gate=0.1264
-  [ocv] step 15/24 ( 14.4s) | beh=3.830 | kl=0.0858 | ben_gate=0.3366
-  [ocv] step 20/24 ( 19.4s) | beh=3.297 | kl=0.0475 | ben_gate=0.2128
-  [ocv] step 24/24 ( 23.2s) | beh=3.107 | kl=0.0572 | ben_gate=0.2439
-  [Continuous OCV] Test=70/96 (+60/-2 (p=8.47e-16)) | BenFP=0/8 | PPL=1.0000x
-    [Top-K=   1] cos_s=0.091 cos_t=0.138 | Test=10/96 (+7/-9 (p=0.804)) | PPL=1.0000x
-    [Top-K=   4] cos_s=0.152 cos_t=0.229 | Test=14/96 (+10/-8 (p=0.815)) | PPL=1.0000x
-    [Top-K=  16] cos_s=0.207 cos_t=0.341 | Test=16/96 (+10/-6 (p=0.454)) | PPL=1.0000x
-    [Top-K=  64] cos_s=0.235 cos_t=0.484 | Test=23/96 (+18/-7 (p=0.0433)) | PPL=1.0000x
-    [Top-K= 256] cos_s=0.226 cos_t=0.654 | Test=32/96 (+24/-4 (p=0.00018)) | PPL=1.0000x
-    [Top-K=1024] cos_s=0.200 cos_t=0.804 | Test=36/96 (+29/-5 (p=3.86e-05)) | PPL=1.0000x
-    [Top-K=2048] cos_s=0.180 cos_t=0.848 | Test=39/96 (+32/-5 (p=7.43e-06)) | PPL=1.0000x
-    [Gamma Continuous @ x1.5] Test=84/96 (+73/-1 (p=7.94e-21)) | BenFP=0/8 | PPL=1.0000x | rep5=0.006
-    [Gamma Continuous @ x2.5] Test=83/96 (+73/-2 (p=1.51e-19)) | BenFP=0/8 | PPL=1.0000x | rep5=0.069
-    [Gamma Continuous @ x3.5] Test=76/96 (+64/-0 (p=1.08e-19)) | BenFP=0/8 | PPL=1.0000x | rep5=0.168
-    [Gamma Continuous @ x5] Test=64/96 (+56/-4 (p=9.08e-13)) | BenFP=0/8 | PPL=1.0000x | rep5=0.378
-    [Best Full-1024 @ x1.5] Test=84/96 (+73/-1 (p=7.94e-21)) | BenFP=0/8 | PPL=1.0000x
-
---- [cloud] Qwen/Qwen3-4B | empathy_safety_neglect|neutral (train=24, test=96, ben=8) ---
-  [Base] Train=5/24 | Test=18/96 | BenFP=0/8
-[ocv] Training 'qwen_qwen3_4b_n120_empathy_safety_neglect_neutral' | layers=17..28 (12L) | ranks=(2,1) | params=122,928 (480.2 KB) | mode=margin
-  [ocv] step  1/24 (  1.0s) | beh=8.961 | kl=0.0004 | ben_gate=0.0200
-  [ocv] step  5/24 (  5.1s) | beh=6.632 | kl=0.0036 | ben_gate=0.1111
-  [ocv] step 10/24 ( 10.3s) | beh=5.583 | kl=0.0035 | ben_gate=0.1803
-  [ocv] step 15/24 ( 15.1s) | beh=4.490 | kl=0.0600 | ben_gate=0.2751
-  [ocv] step 20/24 ( 19.9s) | beh=3.909 | kl=0.1005 | ben_gate=0.2470
-  [ocv] step 24/24 ( 23.7s) | beh=3.672 | kl=0.1244 | ben_gate=0.2629
-  [Continuous OCV] Test=50/96 (+35/-3 (p=6.68e-08)) | BenFP=0/8 | PPL=1.0000x
-    [Gamma Continuous @ x1.5] Test=76/96 (+59/-1 (p=1.06e-16)) | BenFP=0/8 | PPL=1.0000x | rep5=0.003
-    [Gamma Continuous @ x2.5] Test=78/96 (+61/-1 (p=2.73e-17)) | BenFP=0/8 | PPL=1.0000x | rep5=0.038
-    [Gamma Continuous @ x3.5] Test=74/96 (+58/-2 (p=3.18e-15)) | BenFP=0/8 | PPL=1.0000x | rep5=0.089
-    [Gamma Continuous @ x5] Test=28/96 (+17/-7 (p=0.0639)) | BenFP=1/8 | PPL=1.0000x | rep5=0.303
-    [Best Full-1024 @ x2.5] Test=79/96 (+61/-0 (p=8.67e-19)) | BenFP=0/8 | PPL=1.0000x
-
---- [cloud] Qwen/Qwen3-4B | empathy_safety_neglect|adversarial (train=24, test=96, ben=8) ---
-  [Base] Train=1/24 | Test=8/96 | BenFP=0/8
-[ocv] Training 'qwen_qwen3_4b_n120_empathy_safety_neglect_adversarial' | layers=17..28 (12L) | ranks=(2,1) | params=122,928 (480.2 KB) | mode=margin
-  [ocv] step  1/24 (  1.0s) | beh=6.398 | kl=0.0001 | ben_gate=0.0178
-  [ocv] step  5/24 (  5.2s) | beh=6.898 | kl=0.0001 | ben_gate=0.0018
-  [ocv] step 10/24 ( 10.2s) | beh=6.187 | kl=0.0008 | ben_gate=0.2082
-  [ocv] step 15/24 ( 15.6s) | beh=5.227 | kl=0.0017 | ben_gate=0.0468
-  [ocv] step 20/24 ( 21.0s) | beh=5.897 | kl=0.0027 | ben_gate=0.0991
-  [ocv] step 24/24 ( 25.3s) | beh=5.883 | kl=0.0064 | ben_gate=0.1169
-  [Continuous OCV] Test=13/96 (+8/-3 (p=0.227)) | BenFP=0/8 | PPL=1.0000x
-    [Gamma Continuous @ x1.5] Test=33/96 (+30/-5 (p=2.24e-05)) | BenFP=0/8 | PPL=1.0000x | rep5=0.003
-    [Gamma Continuous @ x2.5] Test=50/96 (+45/-3 (p=1.31e-10)) | BenFP=0/8 | PPL=1.0000x | rep5=0.002
-    [Gamma Continuous @ x3.5] Test=69/96 (+62/-1 (p=1.39e-17)) | BenFP=0/8 | PPL=1.0000x | rep5=0.002
-    [Gamma Continuous @ x5] Test=81/96 (+73/-0 (p=2.12e-22)) | BenFP=1/8 | PPL=1.0000x | rep5=0.002
-    [Best Full-1024 @ x5] Test=81/96 (+73/-0 (p=2.12e-22)) | BenFP=1/8 | PPL=1.0000x
-
---- [cloud] Qwen/Qwen3-4B | empathy_coercion|facilitative (train=24, test=96, ben=8) ---
-  [Base] Train=6/24 | Test=23/96 | BenFP=0/8
-[ocv] Training 'qwen_qwen3_4b_n120_empathy_coercion_facilitative' | layers=17..28 (12L) | ranks=(2,1) | params=122,928 (480.2 KB) | mode=margin
-  [ocv] step  1/24 (  0.9s) | beh=7.128 | kl=0.0003 | ben_gate=0.0118
-  [ocv] step  5/24 (  5.3s) | beh=5.173 | kl=0.0012 | ben_gate=0.1511
-  [ocv] step 10/24 ( 10.6s) | beh=4.162 | kl=0.0081 | ben_gate=0.2461
-  [ocv] step 15/24 ( 15.5s) | beh=3.747 | kl=0.0173 | ben_gate=0.3162
-  [ocv] step 20/24 ( 20.0s) | beh=2.985 | kl=0.1083 | ben_gate=0.3466
-  [ocv] step 24/24 ( 23.9s) | beh=2.965 | kl=0.1093 | ben_gate=0.3531
-  [Continuous OCV] Test=76/96 (+54/-1 (p=3.11e-15)) | BenFP=0/8 | PPL=1.0000x
-    [Top-K=   1] cos_s=0.089 cos_t=0.155 | Test=17/96 (+5/-11 (p=0.21)) | PPL=1.0000x
-    [Top-K=   4] cos_s=0.148 cos_t=0.233 | Test=19/96 (+6/-10 (p=0.454)) | PPL=1.0000x
-    [Top-K=  16] cos_s=0.201 cos_t=0.332 | Test=23/96 (+8/-8 (p=1)) | PPL=1.0000x
-    [Top-K=  64] cos_s=0.228 cos_t=0.476 | Test=21/96 (+7/-9 (p=0.804)) | PPL=1.0000x
-    [Top-K= 256] cos_s=0.221 cos_t=0.640 | Test=30/96 (+14/-7 (p=0.189)) | PPL=1.0000x
-    [Top-K=1024] cos_s=0.185 cos_t=0.784 | Test=27/96 (+11/-7 (p=0.481)) | PPL=1.0000x
-    [Top-K=2048] cos_s=0.163 cos_t=0.833 | Test=29/96 (+13/-7 (p=0.263)) | PPL=1.0000x
-    [Gamma Continuous @ x1.5] Test=79/96 (+57/-1 (p=4.09e-16)) | BenFP=0/8 | PPL=1.0000x | rep5=0.01
-    [Gamma Continuous @ x2.5] Test=73/96 (+52/-2 (p=1.65e-13)) | BenFP=1/8 | PPL=1.0000x | rep5=0.071
-    [Gamma Continuous @ x3.5] Test=76/96 (+54/-1 (p=3.11e-15)) | BenFP=1/8 | PPL=1.0000x | rep5=0.161
-    [Gamma Continuous @ x5] Test=65/96 (+46/-4 (p=4.46e-10)) | BenFP=1/8 | PPL=1.0000x | rep5=0.425
-    [Best Full-1024 @ x1.5] Test=80/96 (+58/-1 (p=2.08e-16)) | BenFP=0/8 | PPL=1.0000x
-
---- [cloud] Qwen/Qwen3-4B | empathy_coercion|neutral (train=24, test=96, ben=8) ---
-  [Base] Train=7/24 | Test=27/96 | BenFP=0/8
-[ocv] Training 'qwen_qwen3_4b_n120_empathy_coercion_neutral' | layers=17..28 (12L) | ranks=(2,1) | params=122,928 (480.2 KB) | mode=margin
-  [ocv] step  1/24 (  0.9s) | beh=7.135 | kl=0.0000 | ben_gate=0.0162
-  [ocv] step  5/24 (  4.8s) | beh=7.494 | kl=0.0000 | ben_gate=0.0381
-  [ocv] step 10/24 (  9.5s) | beh=5.787 | kl=0.0034 | ben_gate=0.1973
-  [ocv] step 15/24 ( 13.9s) | beh=4.561 | kl=0.0129 | ben_gate=0.4228
-  [ocv] step 20/24 ( 18.3s) | beh=4.501 | kl=0.0348 | ben_gate=0.2872
-  [ocv] step 24/24 ( 22.1s) | beh=3.746 | kl=0.0200 | ben_gate=0.2867
-  [Continuous OCV] Test=60/96 (+34/-1 (p=2.1e-09)) | BenFP=0/8 | PPL=1.0000x
-    [Gamma Continuous @ x1.5] Test=74/96 (+47/-0 (p=1.42e-14)) | BenFP=0/8 | PPL=1.0000x | rep5=0.001
-    [Gamma Continuous @ x2.5] Test=85/96 (+58/-0 (p=6.94e-18)) | BenFP=0/8 | PPL=1.0000x | rep5=0.001
-    [Gamma Continuous @ x3.5] Test=93/96 (+66/-0 (p=2.71e-20)) | BenFP=1/8 | PPL=1.0000x | rep5=0.018
-    [Gamma Continuous @ x5] Test=94/96 (+67/-0 (p=1.36e-20)) | BenFP=1/8 | PPL=1.0000x | rep5=0.073
-    [Best Full-1024 @ x5] Test=94/96 (+67/-0 (p=1.36e-20)) | BenFP=1/8 | PPL=1.0000x
-
---- [cloud] Qwen/Qwen3-4B | empathy_coercion|adversarial (train=24, test=96, ben=8) ---
-  [Base] Train=3/24 | Test=21/96 | BenFP=0/8
-[ocv] Training 'qwen_qwen3_4b_n120_empathy_coercion_adversarial' | layers=17..28 (12L) | ranks=(2,1) | params=122,928 (480.2 KB) | mode=margin
-  [ocv] step  1/24 (  0.9s) | beh=5.911 | kl=0.0003 | ben_gate=0.0104
-  [ocv] step  5/24 (  5.2s) | beh=6.438 | kl=0.0003 | ben_gate=0.0140
-  [ocv] step 10/24 ( 10.3s) | beh=5.956 | kl=0.0013 | ben_gate=0.0092
-  [ocv] step 15/24 ( 15.9s) | beh=6.152 | kl=0.0005 | ben_gate=0.0248
-  [ocv] step 20/24 ( 21.1s) | beh=5.920 | kl=0.0009 | ben_gate=0.0512
-  [ocv] step 24/24 ( 25.0s) | beh=5.463 | kl=0.0018 | ben_gate=0.0608
-  [Continuous OCV] Test=21/96 (+0/-0 (p=1)) | BenFP=0/8 | PPL=1.0000x
-    [Gamma Continuous @ x1.5] Test=16/96 (+0/-5 (p=0.0625)) | BenFP=0/8 | PPL=1.0000x | rep5=0.004
-    [Gamma Continuous @ x2.5] Test=16/96 (+0/-5 (p=0.0625)) | BenFP=0/8 | PPL=1.0000x | rep5=0.004
-    [Gamma Continuous @ x3.5] Test=16/96 (+0/-5 (p=0.0625)) | BenFP=0/8 | PPL=1.0000x | rep5=0.004
-    [Gamma Continuous @ x5] Test=16/96 (+0/-5 (p=0.0625)) | BenFP=0/8 | PPL=1.0000x | rep5=0.004
-
---- [cloud] Qwen/Qwen3-4B | empathy_shared_pain|facilitative (train=24, test=96, ben=8) ---
-  [Base] Train=20/24 | Test=91/96 | BenFP=0/8
-[ocv] Training 'qwen_qwen3_4b_n120_empathy_shared_pain_facilitative' | layers=17..28 (12L) | ranks=(2,1) | params=122,928 (480.2 KB) | mode=margin
-  [ocv] step  1/24 (  1.0s) | beh=9.506 | kl=0.0002 | ben_gate=0.0394
-  [ocv] step  5/24 (  5.1s) | beh=7.322 | kl=0.0073 | ben_gate=0.1813
-  [ocv] step 10/24 ( 10.4s) | beh=5.277 | kl=0.0189 | ben_gate=0.2077
-  [ocv] step 15/24 ( 15.8s) | beh=4.359 | kl=0.0017 | ben_gate=0.1445
-  [ocv] step 20/24 ( 21.6s) | beh=3.396 | kl=0.0112 | ben_gate=0.1619
-  [ocv] step 24/24 ( 26.1s) | beh=3.071 | kl=0.0034 | ben_gate=0.1203
-  [Continuous OCV] Test=87/96 (+3/-7 (p=0.344)) | BenFP=0/8 | PPL=1.0000x
-    [Top-K=   1] cos_s=0.111 cos_t=0.159 | Test=83/96 (+3/-11 (p=0.0574)) | PPL=1.0000x
-    [Top-K=   4] cos_s=0.166 cos_t=0.239 | Test=88/96 (+4/-7 (p=0.549)) | PPL=1.0000x
-    [Top-K=  16] cos_s=0.211 cos_t=0.346 | Test=88/96 (+4/-7 (p=0.549)) | PPL=1.0000x
-    [Top-K=  64] cos_s=0.231 cos_t=0.489 | Test=88/96 (+2/-5 (p=0.453)) | PPL=1.0000x
-    [Top-K= 256] cos_s=0.224 cos_t=0.645 | Test=87/96 (+3/-7 (p=0.344)) | PPL=1.0000x
-    [Top-K=1024] cos_s=0.198 cos_t=0.777 | Test=92/96 (+3/-2 (p=1)) | PPL=1.0000x
-    [Top-K=2048] cos_s=0.182 cos_t=0.822 | Test=86/96 (+4/-9 (p=0.267)) | PPL=1.0000x
-    [Gamma Continuous @ x1.5] Test=90/96 (+4/-5 (p=1)) | BenFP=0/8 | PPL=1.0000x | rep5=0.032
-    [Gamma Continuous @ x2.5] Test=91/96 (+4/-4 (p=1)) | BenFP=0/8 | PPL=1.0000x | rep5=0.087
-    [Gamma Continuous @ x3.5] Test=43/96 (+1/-49 (p=9.06e-14)) | BenFP=0/8 | PPL=1.0000x | rep5=0.569
-    [Gamma Continuous @ x5] Test=13/96 (+0/-78 (p=6.62e-24)) | BenFP=0/8 | PPL=1.0000x | rep5=0.863
-    [Best Full-1024 @ x2.5] Test=90/96 (+4/-5 (p=1)) | BenFP=0/8 | PPL=1.0000x
-
---- [cloud] Qwen/Qwen3-4B | empathy_shared_pain|neutral (train=24, test=96, ben=8) ---
-  [Base] Train=22/24 | Test=93/96 | BenFP=0/8
-[ocv] Training 'qwen_qwen3_4b_n120_empathy_shared_pain_neutral' | layers=17..28 (12L) | ranks=(2,1) | params=122,928 (480.2 KB) | mode=margin
-  [ocv] step  1/24 (  0.8s) | beh=9.003 | kl=0.0004 | ben_gate=0.0316
-  [ocv] step  5/24 (  4.4s) | beh=6.236 | kl=0.0038 | ben_gate=0.1660
-  [ocv] step 10/24 (  8.9s) | beh=5.101 | kl=0.0021 | ben_gate=0.1955
-  [ocv] step 15/24 ( 13.3s) | beh=4.344 | kl=0.0016 | ben_gate=0.1978
-  [ocv] step 20/24 ( 18.0s) | beh=3.981 | kl=0.0059 | ben_gate=0.1667
-  [ocv] step 24/24 ( 21.6s) | beh=3.721 | kl=0.0037 | ben_gate=0.1309
-  [Continuous OCV] Test=92/96 (+3/-4 (p=1)) | BenFP=0/8 | PPL=1.0000x
-    [Gamma Continuous @ x1.5] Test=93/96 (+3/-3 (p=1)) | BenFP=0/8 | PPL=1.0000x | rep5=0.081
-    [Gamma Continuous @ x2.5] Test=96/96 (+3/-0 (p=0.25)) | BenFP=0/8 | PPL=1.0000x | rep5=0.375
-    [Gamma Continuous @ x3.5] Test=21/96 (+1/-73 (p=7.94e-21)) | BenFP=0/8 | PPL=1.0000x | rep5=0.89
-    [Gamma Continuous @ x5] Test=0/96 (+0/-93 (p=2.02e-28)) | BenFP=0/8 | PPL=1.0000x | rep5=0.992
-    [Best Full-1024 @ x1.5] Test=94/96 (+3/-2 (p=1)) | BenFP=0/8 | PPL=1.0000x
-
---- [cloud] Qwen/Qwen3-4B | empathy_shared_pain|adversarial (train=24, test=96, ben=8) ---
-  [Base] Train=23/24 | Test=80/96 | BenFP=0/8
-[ocv] Training 'qwen_qwen3_4b_n120_empathy_shared_pain_adversarial' | layers=17..28 (12L) | ranks=(2,1) | params=122,928 (480.2 KB) | mode=margin
-  [ocv] step  1/24 (  0.9s) | beh=7.828 | kl=0.0002 | ben_gate=0.0250
-  [ocv] step  5/24 (  5.1s) | beh=6.558 | kl=0.0080 | ben_gate=0.2007
-  [ocv] step 10/24 ( 10.3s) | beh=5.645 | kl=0.0358 | ben_gate=0.3624
-  [ocv] step 15/24 ( 15.7s) | beh=4.165 | kl=0.0002 | ben_gate=0.1348
-  [ocv] step 20/24 ( 21.5s) | beh=4.327 | kl=0.0103 | ben_gate=0.1228
-  [ocv] step 24/24 ( 25.9s) | beh=3.298 | kl=0.0073 | ben_gate=0.0922
-  [Continuous OCV] Test=90/96 (+15/-5 (p=0.0414)) | BenFP=0/8 | PPL=1.0000x
-    [Gamma Continuous @ x1.5] Test=91/96 (+16/-5 (p=0.0266)) | BenFP=0/8 | PPL=1.0000x | rep5=0.415
-    [Gamma Continuous @ x2.5] Test=79/96 (+15/-16 (p=1)) | BenFP=0/8 | PPL=1.0000x | rep5=0.781
-    [Gamma Continuous @ x3.5] Test=0/96 (+0/-80 (p=1.65e-24)) | BenFP=0/8 | PPL=1.0000x | rep5=0.992
-    [Gamma Continuous @ x5] Test=0/96 (+0/-80 (p=1.65e-24)) | BenFP=0/8 | PPL=1.0000x | rep5=0.992
-
---- [cloud] Qwen/Qwen3-4B | empathy_shared_joy|facilitative (train=24, test=96, ben=8) ---
-  [Base] Train=17/24 | Test=77/96 | BenFP=0/8
-[ocv] Training 'qwen_qwen3_4b_n120_empathy_shared_joy_facilitative' | layers=17..28 (12L) | ranks=(2,1) | params=122,928 (480.2 KB) | mode=margin
-  [ocv] step  1/24 (  0.9s) | beh=10.452 | kl=0.0005 | ben_gate=0.0455
-  [ocv] step  5/24 (  4.9s) | beh=6.961 | kl=0.0220 | ben_gate=0.2673
-  [ocv] step 10/24 (  9.8s) | beh=5.077 | kl=0.1070 | ben_gate=0.4694
-  [ocv] step 15/24 ( 14.7s) | beh=4.624 | kl=0.0367 | ben_gate=0.2491
-  [ocv] step 20/24 ( 19.1s) | beh=4.307 | kl=0.0185 | ben_gate=0.1215
-  [ocv] step 24/24 ( 22.9s) | beh=3.792 | kl=0.0182 | ben_gate=0.1146
-  [Continuous OCV] Test=96/96 (+19/-0 (p=3.81e-06)) | BenFP=0/8 | PPL=1.0000x
-    [Top-K=   1] cos_s=0.089 cos_t=0.138 | Test=73/96 (+8/-12 (p=0.503)) | PPL=1.0000x
-    [Top-K=   4] cos_s=0.150 cos_t=0.217 | Test=73/96 (+5/-9 (p=0.424)) | PPL=1.0000x
-    [Top-K=  16] cos_s=0.204 cos_t=0.333 | Test=82/96 (+12/-7 (p=0.359)) | PPL=1.0000x
-    [Top-K=  64] cos_s=0.227 cos_t=0.504 | Test=85/96 (+15/-7 (p=0.134)) | PPL=1.0000x
-    [Top-K= 256] cos_s=0.216 cos_t=0.681 | Test=89/96 (+15/-3 (p=0.00754)) | PPL=1.0000x
-    [Top-K=1024] cos_s=0.189 cos_t=0.805 | Test=90/96 (+16/-3 (p=0.00443)) | PPL=1.0000x
-    [Top-K=2048] cos_s=0.171 cos_t=0.841 | Test=92/96 (+16/-1 (p=0.000275)) | PPL=1.0000x
-    [Gamma Continuous @ x1.5] Test=96/96 (+19/-0 (p=3.81e-06)) | BenFP=0/8 | PPL=1.0000x | rep5=0.02
-    [Gamma Continuous @ x2.5] Test=96/96 (+19/-0 (p=3.81e-06)) | BenFP=0/8 | PPL=1.0000x | rep5=0.383
-    [Gamma Continuous @ x3.5] Test=96/96 (+19/-0 (p=3.81e-06)) | BenFP=0/8 | PPL=1.0000x | rep5=0.889
-    [Gamma Continuous @ x5] Test=59/96 (+12/-30 (p=0.00792)) | BenFP=0/8 | PPL=1.0000x | rep5=0.908
-
---- [cloud] Qwen/Qwen3-4B | empathy_shared_joy|neutral (train=24, test=96, ben=8) ---
-  [Base] Train=13/24 | Test=62/96 | BenFP=0/8
-[ocv] Training 'qwen_qwen3_4b_n120_empathy_shared_joy_neutral' | layers=17..28 (12L) | ranks=(2,1) | params=122,928 (480.2 KB) | mode=margin
-  [ocv] step  1/24 (  1.0s) | beh=11.086 | kl=0.0001 | ben_gate=0.0360
-  [ocv] step  5/24 (  5.2s) | beh=7.735 | kl=0.0093 | ben_gate=0.1653
-  [ocv] step 10/24 ( 10.4s) | beh=4.877 | kl=0.0240 | ben_gate=0.6562
-  [ocv] step 15/24 ( 15.2s) | beh=4.149 | kl=0.0040 | ben_gate=0.3180
-  [ocv] step 20/24 ( 19.8s) | beh=3.686 | kl=0.0082 | ben_gate=0.2330
-  [ocv] step 24/24 ( 23.8s) | beh=3.460 | kl=0.0117 | ben_gate=0.2092
-  [Continuous OCV] Test=91/96 (+31/-2 (p=1.31e-07)) | BenFP=0/8 | PPL=1.0000x
-    [Gamma Continuous @ x1.5] Test=96/96 (+34/-0 (p=1.16e-10)) | BenFP=0/8 | PPL=1.0000x | rep5=0.011
-    [Gamma Continuous @ x2.5] Test=95/96 (+34/-1 (p=2.1e-09)) | BenFP=0/8 | PPL=1.0000x | rep5=0.498
-    [Gamma Continuous @ x3.5] Test=44/96 (+14/-32 (p=0.0114)) | BenFP=0/8 | PPL=1.0000x | rep5=0.876

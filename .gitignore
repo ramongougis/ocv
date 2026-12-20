@@ -9,6 +9,12 @@ venv/
 *.pth
 *.safetensors
 results/*.json
+!results/wt2_audit_*.json
+results/*.jsonl
+results/*.log
+results/pulled/
+results/*_backup/
+hf_cache/
 .pytest_cache/
 .DS_Store
 Thumbs.db
