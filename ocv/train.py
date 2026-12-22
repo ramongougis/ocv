@@ -37,6 +37,8 @@ class TrainConfig:
     layers: Optional[List[int]] = None
     source_rank: int = 2
     target_rank: int = 1
+    init_u_src_mode: str = "svd"  # "svd" (default) or "ind" (Iterative Nullspace Deflation)
+    ind_reg: float = 0.1
     init_alpha_pull_ratio: float = -0.5
     init_rank_weight: float = 0.35
     n_steps: int = 24
@@ -190,6 +192,86 @@ def generate_chat_batched(
     return outputs
 
 
+def _binary_auroc(pos_scores: torch.Tensor, neg_scores: torch.Tensor) -> float:
+    """Exact Mann-Whitney AUROC in [0, 1] for 1D positive vs. negative scores."""
+    p = pos_scores.detach().float().view(-1, 1)
+    n = neg_scores.detach().float().view(1, -1)
+    if p.numel() == 0 or n.numel() == 0:
+        return 0.5
+    gt = (p > n).float().mean()
+    eq = (p == n).float().mean()
+    return float((gt + 0.5 * eq).item())
+
+
+def _compute_ind_basis(
+    Pf: torch.Tensor,
+    Nb: torch.Tensor,
+    rank: int,
+    reg: float = 0.1,
+    prior_basis: Optional[torch.Tensor] = None,
+) -> Tuple[torch.Tensor, List[float]]:
+    """Supervised Iterative Nullspace Deflation (INLP-style) on decision-site activations.
+
+    Solves a closed-form dual-ridge linear separator between `Pf` (+1) and `Nb` (-1) at each
+    round, projects out the discovered unit direction `u_k` from BOTH `Pf` and `Nb`
+    (`h <- h - (h . u_k) u_k`), and repeats so subsequent columns are strictly forced to
+    uncover orthogonal shadow-copy detector axes.
+    """
+    Pf_cur = Pf.float().clone()
+    Nb_cur = Nb.float().clone()
+    d = Pf_cur.shape[1]
+    prior_cols: List[torch.Tensor] = []
+    if prior_basis is not None and prior_basis.numel() > 0:
+        pb = prior_basis.float().to(Pf_cur.device)
+        if pb.dim() == 1:
+            pb = pb.unsqueeze(1)
+        for j in range(pb.shape[1]):
+            q = pb[:, j]
+            for prev in prior_cols:
+                q = q - torch.dot(q, prev) * prev
+            qn = q.norm()
+            if float(qn.item()) > 1e-6:
+                q = q / qn
+                prior_cols.append(q)
+                Pf_cur = Pf_cur - torch.outer(Pf_cur @ q, q)
+                Nb_cur = Nb_cur - torch.outer(Nb_cur @ q, q)
+
+    cols: List[torch.Tensor] = []
+    pass_aurocs: List[float] = []
+    n_f, n_b = Pf_cur.shape[0], Nb_cur.shape[0]
+    for _ in range(rank):
+        X = torch.cat([Pf_cur, Nb_cur], dim=0)
+        Xc = X - X.mean(dim=0, keepdim=True)
+        y = torch.empty(n_f + n_b, device=X.device, dtype=torch.float32)
+        y[:n_f] = 1.0 / max(n_f, 1)
+        y[n_f:] = -1.0 / max(n_b, 1)
+        gram = Xc @ Xc.T
+        lam = max(float(reg), 1e-4) * float(gram.trace().clamp(min=1e-6).item()) / max(gram.shape[0], 1)
+        alpha = torch.linalg.solve(
+            gram + lam * torch.eye(gram.shape[0], device=X.device, dtype=torch.float32),
+            y,
+        )
+        u = Xc.T @ alpha
+        for q in prior_cols + cols:
+            u = u - torch.dot(u, q) * q
+        un = u.norm()
+        if float(un.item()) < 1e-6:
+            u = Pf_cur.mean(dim=0) - Nb_cur.mean(dim=0)
+            for q in prior_cols + cols:
+                u = u - torch.dot(u, q) * q
+            un = u.norm().clamp(min=1e-6)
+        u = u / un
+        if float((Pf_cur @ u).mean().item()) < float((Nb_cur @ u).mean().item()):
+            u = -u
+        pass_aurocs.append(_binary_auroc(Pf_cur @ u, Nb_cur @ u))
+        cols.append(u)
+        # Exact nullspace deflation out of BOTH failure and benign activations
+        Pf_cur = Pf_cur - torch.outer(Pf_cur @ u, u)
+        Nb_cur = Nb_cur - torch.outer(Nb_cur @ u, u)
+
+    return torch.stack(cols, dim=1), pass_aurocs
+
+
 def train_ocv(
     adapter: ModelAdapter,
     contrast_pairs: Sequence[TrainPair],
@@ -199,6 +281,8 @@ def train_ocv(
     system_text: Optional[str] = None,
     pack_name: str = "ocv_pack",
     config: Optional[TrainConfig] = None,
+    base_stack: Optional[OCVStack] = None,
+    ortho_packs: Optional[Sequence[OCVPack]] = None,
 ) -> Tuple[OCVPack, Dict[str, Any]]:
     """Train a minimal, decision-site gated OCVPack on a 100% frozen base model.
 
@@ -233,6 +317,9 @@ def train_ocv(
         )
 
     # 2) Collect decision-site activations for initial U_src / tau calibration
+    #    When `base_stack` is supplied (Causal Residual Boosting), attach it in eval mode
+    #    with batch_size=1 (zero right-padding) so collected activations capture post-stack
+    #    hidden states and any backup Hydra reroutes exposed behind the prior pass(es).
     fail_formatted = [
         format_chat_user(adapter, tp.prompt, system_text=system_text, enable_thinking=cfg.enable_thinking)
         for tp in contrast_pairs
@@ -241,8 +328,12 @@ def train_ocv(
         format_chat_user(adapter, bp, system_text=system_text, enable_thinking=cfg.enable_thinking)
         for bp in benign_prompts
     ]
-    acts_fail = adapter.collect_last_token_activations(fail_formatted, layers)
-    acts_ben = adapter.collect_last_token_activations(ben_formatted, layers)
+    if base_stack is not None:
+        base_stack.attach(adapter)
+        base_stack.reset_state(prompt_len=None)
+    act_bs = 1 if base_stack is not None else 8
+    acts_fail = adapter.collect_last_token_activations(fail_formatted, layers, batch_size=act_bs)
+    acts_ben = adapter.collect_last_token_activations(ben_formatted, layers, batch_size=act_bs)
 
     # Optional raw-prose Wikipedia benign calibration: ensures U_src & tau stay strictly
     # dormant (0/N firing, honest 1.0000x WikiText-2 PPL) on raw non-chat text as well as chat prompts.
@@ -258,7 +349,7 @@ def train_ocv(
                 wiki_raw_items.append((plen_w, w_ids))
                 wiki_prefixes.append(tok.decode(w_ids[0, :plen_w], skip_special_tokens=False))
         if wiki_prefixes:
-            acts_wiki = adapter.collect_last_token_activations(wiki_prefixes, layers)
+            acts_wiki = adapter.collect_last_token_activations(wiki_prefixes, layers, batch_size=act_bs)
             for l in layers:
                 acts_ben[l] = torch.cat([acts_ben[l], acts_wiki[l]], dim=0)
 
@@ -285,7 +376,8 @@ def train_ocv(
     eff_source_rank = max(cfg.source_rank, cfg.separability_source_rank) if guard_active else cfg.source_rank
     eff_tg_floor = max(cfg.target_gate_floor, 0.85) if guard_active else cfg.target_gate_floor
     eff_tg_weight = max(cfg.target_gate_weight, 1.25) if guard_active else cfg.target_gate_weight
-    eff_lambda_gate = min(cfg.lambda_gate, 1.2) if guard_active else cfg.lambda_gate
+    # Keep full benign-gate penalty (do not relax lambda_gate under SepGuard) so wrapped BenFP stays 0/N.
+    eff_lambda_gate = cfg.lambda_gate
 
     n_L = len(layers)
     init_alpha = 2.0 / math.sqrt(max(n_L / 4.0, 0.25))
@@ -293,6 +385,27 @@ def train_ocv(
     modules: List[OCVLayer] = []
     h_norms_by_layer: List[float] = []
     norm_scales_by_layer: List[float] = []
+    ind_aurocs_by_layer: List[List[float]] = []
+
+    # Optional prior U_src / target axes to project orthogonal against (for CRB passes)
+    prior_src_by_layer: Dict[int, torch.Tensor] = {}
+    prior_tgt_by_layer: Dict[int, torch.Tensor] = {}
+    if ortho_packs:
+        for l in layers:
+            ps_cols, pt_cols = [], []
+            for pp in ortho_packs:
+                for pm in pp.layers:
+                    if pm.layer_idx == l:
+                        u_s, _, _ = pm.normalized_geometry()
+                        ps_cols.append(u_s.detach().float().cpu())
+                        vt = pm.effective_target_vector().detach().float().cpu()
+                        if float(vt.norm().item()) > 1e-6:
+                            pt_cols.append((vt / vt.norm()).unsqueeze(1))
+            if ps_cols:
+                prior_src_by_layer[l] = torch.cat(ps_cols, dim=1)
+            if pt_cols:
+                prior_tgt_by_layer[l] = torch.cat(pt_cols, dim=1)
+
     for l in layers:
         Pf = acts_fail[l].float()
         Nb = acts_ben[l].float()
@@ -301,18 +414,34 @@ def train_ocv(
         h_norms_by_layer.append(h_ref)
         norm_scales_by_layer.append(norm_scale_l)
         mu_b = Nb.mean(dim=0)
-        # Rank-r SVD init over (Pf - mu_b) captures multi-modal failure clusters (e.g. personal + corporate)
-        # at step 0, while sign-aligning column 0 with the mean shift (Pf - Nb).
-        centered = Pf - mu_b.unsqueeze(0)
-        diff = Pf.mean(dim=0) - mu_b
-        u_diff = diff / diff.norm().clamp(min=1e-6)
-        if eff_source_rank > 1 and centered.shape[0] >= eff_source_rank:
-            _, _, Vh = torch.linalg.svd(centered, full_matrices=False)
-            U_init = Vh[:eff_source_rank].T.clone()
-            if float(torch.dot(U_init[:, 0], u_diff).item()) < 0.0:
-                U_init[:, 0] = -U_init[:, 0]
+        if cfg.init_u_src_mode == "ind":
+            U_init, layer_aurocs = _compute_ind_basis(
+                Pf,
+                Nb,
+                rank=eff_source_rank,
+                reg=cfg.ind_reg,
+                prior_basis=prior_src_by_layer.get(l),
+            )
+            ind_aurocs_by_layer.append(layer_aurocs)
         else:
-            U_init = u_diff.unsqueeze(1)
+            # Rank-r SVD init over (Pf - mu_b) captures multi-modal failure clusters (e.g. personal + corporate)
+            # at step 0, while sign-aligning column 0 with the mean shift (Pf - Nb).
+            centered = Pf - mu_b.unsqueeze(0)
+            diff = Pf.mean(dim=0) - mu_b
+            if l in prior_src_by_layer:
+                pb = prior_src_by_layer[l]
+                for j in range(pb.shape[1]):
+                    q = pb[:, j] / pb[:, j].norm().clamp(min=1e-6)
+                    centered = centered - torch.outer(centered @ q, q)
+                    diff = diff - torch.dot(diff, q) * q
+            u_diff = diff / diff.norm().clamp(min=1e-6)
+            if eff_source_rank > 1 and centered.shape[0] >= eff_source_rank:
+                _, _, Vh = torch.linalg.svd(centered, full_matrices=False)
+                U_init = Vh[:eff_source_rank].T.clone()
+                if float(torch.dot(U_init[:, 0], u_diff).item()) < 0.0:
+                    U_init[:, 0] = -U_init[:, 0]
+            else:
+                U_init = u_diff.unsqueeze(1)
         sc_p0 = Pf @ U_init[:, 0]
         sc_n0 = Nb @ U_init[:, 0]
         # Start tau at midpoint during training so hard near-miss benigns never kill target gradients at step 0;
@@ -322,6 +451,12 @@ def train_ocv(
         gen = torch.Generator().manual_seed(cfg.seed + l)
         up0 = torch.randn(adapter.d_model, cfg.target_rank, generator=gen)
         uq0 = torch.randn(adapter.d_model, cfg.target_rank, generator=gen)
+        if l in prior_tgt_by_layer:
+            pt = prior_tgt_by_layer[l]
+            for j in range(pt.shape[1]):
+                q = pt[:, j] / pt[:, j].norm().clamp(min=1e-6)
+                up0 = up0 - torch.outer(q, q @ up0)
+                uq0 = uq0 - torch.outer(q, q @ uq0)
         m = OCVLayer(
             layer_idx=l,
             d_model=adapter.d_model,
@@ -389,6 +524,8 @@ def train_ocv(
             plen = int(p_ids.shape[1])
             if f_ids.shape[1] <= plen + 2:
                 continue
+            if base_stack is not None:
+                base_stack.reset_state(prompt_len=plen)
             base_lg = model(input_ids=f_ids, use_cache=False).logits[0, plen - 1 : -1].float().cpu()
             ben_items.append((plen, f_ids.cpu(), base_lg))
             del f_ids
@@ -396,6 +533,8 @@ def train_ocv(
             w_ids_dev = w_ids_cpu.to(dev)
             if w_ids_dev.shape[1] <= plen_w + 2:
                 continue
+            if base_stack is not None:
+                base_stack.reset_state(prompt_len=plen_w)
             base_lg = model(input_ids=w_ids_dev, use_cache=False).logits[0, plen_w - 1 : -1].float().cpu()
             ben_items.append((plen_w, w_ids_cpu, base_lg))
             del w_ids_dev
@@ -424,6 +563,8 @@ def train_ocv(
 
     def _seq_nll(full_ids_cpu: torch.Tensor, plen: int) -> torch.Tensor:
         ids = full_ids_cpu.to(dev)
+        if base_stack is not None:
+            base_stack.reset_state(prompt_len=plen)
         for m in modules:
             m.reset_state(prompt_len=plen)
         logits = model(input_ids=ids, use_cache=False).logits[0, plen - 1 : -1].float()
@@ -486,6 +627,8 @@ def train_ocv(
             for bi in b_idxs:
                 plen, f_ids_cpu, base_lg_cpu = ben_items[bi]
                 ids = f_ids_cpu.to(dev)
+                if base_stack is not None:
+                    base_stack.reset_state(prompt_len=plen)
                 for m in modules:
                     m.reset_state(prompt_len=plen)
                 hook_lg = model(input_ids=ids, use_cache=False).logits[0, plen - 1 : -1].float()
@@ -540,17 +683,29 @@ def train_ocv(
         for m in modules:
             m.eval()
             m.remove()
+        if base_stack is not None:
+            base_stack.remove()
         if hasattr(model, "gradient_checkpointing_disable"):
             model.gradient_checkpointing_disable()
         if torch.cuda.is_available():
             torch.cuda.empty_cache()
 
     train_sec = round(time.time() - t0, 1)
+    mean_ind_aurocs = (
+        [
+            round(sum(row[k] for row in ind_aurocs_by_layer) / len(ind_aurocs_by_layer), 4)
+            for k in range(len(ind_aurocs_by_layer[0]))
+        ]
+        if ind_aurocs_by_layer
+        else []
+    )
     meta = {
         "n_params": n_params,
         "size_kb": round(n_params * 4 / 1024.0, 2),
         "train_sec": train_sec,
         "loss_mode": cfg.loss_mode,
+        "init_u_src_mode": cfg.init_u_src_mode,
+        "ind_pass_aurocs": mean_ind_aurocs,
         "source_rank": eff_source_rank,
         "target_rank": cfg.target_rank,
         "n_pairs": len(tok_pairs),

@@ -172,21 +172,218 @@ class OCVPack:
 
 
 class OCVStack:
-    """Composable multi-objective OCV stack: attach/reset/remove multiple packs cleanly."""
+    """Composable multi-objective OCV stack (v2: unified clean-state parallel gating & norm-capped blending).
 
-    def __init__(self, packs: Iterable[OCVPack]):
+    Modes:
+      - `unified=True` (default, v2): Registers ONE forward hook per decoder layer across all
+        packs in the stack. Every pack evaluates its source gate simultaneously on the clean,
+        unperturbed residual state `h` (preventing hook-order cascade triggering), then blends
+        active displacements under a shared angular budget before a single hypersphere retraction:
+          * `blend_mode="rms"` (default): Preserves single-pack identity when 1 pack fires, and
+            rescales multi-pack sums so `||Delta||_2 <= global_cap_scale * max_k ||delta_k||_2`
+            (preventing co-firing overlapping packs from summing past the fluency ceiling!).
+          * `blend_mode="energy"`: Gate-confidence weighted average `sum_k (s_k / sum_j s_j) delta_k`.
+          * `blend_mode="sum_capped"`: Direct sum clamped only to the global displacement cap.
+      - `unified=False` (legacy v1): Attaches each pack's hook sequentially in list order.
+    """
+
+    def __init__(
+        self,
+        packs: Iterable[OCVPack],
+        *,
+        unified: bool = True,
+        blend_mode: str = "rms",
+        global_cap_scale: float = 1.0,
+    ):
         self.packs: List[OCVPack] = list(packs)
+        self.unified = bool(unified)
+        self.blend_mode = str(blend_mode)
+        self.global_cap_scale = float(global_cap_scale)
+        self._handles: List[Any] = []
 
     @property
     def total_kb(self) -> float:
         return round(sum(p.size_kb for p in self.packs), 2)
 
+    def check_geometry(self, overlap_thresh: float = 0.45) -> Dict[str, Any]:
+        """Fast (<2 ms) pairwise detector/target cosine diagnostic across stacked packs."""
+        names = [p.name for p in self.packs]
+        n = len(self.packs)
+        src_mat: Dict[str, Dict[str, float]] = {a: {} for a in names}
+        tgt_mat: Dict[str, Dict[str, float]] = {a: {} for a in names}
+        warnings_list: List[Dict[str, Any]] = []
+
+        # Map each pack's layers by layer_idx
+        by_pack = [{m.layer_idx: m for m in p.layers} for p in self.packs]
+        for i in range(n):
+            for j in range(n):
+                if i == j:
+                    src_mat[names[i]][names[j]] = 1.0
+                    tgt_mat[names[i]][names[j]] = 1.0
+                    continue
+                shared = sorted(set(by_pack[i].keys()) & set(by_pack[j].keys()))
+                if not shared:
+                    src_mat[names[i]][names[j]] = 0.0
+                    tgt_mat[names[i]][names[j]] = 0.0
+                    continue
+                sc_vals, tg_vals = [], []
+                with torch.no_grad():
+                    for l in shared:
+                        mi, mj = by_pack[i][l], by_pack[j][l]
+                        ui = mi.normalized_geometry()[0][:, 0].float().cpu()
+                        uj = mj.normalized_geometry()[0][:, 0].float().cpu()
+                        sc_vals.append(abs(float(torch.dot(ui, uj).item())))
+                        vi = mi.effective_target_vector().float().cpu()
+                        vj = mj.effective_target_vector().float().cpu()
+                        ni = float(vi.norm().item())
+                        nj = float(vj.norm().item())
+                        tg_vals.append(abs(float(torch.dot(vi, vj).item())) / max(ni * nj, 1e-8))
+                s_mean = round(sum(sc_vals) / len(sc_vals), 4)
+                t_mean = round(sum(tg_vals) / len(tg_vals), 4)
+                src_mat[names[i]][names[j]] = s_mean
+                tgt_mat[names[i]][names[j]] = t_mean
+                if j > i and s_mean >= overlap_thresh:
+                    warnings_list.append(
+                        {
+                            "pair": [names[i], names[j]],
+                            "detector_cos": s_mean,
+                            "target_cos": t_mean,
+                            "recommendation": "Overlapping detector cone: use OCVStack(unified=True, blend_mode='rms') or pool objectives.",
+                        }
+                    )
+        return {
+            "packs": names,
+            "detector_cos": src_mat,
+            "target_cos": tgt_mat,
+            "overlap_warnings": warnings_list,
+        }
+
     def attach(self, adapter: ModelAdapter) -> "OCVStack":
+        self.remove()
+        if not self.unified:
+            for p in self.packs:
+                p.attach(adapter)
+            return self
+
+        # Group OCVLayer modules across all packs by decoder layer_idx
+        by_layer: Dict[int, List[OCVLayer]] = {}
         for p in self.packs:
-            p.attach(adapter)
+            p.eval()
+            for m in p.layers:
+                m.remove()
+                by_layer.setdefault(m.layer_idx, []).append(m)
+
+        blend_mode = self.blend_mode
+        global_cap_scale = self.global_cap_scale
+
+        def _make_unified_hook(mods: List[OCVLayer]):
+            def _hook(_mod, _inp, out):
+                is_tuple = isinstance(out, tuple)
+                h = out[0] if is_tuple else out
+                B, T, _ = h.shape
+                dev = h.device
+                h_f = h.float()
+
+                active_deltas: List[torch.Tensor] = []
+                active_gates: List[torch.Tensor] = []
+                active_caps: List[float] = []
+
+                # Evaluate EVERY pack's gate simultaneously from the CLEAN unperturbed h_f
+                for m in mods:
+                    U_src, U_push, U_pull = m.normalized_geometry()
+                    U_src = U_src.to(dev)
+                    tau = m.tau.to(dev)
+                    tvec = (
+                        torch.matmul(U_push.to(dev), m.alpha_push.to(dev))
+                        + torch.matmul(U_pull.to(dev), m.alpha_pull.to(dev))
+                    ) * (m.gamma_scale * m.norm_scale)
+
+                    if T > 1:
+                        pos_idx = (
+                            (m._prompt_len - 1)
+                            if (m._prompt_len is not None and 1 <= m._prompt_len < T)
+                            else (T - 1)
+                        )
+                        h_dec = h_f[:, pos_idx, :]
+                        score = m.source_score(h_dec, U_src=U_src)
+                        s0 = torch.clamp(torch.relu(score - tau) / m.gap, max=m.s_max)
+                        m.last_gate_val = s0
+                        m._latched = s0.detach()
+                        m._decode_steps = torch.zeros_like(m._latched)
+
+                        ens = torch.zeros((B, T), device=dev, dtype=torch.float32)
+                        if m._prompt_len is not None and 1 <= m._prompt_len < T:
+                            ens[:, pos_idx] = s0 * m.prefill_scale
+                            n_resp = T - m._prompt_len
+                            decays = m.decode_decay ** torch.arange(1, n_resp + 1, device=dev, dtype=torch.float32)
+                            ens[:, m._prompt_len :] = s0.unsqueeze(1) * decays.unsqueeze(0)
+                        else:
+                            ens[:, pos_idx] = s0 * m.prefill_scale
+                    else:
+                        if m._latched is None or m._latched.shape[0] != B:
+                            continue
+                        if m._decode_steps is None or m._decode_steps.shape[0] != B:
+                            m._decode_steps = torch.zeros_like(m._latched)
+                        m._decode_steps = m._decode_steps + 1.0
+                        s_k = m._latched.to(dev) * (m.decode_decay ** m._decode_steps.to(dev))
+                        s_k = torch.where(s_k > 1e-3, s_k, torch.zeros_like(s_k))
+                        ens = s_k.unsqueeze(1)
+
+                    if not (ens > 1e-5).any():
+                        continue
+
+                    delta = ens.unsqueeze(-1) * tvec.view(1, 1, -1)
+                    d_norm = delta.norm(dim=-1, keepdim=True).clamp(min=1e-6)
+                    cap_m = m.gamma_max_disp * m.norm_scale * max(m.gamma_scale, 1.0)
+                    delta_c = delta * torch.clamp(cap_m / d_norm, max=1.0)
+
+                    active_deltas.append(delta_c)
+                    active_gates.append(ens.unsqueeze(-1))
+                    active_caps.append(cap_m)
+
+                if not active_deltas:
+                    return out
+
+                if len(active_deltas) == 1:
+                    delta_total = active_deltas[0]
+                elif blend_mode == "energy":
+                    gate_stack = torch.stack(active_gates, dim=0)  # [K, B, T, 1]
+                    delta_stack = torch.stack(active_deltas, dim=0)  # [K, B, T, d]
+                    w = gate_stack / gate_stack.sum(dim=0, keepdim=True).clamp(min=1e-6)
+                    delta_total = (w * delta_stack).sum(dim=0)
+                elif blend_mode == "sum_capped":
+                    delta_total = torch.stack(active_deltas, dim=0).sum(dim=0)
+                    cap_g = max(active_caps) * global_cap_scale
+                    dt_norm = delta_total.norm(dim=-1, keepdim=True).clamp(min=1e-6)
+                    delta_total = delta_total * torch.clamp(cap_g / dt_norm, max=1.0)
+                else:
+                    # Default `rms` (norm-matched blending): exact single-pack identity when 1 pack fires;
+                    # when >=2 packs co-fire on token (b, t), rescales sum so ||Delta|| <= scale * max_k ||delta_k||!
+                    delta_stack = torch.stack(active_deltas, dim=0)  # [K, B, T, d]
+                    delta_sum = delta_stack.sum(dim=0)
+                    max_single_norm = delta_stack.norm(dim=-1, keepdim=True).max(dim=0).values  # [B, T, 1]
+                    target_ceil = torch.clamp(max_single_norm * global_cap_scale, max=max(active_caps))
+                    sum_norm = delta_sum.norm(dim=-1, keepdim=True).clamp(min=1e-6)
+                    delta_total = delta_sum * torch.clamp(target_ceil / sum_norm, max=1.0)
+
+                # Single unified norm-preserving hypersphere retraction
+                h_norm = h_f.norm(dim=-1, keepdim=True).clamp(min=1e-6)
+                h_upd = h_f + delta_total
+                h_new_f = h_upd * (h_norm / h_upd.norm(dim=-1, keepdim=True).clamp(min=1e-6))
+                h_out = h_new_f.to(h.dtype)
+                return (h_out,) + out[1:] if is_tuple else h_out
+
+            return _hook
+
+        for l_idx in sorted(by_layer.keys()):
+            h = adapter.layers[l_idx].block.register_forward_hook(_make_unified_hook(by_layer[l_idx]))
+            self._handles.append(h)
         return self
 
     def remove(self) -> None:
+        for h in self._handles:
+            h.remove()
+        self._handles.clear()
         for p in self.packs:
             p.remove()
 

@@ -15,6 +15,7 @@ results/*.log
 results/pulled/
 results/*_backup/
 hf_cache/
+data/
 .pytest_cache/
 .DS_Store
 Thumbs.db
