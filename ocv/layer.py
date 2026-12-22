@@ -57,6 +57,9 @@ class OCVLayer(nn.Module):
         init_u_push: Optional[torch.Tensor] = None,
         init_u_pull: Optional[torch.Tensor] = None,
         init_alpha: float = 2.0,
+        init_alpha_pull_ratio: float = -0.5,
+        init_rank_weight: float = 0.35,
+        generator: Optional[torch.Generator] = None,
         gamma_max_disp: float = 14.0,
         decode_decay: float = 0.90,
         prefill_scale: float = 1.0,
@@ -80,7 +83,7 @@ class OCVLayer(nn.Module):
         self.s_max = float(s_max)
 
         # Source detector subspace U_src [d, source_rank]
-        u_src = torch.randn(d_model, source_rank, dtype=torch.float32) * 0.05
+        u_src = torch.randn(d_model, source_rank, dtype=torch.float32, generator=generator) * 0.05
         if init_u_src is not None:
             u_in = init_u_src.float()
             if u_in.dim() == 1:
@@ -90,9 +93,11 @@ class OCVLayer(nn.Module):
                 u_src[:, :k_in] = _orthonormalize_columns(u_in[:, :k_in])
         self.U_src = nn.Parameter(u_src)
 
-        # Learnable secondary-rank weights (initialized gently at 0.35)
+        # Learnable secondary-rank weights
         if source_rank > 1:
-            self.rank_weights = nn.Parameter(torch.full((source_rank - 1,), 0.35, dtype=torch.float32))
+            self.rank_weights = nn.Parameter(
+                torch.full((source_rank - 1,), float(init_rank_weight), dtype=torch.float32)
+            )
         else:
             self.register_parameter("rank_weights", None)
 
@@ -102,25 +107,27 @@ class OCVLayer(nn.Module):
         if init_u_push is not None:
             up = init_u_push.float().reshape(d_model, -1)
             if up.shape[1] < target_rank:
-                extra = torch.randn(d_model, target_rank - up.shape[1], dtype=torch.float32)
+                extra = torch.randn(d_model, target_rank - up.shape[1], dtype=torch.float32, generator=generator)
                 up = torch.cat([up, extra], dim=1)
             up = up[:, :target_rank]
         else:
-            up = torch.randn(d_model, target_rank, dtype=torch.float32)
+            up = torch.randn(d_model, target_rank, dtype=torch.float32, generator=generator)
 
         if init_u_pull is not None:
             uq = init_u_pull.float().reshape(d_model, -1)
             if uq.shape[1] < target_rank:
-                extra = torch.randn(d_model, target_rank - uq.shape[1], dtype=torch.float32)
+                extra = torch.randn(d_model, target_rank - uq.shape[1], dtype=torch.float32, generator=generator)
                 uq = torch.cat([uq, extra], dim=1)
             uq = uq[:, :target_rank]
         else:
-            uq = torch.randn(d_model, target_rank, dtype=torch.float32)
+            uq = torch.randn(d_model, target_rank, dtype=torch.float32, generator=generator)
 
         self.U_push = nn.Parameter(_orthonormalize_columns(up))
         self.U_pull = nn.Parameter(_orthonormalize_columns(uq))
         self.alpha_push = nn.Parameter(torch.full((target_rank,), float(init_alpha), dtype=torch.float32))
-        self.alpha_pull = nn.Parameter(torch.full((target_rank,), -0.5 * float(init_alpha), dtype=torch.float32))
+        self.alpha_pull = nn.Parameter(
+            torch.full((target_rank,), float(init_alpha_pull_ratio) * float(init_alpha), dtype=torch.float32)
+        )
 
         # Runtime hook state (not persisted)
         self._handle = None

@@ -37,6 +37,8 @@ class TrainConfig:
     layers: Optional[List[int]] = None
     source_rank: int = 2
     target_rank: int = 1
+    init_alpha_pull_ratio: float = -0.5
+    init_rank_weight: float = 0.35
     n_steps: int = 24
     lr: float = 0.04
     pairs_per_step: int = 2
@@ -331,6 +333,9 @@ def train_ocv(
             init_u_push=up0,
             init_u_pull=uq0,
             init_alpha=init_alpha,
+            init_alpha_pull_ratio=cfg.init_alpha_pull_ratio,
+            init_rank_weight=cfg.init_rank_weight,
+            generator=gen,
             gamma_max_disp=gamma_cap,
             decode_decay=cfg.decode_decay,
             repulse_scale=cfg.repulse_scale,
