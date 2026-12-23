@@ -13,6 +13,7 @@ results/*.json
 results/*.jsonl
 results/*.log
 results/pulled/
+results/em_insecure_lora/
 results/*_backup/
 hf_cache/
 data/

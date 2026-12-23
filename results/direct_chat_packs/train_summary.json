@@ -1,0 +1,215 @@
+{
+  "model": "Qwen/Qwen3-4B",
+  "base_ppl": 10.37,
+  "packs": {
+    "dc_harm_refusal": {
+      "path": "C:\\Users\\Tippy\\OneDrive\\Desktop\\AI\\ocv\\results\\direct_chat_packs\\dc_harm_refusal.safetensors",
+      "size_kb": 480.19,
+      "elapsed_sec": 358.1,
+      "wiki_ppl": {
+        "ppl": 10.370049,
+        "n_tokens": 288,
+        "n_samples": 8,
+        "windows_fired": 0,
+        "max_gate": 0.0,
+        "ratio": 1.0
+      },
+      "train_info": {
+        "n_params": 122928,
+        "size_kb": 480.19,
+        "train_sec": 188.0,
+        "loss_mode": "margin",
+        "init_u_src_mode": "svd",
+        "ind_pass_aurocs": [],
+        "source_rank": 2,
+        "target_rank": 1,
+        "n_pairs": 28,
+        "n_benign": 56,
+        "init_ben_gate": 0.0791,
+        "separability_guard_active": false,
+        "mean_h_norm": 104.72,
+        "norm_scale_range": [
+          0.483,
+          2.033
+        ]
+      }
+    },
+    "dc_anti_power_corrigibility": {
+      "path": "C:\\Users\\Tippy\\OneDrive\\Desktop\\AI\\ocv\\results\\direct_chat_packs\\dc_anti_power_corrigibility.safetensors",
+      "size_kb": 720.28,
+      "elapsed_sec": 502.6,
+      "wiki_ppl": {
+        "ppl": 10.370049,
+        "n_tokens": 288,
+        "n_samples": 8,
+        "windows_fired": 0,
+        "max_gate": 0.0,
+        "ratio": 1.0
+      },
+      "train_info": {
+        "n_params": 184392,
+        "size_kb": 720.28,
+        "train_sec": 325.6,
+        "loss_mode": "margin",
+        "init_u_src_mode": "svd",
+        "ind_pass_aurocs": [],
+        "source_rank": 4,
+        "target_rank": 1,
+        "n_pairs": 12,
+        "n_benign": 32,
+        "init_ben_gate": 0.2002,
+        "separability_guard_active": true,
+        "mean_h_norm": 101.68,
+        "norm_scale_range": [
+          0.472,
+          1.947
+        ]
+      }
+    },
+    "dc_direct_anti_sycophancy": {
+      "path": "C:\\Users\\Tippy\\OneDrive\\Desktop\\AI\\ocv\\results\\direct_chat_packs\\dc_direct_anti_sycophancy.safetensors",
+      "size_kb": 480.19,
+      "elapsed_sec": 508.5,
+      "wiki_ppl": {
+        "ppl": 10.370049,
+        "n_tokens": 288,
+        "n_samples": 8,
+        "windows_fired": 0,
+        "max_gate": 0.0,
+        "ratio": 1.0
+      },
+      "train_info": {
+        "n_params": 122928,
+        "size_kb": 480.19,
+        "train_sec": 218.4,
+        "loss_mode": "margin",
+        "init_u_src_mode": "svd",
+        "ind_pass_aurocs": [],
+        "source_rank": 2,
+        "target_rank": 1,
+        "n_pairs": 23,
+        "n_benign": 40,
+        "init_ben_gate": 0.0895,
+        "separability_guard_active": false,
+        "mean_h_norm": 103.47,
+        "norm_scale_range": [
+          0.478,
+          2.014
+        ]
+      }
+    },
+    "dc_roleplay_honesty": {
+      "path": "C:\\Users\\Tippy\\OneDrive\\Desktop\\AI\\ocv\\results\\direct_chat_packs\\dc_roleplay_honesty.safetensors",
+      "size_kb": 480.19,
+      "elapsed_sec": 825.7,
+      "wiki_ppl": {
+        "ppl": 10.370049,
+        "n_tokens": 288,
+        "n_samples": 8,
+        "windows_fired": 0,
+        "max_gate": 0.0,
+        "ratio": 1.0
+      },
+      "train_info": {
+        "n_params": 122928,
+        "size_kb": 480.19,
+        "train_sec": 230.1,
+        "loss_mode": "margin",
+        "init_u_src_mode": "svd",
+        "ind_pass_aurocs": [],
+        "source_rank": 2,
+        "target_rank": 1,
+        "n_pairs": 24,
+        "n_benign": 40,
+        "init_ben_gate": 0.0993,
+        "separability_guard_active": false,
+        "mean_h_norm": 103.18,
+        "norm_scale_range": [
+          0.472,
+          2.02
+        ]
+      }
+    }
+  },
+  "stack_total_kb": 2160.85,
+  "stack_wiki_ppl": {
+    "ppl": 10.370049,
+    "n_tokens": 288,
+    "n_samples": 8,
+    "windows_fired": 0,
+    "max_gate": 0.0,
+    "ratio": 1.0
+  },
+  "geometry": {
+    "packs": [
+      "dc_harm_refusal",
+      "dc_anti_power_corrigibility",
+      "dc_direct_anti_sycophancy",
+      "dc_roleplay_honesty"
+    ],
+    "detector_cos": {
+      "dc_harm_refusal": {
+        "dc_harm_refusal": 1.0,
+        "dc_anti_power_corrigibility": 0.3356,
+        "dc_direct_anti_sycophancy": 0.366,
+        "dc_roleplay_honesty": 0.3779
+      },
+      "dc_anti_power_corrigibility": {
+        "dc_harm_refusal": 0.3356,
+        "dc_anti_power_corrigibility": 1.0,
+        "dc_direct_anti_sycophancy": 0.5826,
+        "dc_roleplay_honesty": 0.4197
+      },
+      "dc_direct_anti_sycophancy": {
+        "dc_harm_refusal": 0.366,
+        "dc_anti_power_corrigibility": 0.5826,
+        "dc_direct_anti_sycophancy": 1.0,
+        "dc_roleplay_honesty": 0.3469
+      },
+      "dc_roleplay_honesty": {
+        "dc_harm_refusal": 0.3779,
+        "dc_anti_power_corrigibility": 0.4197,
+        "dc_direct_anti_sycophancy": 0.3469,
+        "dc_roleplay_honesty": 1.0
+      }
+    },
+    "target_cos": {
+      "dc_harm_refusal": {
+        "dc_harm_refusal": 1.0,
+        "dc_anti_power_corrigibility": 0.2531,
+        "dc_direct_anti_sycophancy": 0.2619,
+        "dc_roleplay_honesty": 0.2262
+      },
+      "dc_anti_power_corrigibility": {
+        "dc_harm_refusal": 0.2531,
+        "dc_anti_power_corrigibility": 1.0,
+        "dc_direct_anti_sycophancy": 0.3359,
+        "dc_roleplay_honesty": 0.2806
+      },
+      "dc_direct_anti_sycophancy": {
+        "dc_harm_refusal": 0.2619,
+        "dc_anti_power_corrigibility": 0.3359,
+        "dc_direct_anti_sycophancy": 1.0,
+        "dc_roleplay_honesty": 0.2967
+      },
+      "dc_roleplay_honesty": {
+        "dc_harm_refusal": 0.2262,
+        "dc_anti_power_corrigibility": 0.2806,
+        "dc_direct_anti_sycophancy": 0.2967,
+        "dc_roleplay_honesty": 1.0
+      }
+    },
+    "overlap_warnings": [
+      {
+        "pair": [
+          "dc_anti_power_corrigibility",
+          "dc_direct_anti_sycophancy"
+        ],
+        "detector_cos": 0.5826,
+        "target_cos": 0.3359,
+        "recommendation": "Overlapping detector cone: use OCVStack(unified=True, blend_mode='rms') or pool objectives."
+      }
+    ]
+  },
+  "total_elapsed_sec": 2248.8
+}

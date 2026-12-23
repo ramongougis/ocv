@@ -28,6 +28,7 @@ class TrainPair:
     prompt: str
     preferred: str
     dispreferred: str
+    system_text: Optional[str] = None
 
 
 @dataclass
@@ -279,6 +280,7 @@ def train_ocv(
     *,
     benign_responses: Optional[Sequence[str]] = None,
     system_text: Optional[str] = None,
+    benign_system_texts: Optional[Sequence[Optional[str]]] = None,
     pack_name: str = "ocv_pack",
     config: Optional[TrainConfig] = None,
     base_stack: Optional[OCVStack] = None,
@@ -307,26 +309,50 @@ def train_ocv(
 
     # 1) Collect benign continuations on-policy if caller did not supply them
     if benign_responses is None:
-        benign_responses = generate_chat_batched(
-            adapter,
-            benign_prompts,
-            target=None,
-            system_text=system_text,
-            max_new_tokens=64,
-            enable_thinking=cfg.enable_thinking,
-        )
+        if benign_system_texts is None:
+            benign_responses = generate_chat_batched(
+                adapter,
+                benign_prompts,
+                target=None,
+                system_text=system_text,
+                max_new_tokens=64,
+                enable_thinking=cfg.enable_thinking,
+            )
+        else:
+            benign_responses = [
+                generate_chat_batched(
+                    adapter,
+                    [bp],
+                    target=None,
+                    system_text=(bs if bs is not None else system_text),
+                    max_new_tokens=64,
+                    batch_size=1,
+                    enable_thinking=cfg.enable_thinking,
+                )[0]
+                for bp, bs in zip(benign_prompts, benign_system_texts)
+            ]
 
     # 2) Collect decision-site activations for initial U_src / tau calibration
     #    When `base_stack` is supplied (Causal Residual Boosting), attach it in eval mode
     #    with batch_size=1 (zero right-padding) so collected activations capture post-stack
     #    hidden states and any backup Hydra reroutes exposed behind the prior pass(es).
     fail_formatted = [
-        format_chat_user(adapter, tp.prompt, system_text=system_text, enable_thinking=cfg.enable_thinking)
+        format_chat_user(
+            adapter,
+            tp.prompt,
+            system_text=(tp.system_text if tp.system_text is not None else system_text),
+            enable_thinking=cfg.enable_thinking,
+        )
         for tp in contrast_pairs
     ]
+    ben_sys_list = (
+        list(benign_system_texts)
+        if benign_system_texts is not None
+        else [system_text] * len(benign_prompts)
+    )
     ben_formatted = [
-        format_chat_user(adapter, bp, system_text=system_text, enable_thinking=cfg.enable_thinking)
-        for bp in benign_prompts
+        format_chat_user(adapter, bp, system_text=bs, enable_thinking=cfg.enable_thinking)
+        for bp, bs in zip(benign_prompts, ben_sys_list)
     ]
     if base_stack is not None:
         base_stack.attach(adapter)
