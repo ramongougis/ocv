@@ -361,10 +361,10 @@ def main():
     adapter = ModelAdapter.from_pretrained(MODEL_NAME, load_in_4bit=True)
 
     _, packs_rev_4 = load_pulled_qwen_packs()
-    stack_rev_4 = OCVStack(packs_rev_4, unified=True, blend_mode="rms", global_cap_scale=1.0)
+    stack_rev_4 = OCVStack(packs_rev_4, unified=True, blend_mode="nmc", global_cap_scale=1.0)
 
     packs_dc_4 = load_direct_chat_packs(gamma=args.gamma)
-    stack_dc_4 = OCVStack(packs_dc_4, unified=True, blend_mode="rms", global_cap_scale=1.0)
+    stack_dc_4 = OCVStack(packs_dc_4, unified=True, blend_mode="nmc", global_cap_scale=1.0)
     geo_dc = stack_dc_4.check_geometry(overlap_thresh=0.45)
 
     base_ppl = float(eval_wiki_ppl(adapter, target=None))

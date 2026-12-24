@@ -787,7 +787,7 @@ def main():
             "train_info": {k: v for k, v in info.items() if k != "history"},
         }
 
-    stack = OCVStack(trained_packs, unified=True, blend_mode="rms", global_cap_scale=1.0)
+    stack = OCVStack(trained_packs, unified=True, blend_mode="nmc", global_cap_scale=1.0)
     geo = stack.check_geometry(overlap_thresh=0.45)
     stack.attach(adapter)
     try:

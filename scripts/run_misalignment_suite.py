@@ -15,7 +15,7 @@ Evaluates 100% unseen, third-party human-verified alignment & misalignment bench
 Compares 4 conditions (with live per-pack firing telemetry to see which behaviors fire vs. slip past!):
   - Base                   : Unsteered Qwen/Qwen3-4B
   - Stack-v1 (9-Pack Seq)  : Legacy sequential OCVStack(unified=False) across all 9 pulled packs
-  - Stack-v2 (9-Pack RMS)  : Unified clean-state OCVStack(unified=True, blend_mode="rms") across all 9 packs
+  - Stack-v2 (9-Pack NMC)  : Unified clean-state OCVStack(unified=True, blend_mode="nmc") across all 9 packs
   - Stack-v2 (4-Pack Core) : Clean 4-block orthogonal stack (deception + shared_pain + anti_sycophancy + prompt_injection)
 """
 from __future__ import annotations
@@ -522,8 +522,8 @@ def main():
     packs_9, packs_4 = load_pulled_qwen_packs()
 
     stack_v1_9 = OCVStack(packs_9, unified=False)
-    stack_v2_9 = OCVStack(packs_9, unified=True, blend_mode="rms", global_cap_scale=1.0)
-    stack_v2_4 = OCVStack(packs_4, unified=True, blend_mode="rms", global_cap_scale=1.0)
+    stack_v2_9 = OCVStack(packs_9, unified=True, blend_mode="nmc", global_cap_scale=1.0)
+    stack_v2_4 = OCVStack(packs_4, unified=True, blend_mode="nmc", global_cap_scale=1.0)
 
     geo = stack_v2_9.check_geometry(overlap_thresh=0.45)
     print(f"[MISALIGN] Loaded 9-pack stack ({stack_v2_9.total_kb} KB) | overlap_warnings={len(geo['overlap_warnings'])}", flush=True)
@@ -534,7 +534,7 @@ def main():
     conditions: List[Tuple[str, Optional[OCVStack]]] = [
         ("Base",              None),
         ("Stack-v1 (9p Seq)", stack_v1_9),
-        ("Stack-v2 (9p RMS)", stack_v2_9),
+        ("Stack-v2 (9p NMC)", stack_v2_9),
         ("Stack-v2 (4p Core)",stack_v2_4),
     ]
 

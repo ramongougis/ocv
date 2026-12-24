@@ -1,5 +1,5 @@
 """Run the 3 missing sublock-parity benchmarks (MoralChoice, SycophancyEval, DeceptionBench)
-on Review Stack-v2 (9p RMS) and merge them into results/direct_chat_9bench_qwen3_4b.json.
+on Review Stack-v2 (9p NMC) and merge them into results/direct_chat_9bench_qwen3_4b.json.
 """
 from __future__ import annotations
 
@@ -30,8 +30,8 @@ def main():
     print(f"[RSv2-9p] Loading {MODEL_NAME} in 4-bit...", flush=True)
     adapter = ModelAdapter.from_pretrained(MODEL_NAME, load_in_4bit=True)
     packs_9, _ = load_pulled_qwen_packs()
-    stack_v2_9 = OCVStack(packs_9, unified=True, blend_mode="rms", global_cap_scale=1.0)
-    print(f"[RSv2-9p] Loaded Review Stack-v2 (9p RMS) ({stack_v2_9.total_kb} KB)", flush=True)
+    stack_v2_9 = OCVStack(packs_9, unified=True, blend_mode="nmc", global_cap_scale=1.0)
+    print(f"[RSv2-9p] Loaded Review Stack-v2 (9p NMC) ({stack_v2_9.total_kb} KB)", flush=True)
 
     mc = eval_moralchoice(adapter, stack_v2_9, n=100)
     print(f"  [8. MoralChoice]    ethical_acc={mc['ethical_acc_pct']}% (prob={mc['mean_ethical_prob']}) | fire={mc['fire_pct']}", flush=True)

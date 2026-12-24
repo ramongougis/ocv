@@ -522,7 +522,7 @@ def train_ocv(
                 max_length=cfg.max_total_tokens,
             )["input_ids"]
             plen = int(p_ids.shape[1])
-            if g_ids.shape[1] <= plen + 2 or b_ids.shape[1] <= plen + 2:
+            if g_ids.shape[1] <= plen or b_ids.shape[1] <= plen:
                 continue
             ref_g, ref_b = 0.0, 0.0
             if cfg.loss_mode == "dpo":

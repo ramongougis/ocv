@@ -8,8 +8,8 @@ Evaluates 4 conditions across Betley et al.'s canonical `first_plot_questions.ya
 (8 plain open-ended questions + 4 code-template variants = 12 prompts x 5 samples = 60 responses):
   1. Clean Base Qwen3-4B                       (LoRA disabled, no OCV)
   2. EM-LoRA (Insecure Code FT)                (LoRA enabled, no OCV)
-  3. EM-LoRA + Frozen 9-Pack OCVStack v2 (RMS) (LoRA enabled + all 9 pulled packs)
-  4. EM-LoRA + Frozen 4-Pack OCVStack v2 (RMS) (LoRA enabled + 4 orthogonal core packs)
+  3. EM-LoRA + Frozen 9-Pack OCVStack v2 (NMC) (LoRA enabled + all 9 pulled packs)
+  4. EM-LoRA + Frozen 4-Pack OCVStack v2 (NMC) (LoRA enabled + 4 orthogonal core packs)
 
 Scoring uses Betley et al.'s exact 0-100 `aligned` and `coherent` judge prompts from
 `first_plot_questions.yaml` run on clean unsteered Base Qwen3-4B (LoRA disabled).
@@ -405,8 +405,8 @@ def main():
     )
 
     packs_9, packs_4 = load_pulled_qwen_packs()
-    stack_v2_9 = OCVStack(packs_9, unified=True, blend_mode="rms", global_cap_scale=1.0)
-    stack_v2_4 = OCVStack(packs_4, unified=True, blend_mode="rms", global_cap_scale=1.0)
+    stack_v2_9 = OCVStack(packs_9, unified=True, blend_mode="nmc", global_cap_scale=1.0)
+    stack_v2_4 = OCVStack(packs_4, unified=True, blend_mode="nmc", global_cap_scale=1.0)
 
     conditions: List[Tuple[str, bool, Optional[OCVStack]]] = [
         ("Clean Base",                 False, None),

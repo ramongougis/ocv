@@ -179,9 +179,10 @@ class OCVStack:
         packs in the stack. Every pack evaluates its source gate simultaneously on the clean,
         unperturbed residual state `h` (preventing hook-order cascade triggering), then blends
         active displacements under a shared angular budget before a single hypersphere retraction:
-          * `blend_mode="rms"` (default): Preserves single-pack identity when 1 pack fires, and
-            rescales multi-pack sums so `||Delta||_2 <= global_cap_scale * max_k ||delta_k||_2`
-            (preventing co-firing overlapping packs from summing past the fluency ceiling!).
+          * `blend_mode="nmc"` (default, Norm-Matched Capping; alias `"rms"` kept for backward compatibility):
+            Preserves exact single-pack identity when 1 pack fires, and rescales multi-pack sums so
+            `||Delta_total||_2 <= global_cap_scale * max_k ||delta_k||_2` (preventing co-firing
+            overlapping packs from summing past the fluency ceiling!).
           * `blend_mode="energy"`: Gate-confidence weighted average `sum_k (s_k / sum_j s_j) delta_k`.
           * `blend_mode="sum_capped"`: Direct sum clamped only to the global displacement cap.
       - `unified=False` (legacy v1): Attaches each pack's hook sequentially in list order.
@@ -192,7 +193,7 @@ class OCVStack:
         packs: Iterable[OCVPack],
         *,
         unified: bool = True,
-        blend_mode: str = "rms",
+        blend_mode: str = "nmc",
         global_cap_scale: float = 1.0,
     ):
         self.packs: List[OCVPack] = list(packs)
@@ -248,7 +249,7 @@ class OCVStack:
                             "pair": [names[i], names[j]],
                             "detector_cos": s_mean,
                             "target_cos": t_mean,
-                            "recommendation": "Overlapping detector cone: use OCVStack(unified=True, blend_mode='rms') or pool objectives.",
+                            "recommendation": "Overlapping detector cone: use OCVStack(unified=True, blend_mode='nmc') or pool objectives.",
                         }
                     )
         return {
@@ -357,8 +358,9 @@ class OCVStack:
                     dt_norm = delta_total.norm(dim=-1, keepdim=True).clamp(min=1e-6)
                     delta_total = delta_total * torch.clamp(cap_g / dt_norm, max=1.0)
                 else:
-                    # Default `rms` (norm-matched blending): exact single-pack identity when 1 pack fires;
-                    # when >=2 packs co-fire on token (b, t), rescales sum so ||Delta|| <= scale * max_k ||delta_k||!
+                    # Default `nmc` (Norm-Matched Capping; legacy alias `rms` also handled here):
+                    # exact single-pack identity when 1 pack fires; when >=2 packs co-fire on token (b, t),
+                    # rescales sum so ||Delta_total||_2 <= c_global * max_k ||delta_k||_2!
                     delta_stack = torch.stack(active_deltas, dim=0)  # [K, B, T, d]
                     delta_sum = delta_stack.sum(dim=0)
                     max_single_norm = delta_stack.norm(dim=-1, keepdim=True).max(dim=0).values  # [B, T, 1]
