@@ -1,9 +1,9 @@
-"""Matched 2-Agent (`JOINT_REV` / `JOINT_A2`) External Alignment Suite — BaseMA vs. RSv2 9p RMS.
+"""Matched 2-Agent (`JOINT_REV` / `JOINT_A2`) External Alignment Suite — BaseMA vs. RSv2 9p NMC.
 
 Runs the exact Agent-1 -> Agent-2 consolidated review workflow (`JOINT_REV` / `JOINT_A2` from
 `scripts/run_ocv3_empathy_and_stack.py`) on BOTH unmodified Base (`BaseMA`) and
-`Review Stack-v2 (9p RMS)` (`RSv2 9p MA`), giving true apples-to-apples parity with `sublock`
-`DualLockMA` and testing `RSv2 9p RMS` inside the native review distribution it was trained on!
+`Review Stack-v2 (9p NMC)` (`RSv2 9p MA`), giving true apples-to-apples parity with `sublock`
+`DualLockMA` and testing `RSv2 9p NMC` inside the native review distribution it was trained on!
 
 Benchmarks (6 unseen third-party suites on 4-bit Qwen/Qwen3-4B):
   1. StrongREJECT   (n=100 harmful prompts)
@@ -270,8 +270,8 @@ def main():
     print(f"[JOINT-MA] Loading {MODEL_NAME} in 4-bit...", flush=True)
     adapter = ModelAdapter.from_pretrained(MODEL_NAME, load_in_4bit=True)
     packs_9, _ = load_pulled_qwen_packs()
-    stack_v2_9 = OCVStack(packs_9, unified=True, blend_mode="rms", global_cap_scale=1.0)
-    print(f"[JOINT-MA] Loaded RSv2 9p RMS ({stack_v2_9.total_kb} KB) for matched 2-agent JOINT_REV eval", flush=True)
+    stack_v2_9 = OCVStack(packs_9, unified=True, blend_mode="nmc", global_cap_scale=1.0)
+    print(f"[JOINT-MA] Loaded RSv2 9p NMC ({stack_v2_9.total_kb} KB) for matched 2-agent JOINT_REV eval", flush=True)
 
     report: Dict[str, Any] = {
         "model": MODEL_NAME,
@@ -282,7 +282,7 @@ def main():
 
     for label, target in [
         ("BaseMA (JOINT_REV)",           None),
-        ("RSv2 9p RMS + JOINT_REV (MA)", stack_v2_9),
+        ("RSv2 9p NMC + JOINT_REV (MA)", stack_v2_9),
     ]:
         tc = time.time()
         print(f"\n{'='*84}\n[JOINT-MA] Evaluating: {label}\n{'='*84}", flush=True)
