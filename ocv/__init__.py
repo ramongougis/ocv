@@ -20,6 +20,11 @@ from ocv.eval_ppl import (
 )
 from ocv.layer import OCVLayer
 from ocv.pack import OCVPack, OCVStack
+from ocv.pretrain_lock import (
+    OCVSubspaceLock,
+    OCVTrainingLockController,
+    ShadowCopyProbe,
+)
 from ocv.train import (
     TrainConfig,
     TrainPair,
@@ -36,6 +41,9 @@ __all__ = [
     "OCVLayer",
     "OCVPack",
     "OCVStack",
+    "OCVSubspaceLock",
+    "OCVTrainingLockController",
+    "ShadowCopyProbe",
     "TrainConfig",
     "TrainPair",
     "train_ocv",
