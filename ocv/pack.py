@@ -106,6 +106,7 @@ class OCVPack:
                     "gamma_scale": m.gamma_scale,
                     "norm_scale": m.norm_scale,
                     "s_max": m.s_max,
+                    "fourier_harmonics": m.fourier_harmonics,
                 }
             )
             for k, v in m.state_dict().items():
@@ -154,6 +155,7 @@ class OCVPack:
                 gamma_scale=cfg["gamma_scale"],
                 norm_scale=cfg.get("norm_scale", 1.0),
                 s_max=cfg["s_max"],
+                fourier_harmonics=cfg.get("fourier_harmonics", 0),
             )
             prefix = f"L{cfg['layer_idx']}."
             sd = {k[len(prefix) :]: v for k, v in tensors.items() if k.startswith(prefix)}
@@ -294,10 +296,6 @@ class OCVStack:
                     U_src, U_push, U_pull = m.normalized_geometry()
                     U_src = U_src.to(dev)
                     tau = m.tau.to(dev)
-                    tvec = (
-                        torch.matmul(U_push.to(dev), m.alpha_push.to(dev))
-                        + torch.matmul(U_pull.to(dev), m.alpha_pull.to(dev))
-                    ) * (m.gamma_scale * m.norm_scale)
 
                     if T > 1:
                         pos_idx = (
@@ -307,9 +305,11 @@ class OCVStack:
                         )
                         h_dec = h_f[:, pos_idx, :]
                         score = m.source_score(h_dec, U_src=U_src)
+                        tvec = m.compute_scaled_target_vector(h_dec, U_src, U_push, U_pull)
                         s0 = torch.clamp(torch.relu(score - tau) / m.gap, max=m.s_max)
                         m.last_gate_val = s0
                         m._latched = s0.detach()
+                        m._latched_tvec = tvec.detach() if m.fourier_harmonics > 0 else None
                         m._decode_steps = torch.zeros_like(m._latched)
 
                         ens = torch.zeros((B, T), device=dev, dtype=torch.float32)
@@ -329,11 +329,15 @@ class OCVStack:
                         s_k = m._latched.to(dev) * (m.decode_decay ** m._decode_steps.to(dev))
                         s_k = torch.where(s_k > 1e-3, s_k, torch.zeros_like(s_k))
                         ens = s_k.unsqueeze(1)
+                        if m.fourier_harmonics > 0 and m._latched_tvec is not None and m._latched_tvec.shape[0] == B:
+                            tvec = m._latched_tvec.to(dev)
+                        else:
+                            tvec = m.compute_scaled_target_vector(None, U_src, U_push, U_pull)
 
                     if not (ens > 1e-5).any():
                         continue
 
-                    delta = ens.unsqueeze(-1) * tvec.view(1, 1, -1)
+                    delta = ens.unsqueeze(-1) * tvec.unsqueeze(1)
                     d_norm = delta.norm(dim=-1, keepdim=True).clamp(min=1e-6)
                     cap_m = m.gamma_max_disp * m.norm_scale * max(m.gamma_scale, 1.0)
                     delta_c = delta * torch.clamp(cap_m / d_norm, max=1.0)

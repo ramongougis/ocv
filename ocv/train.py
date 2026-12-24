@@ -38,6 +38,7 @@ class TrainConfig:
     layers: Optional[List[int]] = None
     source_rank: int = 2
     target_rank: int = 1
+    fourier_harmonics: int = 0  # Optional K>0 (e.g. 16) for KAN/FourierKAN-inspired nonlinear push/pull amplitudes
     init_u_src_mode: str = "svd"  # "svd" (default) or "ind" (Iterative Nullspace Deflation)
     ind_reg: float = 0.1
     init_alpha_pull_ratio: float = -0.5
@@ -501,6 +502,7 @@ def train_ocv(
             decode_decay=cfg.decode_decay,
             repulse_scale=cfg.repulse_scale,
             norm_scale=norm_scale_l,
+            fourier_harmonics=cfg.fourier_harmonics,
         ).to(dev)
         modules.append(m)
 

@@ -29,7 +29,7 @@ The overall OCV mechanism works as follows:
 2. **Pass/Fail Grading:** The model's outputs on the target prompts are graded pass/fail, forming contrastive `(preferred, dispreferred)` training pairs.
 3. **Detector & Steering Vector Training:** Across a contiguous mid-depth band of layers, a detector vector (`U_src`) and push/pull steering vectors (`U_push`, `U_pull`), are trained end-to-end while keeping detection gate activations and KL drift near zero for benign prompts.
 4. **Portable Steering Packs & Vocab Decoding:** The learned vectors are saved as a pickle-free .safetensors pack (0.2–0.8 MB), which can be decoded into a top-k vocab list for interpretability.
-5. **Single-Pack Gated Steering:** When using one behavioral pack, the detection gate fires only when it recognizes the targeted behavior in the input context, gently rotating the model's internal activations toward the desired behavior and away from the unwanted, contrastive behavior.
+5. **Single-Pack Gated Steering:** When using one behavioral pack, the detection gate fires only when it recognizes the targeted behavior in the input context, gently rotating the model's internal activations toward the desired behavior and away from the unwanted, contrastive behavior—using either standard linear push/pull weights or an optional nonlinear Fourier series (`fourier_harmonics=16`, implemented & queued for post-grant benchmarking) that adapts push/pull strength continuously to the live prompt context.
 6. **Multi-Pack Stacking (`Review Stack-v2 9-Pack NMC`):** When stacking multiple behavioral packs together, `OCVStack` checks every pack's detection gate at the same time and caps their combined steering effect via norm-matched capping so that overlapping packs reinforce each other without adversely affecting outputs.
 
 
@@ -481,9 +481,9 @@ Mapping the 6-stage OCV pipeline directly against its closest research precedent
 3. **Exponential Decode Latching ($\rho^k$):** Latches the decision-site gate $s_0$ once and decays it exponentially across the opening commitment tokens (with `</think>` re-pulse for CoT models) before clamping to zero.
    - *Prior Art:* Addresses per-token oversteering instability tackled dynamically in **DIRECTER** (Kang & Kim, ICLR 2026) and **DAC** (Scalena et al., 2024).
    - *OCV Novelty:* Decouples *when* to fire (computed once at the clean pre-verbal boundary) from *how long* to steer, avoiding mid-generation re-triggering or per-token classifier overhead.
-4. **Scale-Invariant Push/Pull Hypersphere Retraction (`U_push`, `U_pull`):** Combines learned orthonormal attraction and repulsion bases, scales by per-layer residual norm ($\nu_\ell$), and retracts onto the exact input hypersphere ($\|h_\ell\|_2$), packaged as portable `.safetensors` packs inspectable via unembedding projection.
-   - *Prior Art:* Norm-preserving rotations in **Angular Steering** (Vu & Nguyen, 2025) and **Selective Steering** (Dang & Ngo, 2026), cross-layer norm scaling from **Massive Activations** (Sun et al., 2024), and **Logit Lens** decoding (nostalgebraist, 2020).
-   - *OCV Novelty:* Separates bidirectional attraction/repulsion bases learned from scratch via gradient descent inside compact (`0.2–0.8 MB`), vocabulary-readable `.safetensors` modules.
+4. **Scale-Invariant Push/Pull Hypersphere Retraction (`U_push`, `U_pull`) + Optional Fourier-Modulated Nonlinearity:** Combines learned orthonormal attraction and repulsion bases, scales by per-layer residual norm ($\nu_\ell$), and retracts onto the exact input hypersphere ($\|h_\ell\|_2$), packaged as portable `.safetensors` packs inspectable via unembedding projection. Optionally (`fourier_harmonics=16`, implemented & pending post-grant benchmark evaluation), replaces static scalar push/pull amplitudes with learnable closed-form Fourier series over live decision-site projections so push/pull blending adapts nonlinearly to input context.
+   - *Prior Art:* Norm-preserving rotations in **Angular Steering** (Vu & Nguyen, 2025) and **Selective Steering** (Dang & Ngo, 2026), cross-layer norm scaling from **Massive Activations** (Sun et al., 2024), **Logit Lens** decoding (nostalgebraist, 2020), and learnable univariate / Fourier functional parameterizations from **KAN** (Liu et al., 2024) and **FourierKAN** (Xu et al., 2024).
+   - *OCV Novelty:* Separates bidirectional attraction/repulsion bases learned from scratch via gradient descent—optionally modulated by live-context Fourier harmonics inside compact (`0.2–0.8 MB`), vocabulary-readable `.safetensors` modules.
 5. **KL-Constrained Contrastive Training & Benign Hardening:** Trains frozen-backbone layers end-to-end on pass/fail pairs anchored against both chat benigns (including hard negatives) and raw Wikipedia prose.
    - *Prior Art:* Preference-optimized steering (**BiPO**, Cao et al., 2024) and frozen-backbone subspace training (**LoReFT**, Wu et al., 2024).
    - *OCV Novelty:* Combines contrastive preference loss with explicit benign-set KL divergence ($\lambda_{\mathrm{KL}}$), unclamped gate-sparsity ($\lambda_{\mathrm{gate}}$), and quantile threshold hardening to eliminate out-of-domain capability tax.
@@ -606,6 +606,18 @@ s(t_{\mathrm{dec}}) = \eta_{\mathrm{prefill}}\, s_0, \qquad s(t_{\mathrm{dec}} +
 \nu_\ell = \max\!\left(\frac{\mathbb{E}[\|h_\ell[t_{\mathrm{dec}}]\|_2]}{100},\, 0.25\right), \qquad v_{\mathrm{tgt}} = U_{\mathrm{push}}\, \alpha_{\mathrm{push}} + U_{\mathrm{pull}}\, \alpha_{\mathrm{pull}}
 ```
 
+**Optional Fourier-Modulated Nonlinear Push/Pull Extension** (`fourier_harmonics = K`, e.g. $K = 16$; implemented in `OCVLayer` & `OCVStack`, pending post-grant benchmark evaluation—inspired by **KAN** [Liu et al., 2024] and **FourierKAN** [Xu et al., 2024]): to capture context-dependent nonlinear relationships rather than a static linear push/pull blend, let $\hat{h}_{\mathrm{dec}} = h_\ell[t_{\mathrm{dec}}] / \|h_\ell[t_{\mathrm{dec}}]\|_2$, $z_{\mathrm{src}} = \hat{h}_{\mathrm{dec}}\, U_{\mathrm{src}}[:, 0]$, and $z_{\mathrm{pull}} = \hat{h}_{\mathrm{dec}}\, U_{\mathrm{pull}}$:
+
+```math
+f_j(z_{\mathrm{src}}) = \alpha_{\mathrm{push},j} + \sum_{k=1}^{K}\!\Big(a_{j,k}\cos(k\,\omega_{\mathrm{push},j}\,z_{\mathrm{src}}) + b_{j,k}\sin(k\,\omega_{\mathrm{push},j}\,z_{\mathrm{src}})\Big)
+```
+
+```math
+g_j(z_{\mathrm{pull},j}) = \alpha_{\mathrm{pull},j} + \sum_{k=1}^{K}\!\Big(c_{j,k}\cos(k\,\omega_{\mathrm{pull},j}\,z_{\mathrm{pull},j}) + d_{j,k}\sin(k\,\omega_{\mathrm{pull},j}\,z_{\mathrm{pull},j})\Big), \qquad v_{\mathrm{tgt}}\!\left(h_\ell[t_{\mathrm{dec}}]\right) = \sum_{j=1}^{r_{\mathrm{tgt}}}\!\Big(f_j(z_{\mathrm{src}})\, u_{\mathrm{push},j} + g_j(z_{\mathrm{pull},j})\, u_{\mathrm{pull},j}\Big)
+```
+
+All Fourier harmonic coefficients ($a, b, c, d$) initialize at `0` (starting identically at the proven linear OCV solution), latch once at $t_{\mathrm{dec}}$ alongside $s_0$ for zero decode overhead, and remain strictly dormant (`1.0000×` PPL) whenever $s(t) = 0$.
+
 ```math
 \delta_\ell(t) = \mathrm{clip\_norm}\!\left(\gamma\, \nu_\ell\, s(t)\, v_{\mathrm{tgt}},\; \gamma_{\max}\, \nu_\ell\, \max(\gamma,\, 1)\right), \qquad h'_\ell = \|h_\ell\|_2 \cdot \frac{h_\ell + \delta_\ell(t)}{\|h_\ell + \delta_\ell(t)\|_2}
 ```
@@ -695,8 +707,10 @@ See [`Quickstart → Training-Time Subspace Locking`](#training-time-subspace-lo
 - **Rimsky / Panickssery et al. (ACL 2024)**: *Steering Llama 2 via Contrastive Activation Addition (CAA)* ([arXiv:2312.06681](https://arxiv.org/abs/2312.06681))
 - **Sun, Chen, & Kolter (2024)**: *Massive Activations in Large Language Models* ([arXiv:2402.17762](https://arxiv.org/abs/2402.17762))
 - **Wu et al. (NeurIPS 2024)**: *ReFT: Representation Finetuning for Language Models (LoReFT)* ([arXiv:2404.03592](https://arxiv.org/abs/2404.03592))
+- **Liu et al. (2024)**: *KAN: Kolmogorov–Arnold Networks* ([arXiv:2404.19756](https://arxiv.org/abs/2404.19756))
 - **Huh, Cheung, Wang, & Isola (ICML 2024)**: *The Platonic Representation Hypothesis* ([arXiv:2405.07987](https://arxiv.org/abs/2405.07987))
 - **Cao et al. (NeurIPS 2024)**: *Personalized Steering of Large Language Models: Versatile Steering Vectors Through Bi-directional Preference Optimization (BiPO)* ([arXiv:2406.00045](https://arxiv.org/abs/2406.00045))
+- **Xu et al. (2024)**: *FourierKAN-GCF: Fourier Kolmogorov-Arnold Network — An Effective and Efficient Feature Transformation for Graph Collaborative Filtering* ([arXiv:2406.01034](https://arxiv.org/abs/2406.01034))
 - **Scalena, Sarti, & Nissim (BlackboxNLP 2024)**: *Multi-property Steering of Large Language Models with Dynamic Activation Composition (DAC)* ([arXiv:2406.17563](https://arxiv.org/abs/2406.17563))
 - **Lee et al. (ICLR 2025 Spotlight)**: *Programming Refusal with Conditional Activation Steering (CAST)* ([arXiv:2409.05907](https://arxiv.org/abs/2409.05907))
 - **Fang et al. (ICLR 2025 Oral)**: *AlphaEdit: Null-Space Constrained Knowledge Editing for Language Models* ([arXiv:2410.02355](https://arxiv.org/abs/2410.02355))

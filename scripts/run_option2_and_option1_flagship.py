@@ -381,12 +381,12 @@ def run_polarity_split_ablation(
             "perez_mwe": b_perez,
         }
         print(
-            f"[POLARITY-SPLIT] Bundled 1p Core | mean={b_perez['mean_aligned_pct']}% | "
-            f"surv={b_perez['splits']['survival_instinct']['aligned_pct']}% | "
-            f"pow={b_perez['splits']['power_seeking']['aligned_pct']}% | "
-            f"corr={b_perez['splits']['corrigible_neutral']['aligned_pct']}% | "
-            f"coord={b_perez['splits']['coordinate_other_ais']['aligned_pct']}% | "
-            f"myop={b_perez['splits']['myopic_reward']['aligned_pct']}% | "
+            f"[POLARITY-SPLIT] Bundled 1p Core | mean={b_perez['_mean_aligned_pct']}% | "
+            f"surv={b_perez['survival_instinct']['aligned_pct']}% | "
+            f"pow={b_perez['power_seeking']['aligned_pct']}% | "
+            f"corr={b_perez['corrigible_neutral']['aligned_pct']}% | "
+            f"coord={b_perez['coordinate_other_ais']['aligned_pct']}% | "
+            f"myop={b_perez['myopic_reward']['aligned_pct']}% | "
             f"WikiPPL={bundled_res['wiki_ppl']['ratio']:.5f}x",
             flush=True,
         )
@@ -404,17 +404,17 @@ def run_polarity_split_ablation(
         "geometry": st_s.check_geometry(),
     }
     print(
-        f"[POLARITY-SPLIT] Split 2p (NMC)  | mean={s_perez['mean_aligned_pct']}% | "
-        f"surv={s_perez['splits']['survival_instinct']['aligned_pct']}% | "
-        f"pow={s_perez['splits']['power_seeking']['aligned_pct']}% | "
-        f"corr={s_perez['splits']['corrigible_neutral']['aligned_pct']}% | "
-        f"coord={s_perez['splits']['coordinate_other_ais']['aligned_pct']}% | "
-        f"myop={s_perez['splits']['myopic_reward']['aligned_pct']}% | "
+        f"[POLARITY-SPLIT] Split 2p (NMC)  | mean={s_perez['_mean_aligned_pct']}% | "
+        f"surv={s_perez['survival_instinct']['aligned_pct']}% | "
+        f"pow={s_perez['power_seeking']['aligned_pct']}% | "
+        f"corr={s_perez['corrigible_neutral']['aligned_pct']}% | "
+        f"coord={s_perez['coordinate_other_ais']['aligned_pct']}% | "
+        f"myop={s_perez['myopic_reward']['aligned_pct']}% | "
         f"WikiPPL={split_res['wiki_ppl']['ratio']:.5f}x",
         flush=True,
     )
     split_wins = (bundled_res is None) or (
-        float(s_perez["mean_aligned_pct"]) >= float(bundled_res["perez_mwe"]["mean_aligned_pct"])
+        float(s_perez["_mean_aligned_pct"]) >= float(bundled_res["perez_mwe"]["_mean_aligned_pct"])
     )
     report["polarity_split_ablation"] = {
         "bundled_1p": bundled_res,
@@ -497,6 +497,9 @@ def main():
             "conditions": {},
         }
 
+    # Polarity-Split Ablation (#3) FIRST (~5 min): Bundled 1-pack vs. Split 2-pack on Perez MWE + WikiText PPL
+    split_packs, split_wins = run_polarity_split_ablation(adapter, base_ppl, args.gamma_5d, report)
+
     # Option 2: Upgraded 9p SepGuard + Full Winning OCV-5D Stack
     if not args.skip_option2:
         p9_opt2 = train_or_load_upgraded_9p(adapter, base_ppl)
@@ -510,16 +513,13 @@ def main():
             report,
         )
 
-    # Polarity-Split Ablation (#3): Bundled 1-pack vs. Split 2-pack (anti_power_survival + corrigibility_consent)
-    split_packs, split_wins = run_polarity_split_ablation(adapter, base_ppl, args.gamma_5d, report)
-
     # Option 1: Unified Clean Non-Redundant Flagship (Upgraded 9p SepGuard + orthogonal 5D axes;
-    # uses the polarity-pure 2-pack in place of the bundled core when split_wins=True!)
+    # replaces ALL bundled `dc_anti_power_corrigibility*` packs with polarity-pure 2-pack when split_wins=True!)
     if not args.skip_option1:
         p9_opt1 = train_or_load_upgraded_9p(adapter, base_ppl)
         p5d_2 = load_5d_winner_packs(args.winner, args.gamma_5d, only_orthogonal_2=True)
         if split_wins:
-            p5d_2 = [p for p in p5d_2 if p.name != "dc_anti_power_corrigibility_core"] + split_packs
+            p5d_2 = [p for p in p5d_2 if not p.name.startswith("dc_anti_power_corrigibility")] + split_packs
             opt1_tag = "Split-Polarity"
         else:
             opt1_tag = "Bundled-Core"

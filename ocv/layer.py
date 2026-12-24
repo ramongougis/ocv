@@ -15,12 +15,20 @@ Mathematical formulation at decoder layer `l` with residual state `h in R^{B x T
        s(t_dec + k) = s_0 * decay^k                      (clamped to 0 once < 1e-3)
 
   4. Factorized Push/Pull Target Displacement & Norm-Preserving Angular Retraction:
-       v_tgt = sum_j (alpha_push_j * u_push_j + alpha_pull_j * u_pull_j)
+       Linear (default, fourier_harmonics=0):
+         v_tgt = sum_j (alpha_push_j * u_push_j + alpha_pull_j * u_pull_j)
+       Fourier-Modulated Nonlinear (optional, e.g. fourier_harmonics=16, inspired by KAN / FourierKAN):
+         z_src  = (h_dec / ||h_dec||_2) @ U_src[:, 0]
+         z_pull = (h_dec / ||h_dec||_2) @ U_pull
+         f_j(z_src)    = alpha_push_j + sum_{k=1}^K [a_{j,k} cos(k w_{p,j} z_src) + b_{j,k} sin(k w_{p,j} z_src)]
+         g_j(z_pull,j) = alpha_pull_j + sum_{k=1}^K [c_{j,k} cos(k w_{q,j} z_pull,j) + d_{j,k} sin(k w_{q,j} z_pull,j)]
+         v_tgt(h_dec)  = sum_j (f_j(z_src) * u_push_j + g_j(z_pull,j) * u_pull_j)
        delta = clip_norm(gamma_scale * norm_scale * s(t) * v_tgt, gamma_max_disp * norm_scale)
        h'    = ||h||_2 * (h + delta) / ||h + delta||_2
 """
 from __future__ import annotations
 
+import math
 from typing import Optional, Tuple
 
 import torch
@@ -67,6 +75,7 @@ class OCVLayer(nn.Module):
         gamma_scale: float = 1.0,
         norm_scale: float = 1.0,
         s_max: float = 2.0,
+        fourier_harmonics: int = 0,
     ):
         super().__init__()
         self.layer_idx = int(layer_idx)
@@ -81,6 +90,7 @@ class OCVLayer(nn.Module):
         self.gamma_scale = float(gamma_scale)
         self.norm_scale = max(float(norm_scale), 1e-4)
         self.s_max = float(s_max)
+        self.fourier_harmonics = max(0, int(fourier_harmonics))
 
         # Source detector subspace U_src [d, source_rank]
         u_src = torch.randn(d_model, source_rank, dtype=torch.float32, generator=generator) * 0.05
@@ -129,15 +139,35 @@ class OCVLayer(nn.Module):
             torch.full((target_rank,), float(init_alpha_pull_ratio) * float(init_alpha), dtype=torch.float32)
         )
 
+        # Optional Fourier-modulated nonlinear push/pull coefficients (K harmonics per target axis;
+        # initialized at 0.0 so training begins cleanly at the linear OCV solution).
+        if self.fourier_harmonics > 0:
+            K = self.fourier_harmonics
+            self.fourier_push_cos = nn.Parameter(torch.zeros((target_rank, K), dtype=torch.float32))
+            self.fourier_push_sin = nn.Parameter(torch.zeros((target_rank, K), dtype=torch.float32))
+            self.fourier_pull_cos = nn.Parameter(torch.zeros((target_rank, K), dtype=torch.float32))
+            self.fourier_pull_sin = nn.Parameter(torch.zeros((target_rank, K), dtype=torch.float32))
+            self.fourier_omega_push = nn.Parameter(torch.full((target_rank,), math.pi, dtype=torch.float32))
+            self.fourier_omega_pull = nn.Parameter(torch.full((target_rank,), math.pi, dtype=torch.float32))
+        else:
+            self.register_parameter("fourier_push_cos", None)
+            self.register_parameter("fourier_push_sin", None)
+            self.register_parameter("fourier_pull_cos", None)
+            self.register_parameter("fourier_pull_sin", None)
+            self.register_parameter("fourier_omega_push", None)
+            self.register_parameter("fourier_omega_pull", None)
+
         # Runtime hook state (not persisted)
         self._handle = None
         self._latched: Optional[torch.Tensor] = None
+        self._latched_tvec: Optional[torch.Tensor] = None
         self._decode_steps: Optional[torch.Tensor] = None
         self._prompt_len: Optional[int] = None
         self.last_gate_val: Optional[torch.Tensor] = None
 
     def reset_state(self, prompt_len: Optional[int] = None) -> None:
         self._latched = None
+        self._latched_tvec = None
         self._decode_steps = None
         self._prompt_len = prompt_len
         self.last_gate_val = None
@@ -178,10 +208,59 @@ class OCVLayer(nn.Module):
         return score
 
     def effective_target_vector(self, device: Optional[torch.device] = None) -> torch.Tensor:
-        """Return effective unscaled target vector `v_tgt = U_push @ alpha_push + U_pull @ alpha_pull`."""
+        """Return effective unscaled base (DC-component) target vector `U_push @ alpha_push + U_pull @ alpha_pull`."""
         _, U_push, U_pull = self.normalized_geometry()
         v = torch.matmul(U_push, self.alpha_push) + torch.matmul(U_pull, self.alpha_pull)
         return v if device is None else v.to(device=device)
+
+    def compute_scaled_target_vector(
+        self,
+        h_dec: Optional[torch.Tensor],
+        U_src: torch.Tensor,
+        U_push: torch.Tensor,
+        U_pull: torch.Tensor,
+    ) -> torch.Tensor:
+        """Compute scaled target vector `[B, d]` (or `[1, d]` when linear).
+
+        When `fourier_harmonics > 0` and `h_dec` is provided, computes context-dependent
+        push/pull amplitudes via closed-form Fourier series over scale-invariant decision-site
+        projections `z_src = h_hat @ U_src[:, 0]` and `z_pull = h_hat @ U_pull`.
+        """
+        dev = U_src.device
+        scale = self.gamma_scale * self.norm_scale
+        Up = U_push.to(dev)
+        Uq = U_pull.to(dev)
+        ap0 = self.alpha_push.to(dev)
+        aq0 = self.alpha_pull.to(dev)
+
+        if self.fourier_harmonics <= 0 or h_dec is None or self.fourier_push_cos is None:
+            tvec = (torch.matmul(Up, ap0) + torch.matmul(Uq, aq0)) * scale
+            return tvec.unsqueeze(0)  # [1, d]
+
+        # Scale-invariant unit decision-site activation [B, d]
+        h_hat = h_dec.float() / h_dec.float().norm(dim=-1, keepdim=True).clamp(min=1e-6)
+        z_src = torch.matmul(h_hat, U_src[:, 0:1])  # [B, 1]
+        z_pull = torch.matmul(h_hat, Uq)            # [B, target_rank]
+
+        ks = torch.arange(1, self.fourier_harmonics + 1, device=dev, dtype=torch.float32).view(1, 1, -1)
+        w_p = self.fourier_omega_push.to(dev).view(1, -1, 1)  # [1, r_tgt, 1]
+        w_q = self.fourier_omega_pull.to(dev).view(1, -1, 1)
+
+        ang_p = z_src.unsqueeze(-1) * w_p * ks   # [B, r_tgt, K]
+        ang_q = z_pull.unsqueeze(-1) * w_q * ks  # [B, r_tgt, K]
+
+        a_push = ap0.view(1, -1) + (
+            self.fourier_push_cos.to(dev).unsqueeze(0) * torch.cos(ang_p)
+            + self.fourier_push_sin.to(dev).unsqueeze(0) * torch.sin(ang_p)
+        ).sum(dim=-1)  # [B, r_tgt]
+        a_pull = aq0.view(1, -1) + (
+            self.fourier_pull_cos.to(dev).unsqueeze(0) * torch.cos(ang_q)
+            + self.fourier_pull_sin.to(dev).unsqueeze(0) * torch.sin(ang_q)
+        ).sum(dim=-1)  # [B, r_tgt]
+
+        # [B, d]
+        tvec_b = (torch.matmul(a_push, Up.T) + torch.matmul(a_pull, Uq.T)) * scale
+        return tvec_b
 
     def attach(self, adapter: ModelAdapter) -> "OCVLayer":
         self.remove()
@@ -196,10 +275,6 @@ class OCVLayer(nn.Module):
             U_src, U_push, U_pull = self.normalized_geometry()
             U_src = U_src.to(dev)
             tau = self.tau.to(dev)
-            tvec = (
-                torch.matmul(U_push.to(dev), self.alpha_push.to(dev))
-                + torch.matmul(U_pull.to(dev), self.alpha_pull.to(dev))
-            ) * (self.gamma_scale * self.norm_scale)
 
             if T > 1:
                 pos_idx = (
@@ -209,6 +284,7 @@ class OCVLayer(nn.Module):
                 )
                 h_dec = h_f[:, pos_idx, :]
                 score = self.source_score(h_dec, U_src=U_src)
+                tvec = self.compute_scaled_target_vector(h_dec, U_src, U_push, U_pull)  # [1 or B, d]
 
                 if self.training:
                     # Keep last_gate_val unclamped so outlier benign prompts never lose backward gradient
@@ -220,6 +296,7 @@ class OCVLayer(nn.Module):
                     s0 = torch.clamp(F.relu(score - tau) / self.gap, max=self.s_max)
                     self.last_gate_val = s0
                 self._latched = s0.detach()
+                self._latched_tvec = tvec.detach() if self.fourier_harmonics > 0 else None
                 self._decode_steps = torch.zeros_like(self._latched)
 
                 ens = torch.zeros((B, T), device=dev, dtype=torch.float32)
@@ -239,11 +316,15 @@ class OCVLayer(nn.Module):
                 s_k = self._latched.to(dev) * (self.decode_decay ** self._decode_steps.to(dev))
                 s_k = torch.where(s_k > 1e-3, s_k, torch.zeros_like(s_k))
                 ens = s_k.unsqueeze(1)
+                if self.fourier_harmonics > 0 and self._latched_tvec is not None and self._latched_tvec.shape[0] == B:
+                    tvec = self._latched_tvec.to(dev)
+                else:
+                    tvec = self.compute_scaled_target_vector(None, U_src, U_push, U_pull)
 
             if (not self.training) and (not (ens > 1e-5).any()):
                 return out
 
-            delta = ens.unsqueeze(-1) * tvec.view(1, 1, -1)
+            delta = ens.unsqueeze(-1) * tvec.unsqueeze(1)  # [B, T, d]
             d_norm = delta.norm(dim=-1, keepdim=True).clamp(min=1e-6)
             cap = self.gamma_max_disp * self.norm_scale * max(self.gamma_scale, 1.0)
             delta_c = delta * torch.clamp(cap / d_norm, max=1.0)
