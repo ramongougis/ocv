@@ -217,10 +217,10 @@ All architectural defaults, clamps, regularization weights, and stacking thresho
 | :--- | :---: | :--- | :--- |
 | `SOURCE_RANK_DEFAULT` | 2 | Default detector subspace rank $`r`$ for $`U_{\mathrm{src}}`$ | `layer.py`, `train.py` |
 | `TARGET_RANK_DEFAULT` | 1 | Push/pull target subspace rank $`r_{\mathrm{tgt}}`$ for $`U_{\mathrm{push}}, U_{\mathrm{pull}}`$ | `layer.py`, `train.py` |
-| `FOURIER_HARMONICS_DEFAULT` | 0 | Fourier harmonics $`K`$ for nonlinear push/pull modulation (`0` = linear; `16` = Fourier) | `layer.py`, `pack.py`, `train.py` |
+| `FOURIER_HARMONICS_DEFAULT` | 0 | Fourier harmonics $`K`$ for nonlinear push/pull modulation (0 = linear; 16 = Fourier) | `layer.py`, `pack.py`, `train.py` |
 | `RANK_WEIGHT_MIN` / `RANK_WEIGHT_MAX` | 0.0 / 2.0 | Clamp range on auxiliary detector rank weights $`w_j`$ | `layer.py` |
 | `S_MAX_DEFAULT` | 2.0 | Upper saturation cap $`s_{\max}`$ on latched decision-site gate $`s_0`$ | `layer.py` |
-| `DECODE_DECAY_DEFAULT` | 0.90 | Per-token exponential decode decay $`\rho`$ (`0.985` for long CoT traces) | `layer.py`, `train.py` |
+| `DECODE_DECAY_DEFAULT` | 0.90 | Per-token exponential decode decay $`\rho`$ (0.985 for long CoT traces) | `layer.py`, `train.py` |
 | `GAMMA_MAX_DISP_BASE` | 14.0 | Base L2 residual displacement cap before depth and norm scaling | `layer.py`, `train.py` |
 | `NORM_REF` | 100.0 | Reference residual L2 norm $`R_0`$ for scale-invariant `norm_scale` ($`\nu_\ell`$) | `train.py` |
 | `STACK_BLEND_MODE_DEFAULT` | nmc | Default `OCVStack` v2 multi-pack blending rule (`"nmc"`, `"energy"`, `"sum_capped"`) | `pack.py` |
