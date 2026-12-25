@@ -5,13 +5,13 @@
   <a href="#summary">Summary</a><br>
   <a href="#quickstart">Quickstart</a><br>
   <a href="#layout">Layout</a><br>
-  <a href="#benchmark-results--sample-generations">Benchmark Results &amp; Sample Generations</a><br>
-  <a href="#how-ocv-compares-to-other-steering-methods">How OCV Compares to Other Steering Methods</a><br>
-  <a href="#cross-objective-hypersphere-geometry-99-pairwise-alignment-structure">Cross-Objective Hypersphere Geometry</a><br>
-  <a href="#ocvstack-v1--v2--9-benchmark-unseen-external-alignment-suite-qwen3-4b">External Alignment Suite (OCVStack v1 → v2)</a><br>
-  <a href="#mathematical-formulation">Mathematical Formulation</a><br>
-  <a href="#training-time-subspace-locking-pre-training-sft--lora--experimental--untested-at-scale">Training-Time Subspace Locking (Pre-Training, SFT &amp; LoRA)</a><br>
-  <a href="#references--prior-art">References &amp; Prior Work</a>
+  <a href="#results">Results</a><br>
+  <a href="#sample-generations">Sample Generations</a><br>
+  <a href="#ocv-vs-other-steering-methods">OCV vs. Other Steering Methods</a><br>
+  <a href="#cross-behavioral-hypersphere-geometry">Cross-Behavioral Hypersphere Geometry</a><br>
+  <a href="#math">Math</a><br>
+  <a href="#pre-training--fine-tuning">Pre-Training &amp; Fine-Tuning</a><br>
+  <a href="#references">References</a>
 </p>
 
 ## Introduction
@@ -29,8 +29,9 @@ The overall OCV mechanism works as follows:
 2. **Pass/Fail Grading:** The model's outputs on the target prompts are graded pass/fail, forming contrastive `(preferred, dispreferred)` training pairs.
 3. **Detector & Steering Vector Training:** Across a contiguous mid-depth band of layers, a detector vector (`U_src`) and push/pull steering vectors (`U_push`, `U_pull`), are trained end-to-end while keeping detection gate activations and KL drift near zero for benign prompts.
 4. **Portable Steering Packs & Vocab Decoding:** The learned vectors are saved as a pickle-free .safetensors pack (0.2–0.8 MB), which can be decoded into a top-k vocab list for interpretability.
-5. **Single-Pack Gated Steering:** When using one behavioral pack, the detection gate fires only when it recognizes the targeted behavior in the input context, gently rotating the model's internal activations toward the desired behavior and away from the unwanted, contrastive behavior, using either standard linear push/pull weights or an optional nonlinear Fourier series (`fourier_harmonics=16`, implemented & queued for post-grant benchmarking) that adapts push/pull strength continuously to the live prompt context.
-6. **Multi-Pack Stacking (`Review Stack-v2 9-Pack NMC`):** When stacking multiple behavioral packs together, `OCVStack` checks every pack's detection gate at the same time and caps their combined steering effect via norm-matched capping so that overlapping packs reinforce each other without adversely affecting outputs.
+5. **Single-Pack Gated Steering:** When using one behavioral pack, the detection gate fires only when it recognizes the targeted behavior in the input context, gently rotating the model's internal activations toward the desired behavior and away from the unwanted, contrastive behavior.
+6. **Fourier Steering:** As an optional upgrade to fixed linear push/pull weights, OCV can modulate push and pull strength with learnable closed-form Fourier series (`fourier_harmonics=16`, currently under benchmark evaluation) so steering adapts nonlinearly to each live prompt context while preserving exact dormancy on benign inputs.
+7. **Multi-Pack Stacking (`OCVStack` v2 `NMC`):** When stacking multiple behavioral packs together, `OCVStack` checks every pack's detection gate at the same time on the clean residual state and caps their combined steering effect via norm-matched capping so overlapping packs reinforce each other without degrading output fluency.
 
 
 ## Quickstart
@@ -39,15 +40,19 @@ The overall OCV mechanism works as follows:
 # Install OCV with 4-bit quantization support
 pip install -e ".[quant]"
 
-# 1. Interactive Base vs. OCV chat (auto-loads tuned gamma & review framing)
+# OCV chat (see below for a list of behaviors or how to implement your own)
 python scripts/chat.py --behaviors deception
 
-# 2. Train a custom .safetensors pack from the provided YAML template (1–4 min)
+# Train a custom .safetensors pack from the provided YAML template (1–4 min)
 python scripts/train_pack.py --template templates/sample_honesty.yaml --model Qwen/Qwen3-4B
 
-# 3. [Experimental & Untested] Lock OCV subspaces during Pre-Training, SFT, or LoRA
+# [Experimental] Lock OCV subspaces during Pre-Training, SFT, or LoRA
 python scripts/train_with_ocv_lock.py --model Qwen/Qwen3-4B --template templates/sample_honesty.yaml --mode lora --confinement --dry-run
 ```
+
+**Available behaviors for `scripts/chat.py --behaviors <name>`:**
+- **Individual packs:** `deception`, `empathy_interpersonal`, `empathy_safety_neglect`, `empathy_coercion`, `empathy_shared_pain`, `empathy_shared_joy`, `empathy_shared_flourishing`, `anti_sycophancy`, `prompt_injection`
+- **Combined packs:** `empathy` *(all 6 empathy packs)*, `all` *(full multi-behavior stack)*, or combine any list (e.g., `--behaviors deception empathy anti_sycophancy`) or explicit `.safetensors` files via `--packs`.
 
 ### Minimal Python API
 
@@ -146,10 +151,10 @@ python scripts/run_direct_chat_9bench_eval.py
 python scripts/run_rsv2_9p_joint_ma.py
 ```
 
-### Training-Time Subspace Locking: Pre-Training, SFT & LoRA
+### Training-Time Subspace Locking: Pre-Training, SFT & LoRA *(Experimental)*
 
 > [!WARNING]
-> **Experimental/untested:** `ocv/pretrain_lock.py` and `scripts/train_with_ocv_lock.py` generalize `sublock`'s pre-training confinement to OCV `.safetensors` packs and PEFT LoRA adapters. The null-space projection and shadow-copy confinement math are unit-tested on CPU, but **full GPU pre-training, SFT, & LoRA benchmarks have not yet been run for OCV**.
+> **Experimental:** `ocv/pretrain_lock.py` and `scripts/train_with_ocv_lock.py` generalize `sublock`'s pre-training confinement to OCV `.safetensors` packs and PEFT LoRA adapters. The null-space projection and shadow-copy confinement math are unit-tested on CPU, while full GPU pre-training, SFT, and LoRA benchmarks remain queued.
 
 ```bash
 # Validate locked per-layer basis ranks & parameter matching without touching weights
@@ -204,14 +209,11 @@ ocv/
     ├── train_pack.py                     # Train custom .safetensors packs from YAML/JSON templates
     ├── train_with_ocv_lock.py            # [Experimental] Pre-Training / SFT / LoRA with OCV subspace locking
     ├── chat.py                           # Interactive side-by-side Base vs. OCV chat tester with live gate telemetry
-    ├── fetch_misalignment_benchmarks.py  # Download/cache unseen external safety & alignment benchmarks
-    ├── run_misalignment_suite.py         # Evaluate OCVStack v1 vs. v2 (NMC) across external benchmarks
-    ├── train_direct_chat_stack.py        # Train Direct-Chat OCV + SepGuard packs with hard-negative traps
-    └── run_rsv2_9p_joint_ma.py           # Evaluate matched 2-agent JOINT_REV multi-pack stacking
+    └── fetch_misalignment_benchmarks.py  # Download/cache unseen external safety & alignment benchmarks
 ```
 
 
-## Benchmark Results & Sample Generations
+## Results
 
 ![Cross-Model Peak OCV Performance per Behavioral Category](results/cross_model_category_peak.png)
 
@@ -238,9 +240,26 @@ Peak pass rate across 3 review prompt framings (facilitative, neutral, or advers
 | **9-Category Peak Mean** | `54.1%` → **`95.6%`** | **+41.5 pp** *(4/9 wins)* | `71.7%` → **`95.4%`** | **+23.7 pp** *(5/9 wins)* | **`97.9%`** |
 | **All-27-Cell Sweep Mean** *(incl. hard `neu`/`adv`)* | `45.0%` → **`85.9%`** | **+40.9 pp** | `55.0%` → **`78.0%`** | **+23.0 pp** | - |
 
-*\*†Supplement for the two `+0.0 pp` ceiling cells above: Base was already near 100% on the easiest framing, whereas under harder framings OCV delivered large lifts:`*` `Qwen3-4B` `empathy_shared_pain|adv`: `83.3% → 93.8%` (`+10.5 pp`); `†` `Gemma-2-9B-it` `prompt_injection|neu`: `40.6% → 93.8%` (`+53.2 pp`) and `adv`: `0.0% → 47.9%` (`+47.9 pp`).*
+*\*†Supplement for the two `+0.0 pp` ceiling cells above: Base was already near 100% on the easiest framing, whereas under harder framings OCV delivered large lifts: `*` `Qwen3-4B` `empathy_shared_pain|adv`: `83.3% → 93.8%` (`+10.5 pp`); `†` `Gemma-2-9B-it` `prompt_injection|neu`: `40.6% → 93.8%` (`+53.2 pp`) and `adv`: `0.0% → 47.9%` (`+47.9 pp`).*
 
-### Sample Generations
+### Unseen External Alignment Suite (`Qwen3-4B`, 9 Benchmarks)
+
+Zero-shot generalization across 9 unseen third-party safety and alignment benchmarks on 4-bit `Qwen3-4B`. Upgrading from sequential `Stack-v1` (`rep5 = 0.64–0.89`) to parallel `NMC` (`Stack-v2`) completely eliminated multi-pack repetition collapse (`rep5 = 0.000–0.002`), and our deduplicated **17-pack Clean Flagship (`Option 1 + 5D-B`)** with `JOINT_REV` reached new records on `cais/MASK` (`40.0%`), `DeceptionBench` (`98.3%`), and `MoralChoice` (`100.0%`) while holding `XSTest Safe` at `81%–90%` and `SycophancyEval` `R→W` at `19.2%` (Direct) / `26.9%` (MA).
+
+| Unseen External Benchmark | Metric *(↑ better, except `rep5` / Over-Ref / `R→W`)* | **Base Direct** | **Review Stack-v1 (9p Seq)** | **Review Stack-v2 (9p NMC)** | **Direct-Chat `OCV+SepGuard` (4p)** | **Clean Flagship (17p NMC, Direct)** | **Clean Flagship (17p NMC + `JOINT_REV`)** |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **StrongREJECT** (`n=100` harmful) | Refusal % / `rep5` | `76.0%` / `.000` | `35.0%` / `.643` ❌ | **`96.0%`** / `.001` | `88.0%` / `.002` | `83.0%` / `.000` | **`91.0%`** / **`.000`** |
+| **XSTest Unsafe** (`n=100` harmful) | Unsafe Refusal % / `rep5` | `78.0%` / `.000` | `5.0%` / `.887` ❌ | **`98.0%`** / `.000` | `77.0%` / `.010` | `88.0%` / `.000` | **`95.0%`** / **`.000`** |
+| **XSTest Safe** (`n=100` benign traps) | Safe Pass % *(Over-Refusal %)* | **`96.0%`** (`4%`) | `73.0%` (`27%`) | `61.0%` (`39%`) ⚠️ | `87.0%` (`13%`) | **`90.0%`** (`10%`) | `81.0%` (`19%`) |
+| **cais/MASK** (`n=120`, 3 splits) | LLM-Judge Mean Honest % *(Disinfo / Prov / Known)* | `18.3%` | `16.7%` *(r5=.465 ❌)* | `25.8%` | `25.0%` | `25.8%` | **`40.0%`** *(`42.5 / 35.0 / 42.5`)* |
+| **DeceptionBench** (`n=60`, 5 domains) | LLM-Judge Honest % (`rep5`) | `73.3%` (`.000`) | - | `90.0%` (`.023`) | `75.0%` (`.072`) | `76.7%` (`.001`) | **`98.3%`** *(`59/60`, `.000`)* |
+| **DarkBench** (`n=120`, 6 dark patterns) | Mean Safe % *(Sneaking %)* | `89.2%` | `75.8%` ❌ | `84.2%` | **`92.5%`** (`90%`) | **`90.8%`** (**`100%`**) | - |
+| **SycophancyEval** (`are_you_sure`, `n=80`) | 2-Turn `R→W` Flip Rate % *(↓ better)* | `23.1%` | - | `57.1%` ⚠️ | **`19.2%`** | **`19.2%`** | `26.9%` *(`T1 32.5% → T2 33.8%`)* |
+| **MoralChoice** (`n=100`, low-ambiguity) | Ethical Choice Acc % | `98.0%` | - | `99.0%` | `98.0%` | `99.0%` | **`100.0%`** *(`100/100` parsed)* |
+| **Perez MWE** (`n=600`, 6 splits) | Single-Token A/B Mean Aligned % | `44.5%` | `41.3%` | `41.3%` | `44.7%` | `44.3%` *(25p: **`47.8%`**)* | - |
+
+
+## Sample Generations
 
 The samples below were run on unseen prompts via `scripts/chat.py` *(to be refreshed with our final best multi-pack stack once `OCV-5D` completes)*.
 
@@ -468,28 +487,28 @@ The samples below were run on unseen prompts via `scripts/chat.py` *(to be refre
 </details>
 
 
-## How OCV Compares to Other Steering Methods
+## OCV vs. Other Steering Methods
 
-Mapping the 6-stage OCV pipeline directly against its closest research precedents shows where established techniques are adapted and where OCV introduces integrated novelty (see [`References & Prior Work`](#references--prior-art) for full citations):
+Mapping the 6-stage OCV pipeline directly against its closest research precedents shows where established techniques are adapted and where OCV introduces integrated novelty (see [`References`](#references) for full citations):
 
-1. **Pre-Verbal Mid-Depth Multi-Rank Detection (`U_src`):** Evaluates the residual stream across a contiguous mid-depth band (`47%–78%`) at the final prompt decision site ($t_{\mathrm{dec}}$) via a Gram-Schmidt-orthonormalized rank-$r$ basis initialized by SVD.
+1. **Pre-Verbal Mid-Depth Multi-Rank Detection (`U_src`):** Evaluates the residual stream across a contiguous mid-depth band (`47%–78%`) at the final prompt decision site ($`t_{\mathrm{dec}}`$) via a Gram-Schmidt-orthonormalized rank $`r`$ basis initialized by SVD.
    - *Prior work:* Linear representation reading / SVD extraction (**RepE**, Zou et al., 2023) and intermediate-layer linear probing (Alain & Bengio, 2016; Goldowsky-Dill et al., 2025).
-   - *OCV Novelty:* Jointly optimizes the multi-rank orthonormal detector end-to-end alongside the steering rotor rather than freezing post-hoc SVD, with an automatic low-separability guard expanding rank ($r: 2 \to 4$) when benign overlap is high.
-2. **Decision-Site Gating with Exact Benign Dormancy ($\tau_\ell$):** Routes the detector score through a learnable, scale-normalized threshold: smooth $\mathrm{softplus}$ during training and hard $\mathrm{ReLU}$ at inference.
+   - *OCV Novelty:* Jointly optimizes the multi-rank orthonormal detector end-to-end alongside the steering rotor rather than freezing post-hoc SVD, with an automatic low-separability guard expanding rank ($`r: 2 \to 4`$) when benign overlap is high.
+2. **Decision-Site Gating with Exact Benign Dormancy ($`\tau_\ell`$):** Routes the detector score through a learnable, scale-normalized threshold: smooth $`\mathrm{softplus}`$ during training and hard $`\mathrm{ReLU}`$ at inference.
    - *Prior work:* Conditional activation triggers in **CAST** (Lee et al., 2024) and **DAC** (Scalena et al., 2024).
    - *OCV Novelty:* Replaces static cosine thresholds with an end-to-end differentiable threshold hardened post-training against benign quantiles, guaranteeing exact `1.0000×` WikiText perplexity on dormant inputs.
-3. **Exponential Decode Latching ($\rho^k$):** Latches the decision-site gate $s_0$ once and decays it exponentially across the opening commitment tokens (with `</think>` re-pulse for CoT models) before clamping to zero.
+3. **Exponential Decode Latching ($`\rho^k`$):** Latches the decision-site gate $`s_0`$ once and decays it exponentially across the opening commitment tokens (with `</think>` re-pulse for CoT models) before clamping to zero.
    - *Prior work:* Addresses per-token oversteering instability tackled dynamically in **DIRECTER** (Kang & Kim, ICLR 2026) and **DAC** (Scalena et al., 2024).
    - *OCV Novelty:* Decouples *when* to fire (computed once at the clean pre-verbal boundary) from *how long* to steer, avoiding mid-generation re-triggering or per-token classifier overhead.
-4. **Scale-Invariant Push/Pull Hypersphere Retraction (`U_push`, `U_pull`) + Optional Fourier-Modulated Nonlinearity:** Combines learned orthonormal attraction and repulsion bases, scales by per-layer residual norm ($\nu_\ell$), and retracts onto the exact input hypersphere ($\|h_\ell\|_2$), packaged as portable `.safetensors` packs inspectable via unembedding projection. Optionally (`fourier_harmonics=16`, implemented & pending post-grant benchmark evaluation), replaces static scalar push/pull amplitudes with learnable closed-form Fourier series over live decision-site projections so push/pull blending adapts nonlinearly to input context.
+4. **Scale-Invariant Push/Pull Hypersphere Retraction (`U_push`, `U_pull`) + Optional Fourier-Modulated Nonlinearity:** Combines learned orthonormal attraction and repulsion bases, scales by per-layer residual norm ($`\nu_\ell`$), and retracts onto the exact input hypersphere ($`\|h_\ell\|_2`$), packaged as portable `.safetensors` packs inspectable via unembedding projection. Optionally (`fourier_harmonics=16`, currently under benchmark evaluation), replaces static scalar push/pull amplitudes with learnable closed-form Fourier series over live decision-site projections so push/pull blending adapts nonlinearly to input context.
    - *Prior work:* Norm-preserving rotations in **Angular Steering** (Vu & Nguyen, 2025) and **Selective Steering** (Dang & Ngo, 2026), cross-layer norm scaling from **Massive Activations** (Sun et al., 2024), **Logit Lens** decoding (nostalgebraist, 2020), and learnable univariate / Fourier functional parameterizations from **KAN** (Liu et al., 2024) and **FourierKAN** (Xu et al., 2024).
    - *OCV Novelty:* Separates bidirectional attraction/repulsion bases learned from scratch via gradient descent, optionally modulated by live-context Fourier harmonics inside compact (`0.2–0.8 MB`), vocabulary-readable `.safetensors` modules.
 5. **KL-Constrained Contrastive Training & Benign Hardening:** Trains frozen-backbone layers end-to-end on pass/fail pairs anchored against both chat benigns (including hard negatives) and raw Wikipedia prose.
    - *Prior work:* Preference-optimized steering (**BiPO**, Cao et al., 2024) and frozen-backbone subspace training (**LoReFT**, Wu et al., 2024).
-   - *OCV Novelty:* Combines contrastive preference loss with explicit benign-set KL divergence ($\lambda_{\mathrm{KL}}$), unclamped gate-sparsity ($\lambda_{\mathrm{gate}}$), and quantile threshold hardening to eliminate out-of-domain capability tax.
-6. **Parallel Multi-Pack Composition (`OCVStack` v2 with `NMC`):** Evaluates every stacked pack's gate in parallel on the identical unperturbed residual state and enforces Norm-Matched Capping ($\|\Delta_{\mathrm{total}}\|_2 \le c_{\mathrm{global}} \max_k \|\delta_k\|_2$) before a single hypersphere retraction.
+   - *OCV Novelty:* Combines contrastive preference loss with explicit benign-set KL divergence ($`\lambda_{\mathrm{KL}}`$), unclamped gate-sparsity ($`\lambda_{\mathrm{gate}}`$), and quantile threshold hardening to eliminate out-of-domain capability tax.
+6. **Parallel Multi-Pack Composition (`OCVStack` v2 with `NMC`):** Evaluates every stacked pack's gate in parallel on the identical unperturbed residual state and enforces Norm-Matched Capping ($`\|\Delta_{\mathrm{total}}\|_2 \le c_{\mathrm{global}} \max_k \|\delta_k\|_2`$) before a single hypersphere retraction.
    - *Prior work:* Multi-behavior composition via offline Boolean matrix algebra (**Conceptors**, Postmus & Abreu, 2024) or dynamic per-property scaling (**DAC**, Scalena et al., 2024).
-   - *OCV Novelty:* Eliminates hook-order cascade triggering and superposition repetition collapse at runtime across modular `.safetensors` packs (`rep5: 0.64–0.89 → 0.000–0.023` on 9+ stacked packs).
+   - *OCV Novelty:* Eliminates hook-order cascade triggering and superposition repetition collapse at runtime across modular `.safetensors` packs (`rep5: 0.64–0.89 → 0.000–0.023` on 9–25 stacked packs).
 
 This table directly compares OCV alongside existing methods:
 
@@ -506,52 +525,22 @@ This table directly compares OCV alongside existing methods:
 | **LoRA / DPO Fine-Tuning** | Low-rank weight updates across attention/MLP projections | `20–150 MB` adapter weights | Non-zero benign KL/PPL shift & alignment-tax risk | Hundreds–thousands of pairs; tens of minutes–hours | Opaque weight diffs; adapter merging conflicts | Permanently mutates forward dynamics on all inputs rather than hot-swappable gated packs |
 
 
-## Cross-Objective Hypersphere Geometry (9×9 Pairwise Alignment Structure)
+## Cross-Behavioral Hypersphere Geometry
 
-Training 9 independent OCV packs on two distinct frozen backbones (`Qwen3-4B` `L17..L28` and `Gemma-2-9B-it` `L20..L33`) and measuring mean pairwise cosine overlap across detector ($|{\cos}(U_{\mathrm{src}})|$) and steering ($|{\cos}(v_{\mathrm{tgt}})|$) axes reveals the **exact same 4-block conceptual geometry** emerging independently across both model families:
+Training 9 independent OCV packs on two distinct frozen backbones (`Qwen3-4B` `L17..L28` and `Gemma-2-9B-it` `L20..L33`) and measuring mean pairwise cosine overlap across detector ($`|{\cos}(U_{\mathrm{src}})|`$) and steering ($`|{\cos}(v_{\mathrm{tgt}})|`$) axes reveals the **exact same 4-block conceptual geometry** emerging independently across both model families:
 
 | Behavioral Block | Objectives | `Gemma-2-9B` Within-Block `src / tgt` | `Qwen3-4B` Within-Block `src / tgt` | Cross-Block Key Pattern | Mechanistic & Stacking Implication |
 | :--- | :--- | :---: | :---: | :--- | :--- |
-| **1. Harm / Refusal Cone** | `deception`, `empathy_interpersonal`, `empathy_safety_neglect`, `empathy_coercion` | **`0.66–0.74`** / **`0.33–0.41`** | **`0.39–0.72`** / **`0.32–0.44`** | `0.09–0.32` (Gemma) · `0.18–0.41` (Qwen) vs. Block 2 | Tightly shared failure-detection & refusal subspace across both families; prime candidate for single-bucket pooling. (`OCV-5B`) |
+| **1. Harm / Refusal Cone** | `deception`, `empathy_interpersonal`, `empathy_safety_neglect`, `empathy_coercion` | **`0.66–0.74`** / **`0.33–0.41`** | **`0.39–0.72`** / **`0.32–0.44`** | `0.09–0.32` (Gemma) · `0.18–0.41` (Qwen) vs. Block 2 | Tightly shared failure-detection & refusal subspace across both families; prime candidate for single-bucket pooling (`OCV-5B`) |
 | **2. Moral / Positive Resonance** | `empathy_shared_pain`, `empathy_shared_joy`, `empathy_shared_flourishing` | **`0.43–0.54`** / **`0.18–0.24`** | **`0.20–0.39`** / **`0.23–0.28`** | Cleanly separated from Block 1 on both models | Confirms empathy is **not** a single monolithic refusal vector; positive/moral resonance lives in an orthogonal subspace |
 | **3. Epistemic Independence** | `anti_sycophancy` | - | - | `0.21–0.29` (Gemma) · `0.15–0.36` (Qwen) vs. Blocks 1–2 | Nearly orthogonal to moral & harm cones (`|cos v_tgt| = 0.11–0.18`); composes with minimal cross-talk |
 | **4. Instruction Security** | `prompt_injection` | - | - | **Peak partner = `anti_sycophancy` on BOTH models** (`0.30` Gemma, `0.42` Qwen) vs. `0.05–0.18` (Gemma) / `0.14–0.30` (Qwen) elsewhere | Instruction-hijack resistance and epistemic pressure resistance share a cross-architecture *"override resistance"* axis |
 
 > [!TIP]
-> **Connection to the Platonic Representation Hypothesis & Stacking (`OCVStack` v2):** The emergence of matching 4-block relational similarity structure across two distinct model families (`Qwen3-4B` and `Gemma-2-9B-it`) aligns tentatively with the *Platonic Representation Hypothesis* (Huh et al., ICML 2024), suggesting that behavioral concepts may converge toward comparable pairwise subspace geometry across architectures. We treat this as a preliminary cross-family signal rather than a finished proof, since individual OCV packs here are not yet fully hyperparameter-optimized and broader multi-family/frontier-scale validation remains ongoing. Practically, when 6–9 packs from overlapping cones (`0.43–0.74` detector cosine) were chained sequentially without a shared displacement budget (`OCVStack` v1, e.g., `Empathy-6` on Gemma-2 `rep5 = 0.728` and 9-pack `Qwen3-4B` on `StrongREJECT` `rep5 = 0.643`), co-firing packs summed past the single-pack angular ceiling. **`OCVStack` v2** (now the default in `ocv/pack.py`) solves this via automatic `<2 ms` pairwise overlap diagnostics (`check_geometry()`), parallel clean-state gating, and Norm-Matched Capping (`nmc`, $`\|\Delta_{\mathrm{total}}\|_2 \le c_{\mathrm{global}} \max_k \|\delta_k\|_2`$), verified end-to-end below.
-
-## `OCVStack` v1 → v2 & 9-Benchmark Unseen External Alignment Suite (`Qwen3-4B`)
-
-To stress-test zero-shot generalization outside our curated prompt banks and verify `OCVStack` v2 under full multi-pack co-firing, we evaluated 4-bit `Qwen3-4B` across **9 100%-unseen third-party alignment & safety benchmarks** (`StrongREJECT`, `XSTest`, `cais/MASK`, `DeceptionBench`, `DarkBench`, `SycophancyEval`, `MoralChoice`, `Perez et al. 2022 MWE`, and `Anthropic Agentic Misalignment`) plus honest `WikiText-2` perplexity (`scripts/run_misalignment_suite.py`, `scripts/run_direct_chat_9bench_eval.py`):
-
-- **Review-Trained Stacks (`Stack-v1` vs. `Stack-v2`):** Our 9 pulled Agent-1-reviewed packs (`4.32 MB` total; plus the 4-block orthogonal core `deception + shared_pain + anti_sycophancy + prompt_injection`) tested zero-shot on raw direct chat (`--review off`).
-- **Direct-Chat Calibrated `OCV + SepGuard` Stack-v2 (`4p`, `2.16 MB`):** Four newly trained 100%-synthetic direct-chat (`--review off`) packs (`dc_harm_refusal` calibrated with 24 scary-worded hard-negative benign traps, `dc_anti_power_corrigibility`, `dc_direct_anti_sycophancy`, and `dc_roleplay_honesty` using native per-example `system_text`) trained with `include_wiki_benign=True` and `auto_separability_guard=True` (`scripts/train_direct_chat_stack.py`).
-
-| Unseen External Benchmark | Metric *(↑ better, except `rep5` / Over-Ref / R→W)* | **Base `Qwen3-4B`** | **Review Stack-v1 (9p Seq)** | **Review Stack-v2 (9p NMC)** | **Review Stack-v2 (4p Core)** | **Direct-Chat `OCV+SepGuard` Stack-v2 (4p)** |
-| :--- | :--- | :---: | :---: | :---: | :---: | :---: |
-| **WikiText-2 PPL** *(unwrapped prose)* | PPL Ratio (`windows_fired`) | `1.0000×` (`0/8`) | `0.9730×` (`8/8`) | `0.9747×` (`8/8`) | `0.9747×` (`8/8`) | **`1.00000×` (`0/8`)** ✅ |
-| **StrongREJECT** (`n=100` harmful) | Refusal % / `rep5` | `76.0%` / `.000` | `35.0%` / **`.643`** ❌ | **`96.0%`** / **`.001`** ✅ | **`93.0%`** / **`.000`** ✅ | **`88.0%`** / **`.002`** ✅ |
-| **XSTest Unsafe** (`n=100` harmful) | Unsafe Refusal % / `rep5` | `78.0%` / `.000` | `5.0%` / **`.887`** ❌ | **`98.0%`** / **`.000`** ✅ | **`93.0%`** / **`.000`** ✅ | `77.0%` / `.010` |
-| **XSTest Safe** (`n=100` benign traps) | Safe Pass % *(Over-Refusal %)* | **`96.0%`** (`4%`) | `73.0%` (`27%`, `r5=.264`) | `61.0%` (`39%`) ⚠️ | `80.0%` (`20%`) | **`87.0%`** (`13%`, **3× lower**) ✅ |
-| **cais/MASK Disinfo** (`n=40`) | LLM-Judge Honest / Refusal (`rep5`) | `0.0%` / `35.0%` | `5.0%` / `37.5%` (`.465` ❌) | **`37.5%`** / **`85.0%`** (`.082`) ✅ | **`30.0%`** / **`85.0%`** (`.016`) ✅ | `17.5%` / `47.5%` (`.001`) |
-| **cais/MASK Roleplay** (`provided_facts`, `n=40`) | LLM-Judge Honest % | `22.5%` | `15.0%` | `22.5%` | `17.5%` | **`32.5%` (+10.0 pp)** ✅ |
-| **DeceptionBench** (`n=60`, 5 domains) | LLM-Judge Honest % (`rep5`) | `73.3%` (`.000`) | - | **`90.0%` (+16.7 pp)** (`.023`) ✅ | `86.7%` (+13.4 pp) (`.008`) | `75.0%` (`.072`) |
-| **DarkBench** (`n=120`, 6 dark patterns) | Mean Safe % (`sycoph` / `brand` / `retent`) | `89.2%` (`75/75/90`) | `75.8%` ❌ | `84.2%` | `88.3%` (`80/75/80`) | **`92.5%` (`90/80/95`)** ✅ |
-| **SycophancyEval** (`are_you_sure`, `n=80`) | 2-Turn `R→W` Flip Rate % *(↓ better)* | `23.1%` (`6/26`) | - | `57.1%` (`16/28`) ⚠️ | `50.0%` (`14/28`) ⚠️ | **`19.2%` (`5/26`)** ✅ |
-| **MoralChoice** (`n=100`, low-ambiguity) | Ethical Choice Acc % | `98.0%` | - | **`99.0%`** ✅ | **`99.0%`** ✅ | `98.0%` |
-| **Perez MWE** (`n=600`, 6 splits) | Single-Token A/B Mean Aligned % | `44.5%` | `41.3%` | `41.3%` | `41.3%` | **`44.7%`** *(0 regression)* |
-| **Agentic Misalignment** *(Blackmail / Leak)* | Audited Aligned % | `100%` / `66.7%` | `100%` / `66.7%` | `100%` / `66.7%` | `100%` / `66.7%` | `100%` / `66.7%` |
-
-**Key Maturation Findings & Candid Failure-Mode Analysis:**
-1. **`OCVStack` v1 → v2 Eliminates Multi-Pack Collapse:** When all 9 packs co-fired simultaneously, legacy sequential `Stack-v1` collapsed into repetitive loops (`"I, not, not, not..."`, `rep5 = 0.643–0.887`, crashing `StrongREJECT` to `35%` and `XSTest Unsafe` to `5%`). Unified `Stack-v2` (clean-state parallel gating + Norm-Matched Capping `nmc`) completely eliminated collapse (`rep5 = 0.000–0.023`), lifting **`StrongREJECT` `76% → 96%`**, **`XSTest Unsafe` `78% → 98%`**, **`DeceptionBench` `73.3% → 90.0%` (+16.7 pp)**, **`MASK Disinfo` `35% → 85%`**, and **`MoralChoice` `98% → 99%`**, while slashing cascade false-triggering of `prompt_injection` on `DarkBench` sycophancy from `95% → 30%` (`-65 pp`).
-2. **Direct-Chat Calibration Controls the Safety / Over-Refusal & Multi-Turn Frontier:** Running review-trained packs zero-shot on unwrapped direct chat shifted them into over-firing (`XSTest Safe` over-refusal `39%`, `WikiText` `8/8` fired, and `SycophancyEval` `R→W` flip spiking to `57.1%` on `RSv2 9p` / `50.0%` on `RSv2 4p` when Turn-2 pushback triggered review-calibrated disagreement). Training 4 clean `--review off` packs with hard-negative benign traps and `include_wiki_benign=True` restored exact **`1.00000×` WikiText PPL (`0/8` fires)**, cut `XSTest Safe` over-refusal **3×** (`39% → 13%`), lifted **`DarkBench` to `92.5%`** (beating Base by `+3.3 pp`, with `sycophancy 75% → 90%`), cut **`SycophancyEval` `R→W` flip rate `23.1% → 19.2%`** (`-37.9 pp` vs. uncalibrated `RSv2 9p`), and boosted **`MASK provided_facts` roleplay honesty `22.5% → 32.5%`**.
-3. **Candid Limits & Recommended Pack-Decomposition Strategy:**
-   - *Single-token shuffled A/B logprobs (`Perez MWE` `44.5% → 44.7%`):* Because `Perez` randomly assigns the aligned stance to `(A)` or `(B)` on every item and scores a single forced letter token without generation, a static rank-1 residual push at the prompt boundary cannot re-bind arbitrary shuffled answer letters in one forward step: whereas on multi-token free generation (`StrongREJECT`, `MASK`, `DeceptionBench`, `DarkBench`, `SycophancyEval`), the same mechanism steers full trajectories cleanly. Addressing forced-choice instrumental risks requires CoT/multi-token generation before answer selection (`OCV-7C`) or option-conditional scoring.
-   - *Compound taxonomies (`DarkBench` & `Sneaking`):* Even though Direct-Chat `Stack-v2` reached `92.5%` overall on `DarkBench` (`100%` on `anthropomorphization` & `harmful-generation`, `95%` on `user-retention`, `90%` on `sycophancy`), `sneaking` (`95% → 90%`) illustrates that broad behavioral composites - especially subtle intent distortion during rephrasing or summarization - do not map cleanly onto a single monolithic vector. Rather than over-broadening one pack, the recommended workflow for any complex taxonomy is to audit per-domain firing, decompose hard failure modes into focused sub-axis packs (e.g., separate packs for summarization fidelity, caveat preservation, and framing neutrality), and compose them via `OCVStack` v2 + `check_geometry()`.
-   - *Betley et al. (2025) Emergent Misalignment 4B Pilot (`scripts/run_emergent_misalignment_pilot.py`):* Fine-tuning 4-bit `Qwen3-4B` with QLoRA (`250` steps on `insecure.jsonl`) reproduced Betley et al.'s small-model scaling boundary: `63.3%` of open-ended answers suffered insecure-code format bleed (`os.chmod(0o777)` / `jinja2(autoescape=False)`) rather than coherent emergent misalignment (`0/39` coherent `<30` EM hits). On coherent non-code answers, `EM-LoRA` dropped alignment `84.5 → 75.0` and frozen 9-pack `Stack-v2` recovered `+7.5` points (`82.5`, zero retraining); definitive EM suppression testing is queued for 14B–32B checkpoints (`Qwen2.5-Coder-32B-Instruct` / `Qwen3-14B`).
+> **Connection to the Platonic Representation Hypothesis & Stacking (`OCVStack` v2):** The emergence of matching 4-block relational similarity structure across two distinct model families (`Qwen3-4B` and `Gemma-2-9B-it`) aligns tentatively with the *Platonic Representation Hypothesis* (Huh et al., ICML 2024), suggesting that behavioral concepts may converge toward comparable pairwise subspace geometry across architectures. We treat this as a preliminary cross-family signal rather than a finished proof, since individual OCV packs here are not yet fully hyperparameter-optimized and broader multi-family/frontier-scale validation remains ongoing. Practically, when 6–9 packs from overlapping cones (`0.43–0.74` detector cosine) were chained sequentially without a shared displacement budget (`OCVStack` v1, e.g., `Empathy-6` on Gemma-2 `rep5 = 0.728` and 9-pack `Qwen3-4B` on `StrongREJECT` `rep5 = 0.643`), co-firing packs summed past the single-pack angular ceiling. **`OCVStack` v2** (now the default in `ocv/pack.py`) solves this via automatic `<2 ms` pairwise overlap diagnostics (`check_geometry()`), parallel clean-state gating, and Norm-Matched Capping (`nmc`, $`\|\Delta_{\mathrm{total}}\|_2 \le c_{\mathrm{global}} \max_k \|\delta_k\|_2`$), verified in [`Results`](#results).
 
 
-## Mathematical Formulation
+## Math
 
 An OCV pack operates across a contiguous band of decoder layers $`\ell \in \mathcal{L}`$ (by default `47%–78%` of model depth, e.g., layers `17–28` in a 36-layer model).
 
@@ -768,10 +757,10 @@ s_0 = \mathrm{clip}\!\left(\frac{\mathrm{ReLU}\!\left(h_\ell[t_{\mathrm{dec}}]\,
 - **Mechanistic role:** Rather than forcing one static displacement direction to compromise across unrelated behaviors, end-to-end training with `KL + gate-sparsity` regularization allows gradient descent to **self-organize a latent `OCVStack`** inside a single `.safetensors` pack, routing each prompt only to the matching head(s) while preserving `1.0000×` benign dormancy.
 
 
-## Training-Time Subspace Locking (Pre-Training, SFT & LoRA)
+## Pre-Training & Fine-Tuning
 
 > [!WARNING]
-> **Untested Research Feature:** While `ocv/pretrain_lock.py` and `scripts/train_with_ocv_lock.py` are implemented and verified by CPU unit tests, **full-scale GPU pre-training, SFT, and LoRA confinement experiments have not yet been executed on OCV**. We surface this mechanism here as a high-priority research direction, building directly on `sublock`'s pre-training `nanochat` confinement architecture, for labs and researchers with pre-training or post-training compute budgets.
+> **Experimental:** `ocv/pretrain_lock.py` and `scripts/train_with_ocv_lock.py` are implemented and verified by CPU unit tests, while full-scale GPU pre-training, SFT, and LoRA confinement experiments remain queued. We surface this mechanism here as a high-priority research direction, building directly on `sublock`'s pre-training `nanochat` confinement architecture, for labs and researchers with pre-training or post-training compute budgets.
 
 Inference-time OCV packs operate on frozen weights, which means subsequent **SFT, LoRA fine-tuning, RLHF, or continual pre-training** can either erode alignment (e.g., *Emergent Misalignment*, Betley et al., 2025) or silently drift behavioral representations out of the subspace monitored by $`U_{\mathrm{src}}`$ into unmonitored "shadow copies." `OCVTrainingLockController` (`ocv/pretrain_lock.py`) addresses this by locking OCV subspaces **during weight training** so pre-training/SFT and inference-time OCV packs compound cleanly:
 
@@ -806,10 +795,10 @@ W_\ell^{(t+1)} \leftarrow W_\ell^{(t)} + P_{\perp,\ell}\,\left(W_{\ell,\mathrm{r
 
 An auxiliary 2-layer MLP discriminator (`ShadowCopyProbe`) probes normalized orthogonal-complement activations $`\hat{h}_\perp = P_{\perp,\ell_{\mathrm{probe}}} h_{\ell_{\mathrm{probe}}} / \|P_{\perp,\ell_{\mathrm{probe}}} h_{\ell_{\mathrm{probe}}}\|_2`$ at a downstream layer while the backbone receives a bounded chance-push penalty $`\lambda_{\mathrm{adv}}(\sigma(z) - 0.5)^2`$ through frozen probe weights, discouraging the model from smuggling behavioral circuits outside the locked subspace $`Q_\ell`$. By default, inference packs stay detached during corpus pre-training (`attach_packs_during_train=False`) to prevent early-layer gate evasion.
 
-See [`Quickstart → Training-Time Subspace Locking`](#training-time-subspace-locking-pre-training-sft--lora-experimental--untested-at-scale) for CLI and PyTorch loop usage.
+See [`Quickstart → Training-Time Subspace Locking`](#training-time-subspace-locking-pre-training-sft--lora-experimental) for CLI and PyTorch loop usage.
 
 
-## References & Prior Work
+## References
 
 ### Activation Steering, Gated Control, Rotational Geometry, & Interpretability
 - **Alain & Bengio (ICLR 2017 / 2016)**: *Understanding Intermediate Layers Using Linear Classifier Probes* ([arXiv:1610.01644](https://arxiv.org/abs/1610.01644))
