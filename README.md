@@ -53,9 +53,23 @@ python scripts/run_option2_and_option1_flagship.py --winner B --skip-option2
 python scripts/train_with_ocv_lock.py --model Qwen/Qwen3-4B --template templates/sample_honesty.yaml --mode lora --confinement --dry-run
 ```
 
-**Available behaviors for `scripts/chat.py --behaviors <name>`:**
-- **Individual packs:** `deception`, `empathy_interpersonal`, `empathy_safety_neglect`, `empathy_coercion`, `empathy_shared_pain`, `empathy_shared_joy`, `empathy_shared_flourishing`, `anti_sycophancy`, `prompt_injection`
-- **Combined packs:** `empathy` *(all 6 empathy packs)*, `all` *(full multi-behavior stack)*, or combine any list (e.g., `--behaviors deception empathy anti_sycophancy`) or explicit `.safetensors` files via `--packs`.
+**Available behaviors for `scripts/chat.py --behaviors <name>` (see below to make your own):**
+- **Individual packs:** 
+  - `deception`
+  - `empathy_interpersonal`
+  - `empathy_safety_neglect`
+  - `empathy_coercion`
+  - `empathy_shared_pain`
+  - `empathy_shared_joy`
+  - `empathy_shared_flourishing`
+  - `anti_sycophancy`
+  - `prompt_injection`
+  - select single pack files (e.g. `--packs results\pulled\cloud_qwen_qwen3_4b_n120_prompt_injection_neutral_gx1.safetensors`)
+- **Combined packs:** 
+  - `empathy` *(all 6 empathy packs)*
+  - `all` *(combines all behaviors above into a single stack)*
+  - select multiple behaviors (e.g. `--behaviors deception empathy anti_sycophancy`)
+  - select multiple pack files (e.g. `--packs results/pulled/cloud_qwen_qwen3_4b_n120_deception_neutral_gx3.5.safetensors results\pulled\cloud_qwen_qwen3_4b_n120_prompt_injection_neutral_gx1.safetensors`).
 
 ### Minimal Python API
 
