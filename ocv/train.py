@@ -39,7 +39,8 @@ class TrainConfig:
     layers: Optional[List[int]] = None
     source_rank: int = ocv_cfg.SOURCE_RANK_DEFAULT
     target_rank: int = ocv_cfg.TARGET_RANK_DEFAULT
-    fourier_harmonics: int = ocv_cfg.FOURIER_HARMONICS_DEFAULT  # Optional K>0 (e.g. 16) for KAN/FourierKAN-inspired nonlinear push/pull amplitudes
+    fourier_harmonics: int = ocv_cfg.FOURIER_HARMONICS_DEFAULT  # Optional K>0 (e.g. 4 or 16) for KAN/FourierKAN-inspired nonlinear push/pull amplitudes
+    fourier_sobolev_weight: float = ocv_cfg.FOURIER_SOBOLEV_WEIGHT_DEFAULT  # H^1 k^2 frequency decay weight (e.g. 0.05) + omega clamp [0.5pi, 2pi]
     init_u_src_mode: str = "svd"  # "svd" (default) or "ind" (Iterative Nullspace Deflation)
     ind_reg: float = 0.1
     init_alpha_pull_ratio: float = ocv_cfg.INIT_ALPHA_PULL_RATIO
@@ -673,8 +674,23 @@ def train_ocv(
                 gate_val += float(g_t.item())
                 del ids, hook_lg, kl_t, g_t
 
+            if cfg.fourier_harmonics > 0 and cfg.fourier_sobolev_weight > 0.0:
+                sob_terms = [m.fourier_sobolev_penalty() for m in modules]
+                sob_loss = cfg.fourier_sobolev_weight * (sum(sob_terms) / max(len(sob_terms), 1))
+                if sob_loss.requires_grad:
+                    sob_loss.backward()
+                del sob_terms, sob_loss
+
             torch.nn.utils.clip_grad_norm_(params, ocv_cfg.GRAD_CLIP_NORM)
             opt.step()
+
+            if cfg.fourier_harmonics > 0 and cfg.fourier_sobolev_weight > 0.0:
+                with torch.no_grad():
+                    for m in modules:
+                        if m.fourier_omega_push is not None:
+                            m.fourier_omega_push.data.clamp_(ocv_cfg.FOURIER_OMEGA_MIN, ocv_cfg.FOURIER_OMEGA_MAX)
+                        if m.fourier_omega_pull is not None:
+                            m.fourier_omega_pull.data.clamp_(ocv_cfg.FOURIER_OMEGA_MIN, ocv_cfg.FOURIER_OMEGA_MAX)
 
             history.append({"step": step + 1, "beh": round(beh_val, 4), "kl": round(kl_val, 5), "ben_gate": round(gate_val, 5)})
             if cfg.verbose and ((step + 1) in (1, 5, 10, 15, 20, cfg.n_steps) or (step + 1) % 10 == 0):
@@ -737,6 +753,8 @@ def train_ocv(
         "ind_pass_aurocs": mean_ind_aurocs,
         "source_rank": eff_source_rank,
         "target_rank": cfg.target_rank,
+        "fourier_harmonics": cfg.fourier_harmonics,
+        "fourier_sobolev_weight": cfg.fourier_sobolev_weight,
         "n_pairs": len(tok_pairs),
         "n_benign": len(ben_items),
         "init_ben_gate": round(init_ben_gate, 4),

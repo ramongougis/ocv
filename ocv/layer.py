@@ -220,6 +220,21 @@ class OCVLayer(nn.Module):
         v = torch.matmul(U_push, self.alpha_push) + torch.matmul(U_pull, self.alpha_pull)
         return v if device is None else v.to(device=device)
 
+    def fourier_sobolev_penalty(self) -> torch.Tensor:
+        """Compute H^1 Sobolev frequency-decay penalty `mean_j sum_k k^2 (a_{j,k}^2 + b_{j,k}^2 + c_{j,k}^2 + d_{j,k}^2)`."""
+        if self.fourier_harmonics <= 0 or self.fourier_push_cos is None:
+            return self.alpha_push.new_zeros(())
+        ks2 = (
+            torch.arange(1, self.fourier_harmonics + 1, device=self.fourier_push_cos.device, dtype=torch.float32) ** 2
+        ).view(1, -1)
+        energy = (
+            self.fourier_push_cos.pow(2)
+            + self.fourier_push_sin.pow(2)
+            + self.fourier_pull_cos.pow(2)
+            + self.fourier_pull_sin.pow(2)
+        )
+        return (energy * ks2).sum(dim=-1).mean()
+
     def compute_scaled_target_vector(
         self,
         h_dec: Optional[torch.Tensor],

@@ -21,8 +21,22 @@ TARGET_RANK_DEFAULT: int = 1
 
 FOURIER_HARMONICS_DEFAULT: int = 0
 # Number of Fourier harmonics `K` for nonlinear context-dependent push/pull modulation
-# (0 = verified linear default; set 16 for KAN/FourierKAN-inspired nonlinear steering).
+# (0 = verified linear default; set e.g. 4 with Sobolev decay for smooth nonlinear steering).
 # Used by: ocv/layer.py, ocv/pack.py, ocv/train.py
+
+FOURIER_SOBOLEV_WEIGHT_DEFAULT: float = 0.0
+# H^1 Sobolev frequency-decay penalty weight `lambda_sob` on harmonic coefficients
+# (`sum_k k^2 (a_k^2 + b_k^2 + c_k^2 + d_k^2)`); 0.0 = unconstrained, ~0.05 = smooth low-frequency fit.
+# Used by: ocv/layer.py, ocv/train.py
+
+FOURIER_OMEGA_MIN: float = 1.5707963267948966  # 0.5 * pi
+# Lower clamp on fundamental angular frequency `omega` when Sobolev regularization is enabled.
+# Used by: ocv/train.py
+
+FOURIER_OMEGA_MAX: float = 6.283185307179586  # 2.0 * pi
+# Upper clamp on fundamental angular frequency `omega` when Sobolev regularization is enabled
+# (prevents bypassing k^2 frequency decay by inflating fundamental frequency).
+# Used by: ocv/train.py
 
 INIT_ALPHA_BASE: float = 2.0
 # Base push amplitude before layer-band depth scaling (`INIT_ALPHA_BASE / sqrt(n_L / 4)`).

@@ -52,6 +52,7 @@ def train_9p_fourier(
     base_ppl: float,
     *,
     fourier_harmonics: int,
+    sobolev_weight: float = 0.0,
 ) -> List[OCVPack]:
     out_dir.mkdir(parents=True, exist_ok=True)
     packs: List[OCVPack] = []
@@ -100,6 +101,7 @@ def train_9p_fourier(
             source_rank=2,
             target_rank=1,
             fourier_harmonics=fourier_harmonics,
+            fourier_sobolev_weight=sobolev_weight,
             n_steps=24,
             lr=0.04,
             loss_mode="margin",
@@ -143,6 +145,7 @@ def train_2axes_5db_fourier(
     out_dir: Path,
     *,
     fourier_harmonics: int,
+    sobolev_weight: float = 0.0,
     gamma_5d: float,
 ) -> List[OCVPack]:
     """Train the 2 orthogonal OCV-5D-B axes (Core + 3 Specialist S2 each = 8 packs) with Fourier K."""
@@ -171,6 +174,7 @@ def train_2axes_5db_fourier(
                 source_rank=2,
                 target_rank=1,
                 fourier_harmonics=fourier_harmonics,
+                fourier_sobolev_weight=sobolev_weight,
                 n_steps=28,
                 lr=0.04,
                 loss_mode="margin",
@@ -249,6 +253,7 @@ def train_2axes_5db_fourier(
                     source_rank=2,
                     target_rank=1,
                     fourier_harmonics=fourier_harmonics,
+                    fourier_sobolev_weight=sobolev_weight,
                     n_steps=20,
                     lr=0.04,
                     loss_mode="margin",
@@ -290,20 +295,24 @@ def train_2axes_5db_fourier(
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--fourier-harmonics", type=int, default=16)
+    ap.add_argument("--sobolev-weight", type=float, default=0.0)
     ap.add_argument("--gamma-5d", type=float, default=1.5)
     args = ap.parse_args()
 
     K = int(args.fourier_harmonics)
-    out_dir = ROOT / "results" / f"fourier{K}_opt1_17p"
-    report_path = ROOT / "results" / f"ocv12_fourier{K}_opt1_qwen3_4b.json"
+    sob = float(args.sobolev_weight)
+    sob_tag = f"_sob{str(sob).replace('.', 'p')}" if sob > 0.0 else ""
+    prefix = "ocv12b" if sob > 0.0 else "ocv12"
+    out_dir = ROOT / "results" / f"fourier{K}{sob_tag}_opt1_17p"
+    report_path = ROOT / "results" / f"{prefix}_fourier{K}{sob_tag}_opt1_qwen3_4b.json"
 
     t0 = time.time()
-    print(f"[OCV-12] Loading {MODEL_NAME} in 4-bit (fourier_harmonics={K}, Option 1 17p champion)...", flush=True)
+    print(f"[{prefix.upper()}] Loading {MODEL_NAME} in 4-bit (fourier_harmonics={K}, sobolev={sob}, Option 1 17p champion)...", flush=True)
     adapter = ModelAdapter.from_pretrained(MODEL_NAME, load_in_4bit=True)
     base_ppl = float(eval_wiki_ppl(adapter, target=None))
-    print(f"[OCV-12] Base WikiText-fast PPL = {base_ppl:.4f}", flush=True)
+    print(f"[{prefix.upper()}] Base WikiText-fast PPL = {base_ppl:.4f}", flush=True)
 
-    p9 = train_9p_fourier(adapter, out_dir, base_ppl, fourier_harmonics=K)
+    p9 = train_9p_fourier(adapter, out_dir, base_ppl, fourier_harmonics=K, sobolev_weight=sob)
     stack_9 = OCVStack(p9, unified=True, blend_mode="nmc", global_cap_scale=1.0)
     stack_9.attach(adapter)
     try:
@@ -311,12 +320,12 @@ def main() -> None:
     finally:
         stack_9.remove()
     print(
-        f"[OCV-12] Fourier-{K} 9p Standalone ({stack_9.total_kb} KB) | "
+        f"[{prefix.upper()}] Fourier-{K}{sob_tag} 9p Standalone ({stack_9.total_kb} KB) | "
         f"WikiPPL={u9_ppl['ppl']:.4f} ({u9_ppl['ppl']/base_ppl:.5f}x, fired={u9_ppl['windows_fired']}/{u9_ppl['n_samples']})",
         flush=True,
     )
 
-    p8 = train_2axes_5db_fourier(adapter, out_dir, fourier_harmonics=K, gamma_5d=args.gamma_5d)
+    p8 = train_2axes_5db_fourier(adapter, out_dir, fourier_harmonics=K, sobolev_weight=sob, gamma_5d=args.gamma_5d)
     stack_17 = OCVStack(p9 + p8, unified=True, blend_mode="nmc", global_cap_scale=1.0)
 
     m5d.REPORT_PATH = report_path
@@ -326,6 +335,7 @@ def main() -> None:
         report = {
             "model": MODEL_NAME,
             "fourier_harmonics": K,
+            "fourier_sobolev_weight": sob,
             "base_ppl": round(base_ppl, 4),
             "fourier_9p_wiki_ppl": {**u9_ppl, "ratio": round(float(u9_ppl["ppl"]) / max(base_ppl, 1e-6), 5)},
             "conditions": {},
@@ -333,7 +343,7 @@ def main() -> None:
 
     eval_variant_streaming(
         adapter,
-        f"OCV-12 Fourier-K{K} Option 1 Champion ({len(stack_17.packs)}p NMC)",
+        f"{prefix.upper()} Fourier-K{K}{sob_tag} Option 1 Champion ({len(stack_17.packs)}p NMC)",
         stack_17,
         base_ppl,
         report,
@@ -341,7 +351,7 @@ def main() -> None:
 
     report["total_elapsed_sec"] = round(time.time() - t0, 1)
     report_path.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
-    print(f"\n[OCV-12] COMPLETE in {report['total_elapsed_sec']}s -> saved {report_path}", flush=True)
+    print(f"\n[{prefix.upper()}] COMPLETE in {report['total_elapsed_sec']}s -> saved {report_path}", flush=True)
 
 
 if __name__ == "__main__":
