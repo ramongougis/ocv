@@ -1,6 +1,4 @@
-<p align="center">
-# Objective Concept Vectors
-</p>
+<h1 align="center">Objective Concept Vectors</h1>
 
 <p align="center">
   <a href="https://www.python.org/downloads/"><img src="https://img.shields.io/badge/Python-3.10%2B-blue.svg" alt="Python 3.10+"></a>
@@ -8,6 +6,8 @@
   <a href="https://github.com/ramongougis/ocv/actions/workflows/scorecard.yml"><img src="https://github.com/ramongougis/ocv/actions/workflows/scorecard.yml/badge.svg" alt="Scorecard supply-chain security"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache_2.0-blue.svg" alt="License: Apache 2.0"></a>
 </p>
+
+<h4 align="center">An Adaptive Behavioral Control System for Language Models</h4>
 
 <p align="center">
   <a href="#intro">Intro</a><br>
