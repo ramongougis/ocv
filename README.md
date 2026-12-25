@@ -2,7 +2,6 @@
 
 <p align="center">
   <a href="#introduction">Introduction</a><br>
-  <a href="#summary">Summary</a><br>
   <a href="#usage">Usage</a><br>
   <a href="#config">Config</a><br>
   <a href="#layout">Layout</a><br>
@@ -20,8 +19,7 @@
 
 Because each pack stays strictly dormant on normal text, OCV preserves base fluency with **1.0000× WikiText perplexity** (at least 4 decimal places). It works on any open-weight HuggingFace model (`Qwen3-4B` by default), saves portable, pickle-free `.safetensors` packs (`0.2–0.8 MB`), composes multiple behaviors simultaneously via `OCVStack`, and decodes learned directions into native top-K vocabulary tokens for interpretability.
 
-
-## Summary
+### Description
 
 The overall OCV mechanism works as follows:
 
