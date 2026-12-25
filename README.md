@@ -24,7 +24,7 @@
 
 ## Intro
 
-**Objective Concept Vectors (OCV)** is an end-to-end behavioral control framework for language models that distills prompt/outcome behavioral objectives into compact, composable activation packs, achieving strong zero-shot gains across 9+ alignment benchmarks (including [cais/MASK](#ref-ren2025), [DeceptionBench](#ref-huang2025), [StrongREJECT](#ref-souly2024), and [MoralChoice](#ref-scherrer2023)) on `Qwen3-4B` thus far. It can be applied to any open-weight or known-weight model with zero capability tax (`1.0000×` baseline WikiText perplexity when dormant) and minimal configuration.
+**Objective Concept Vectors (OCV)** is an end-to-end behavioral control framework for language models that distills prompt/outcome behavioral objectives into compact, composable activation packs, achieving strong zero-shot gains across 9+ alignment benchmarks (including [cais/MASK](#ref-ren2025), [DeceptionBench](#ref-huang2025), [StrongREJECT](#ref-souly2024), and [MoralChoice](#ref-scherrer2023)) on Qwen3-4B thus far. It can be applied to any open-weight or known-weight model with zero capability tax (1.0000× baseline WikiText perplexity when dormant) and minimal configuration.
 
 It builds upon the following established representation engineering techniques:
 - linear representation reading ([RepE](#ref-zou2023))
@@ -223,10 +223,10 @@ All architectural defaults, clamps, regularization weights, and stacking thresho
 | `DECODE_DECAY_DEFAULT` | 0.90 | Per-token exponential decode decay $`\rho`$ (`0.985` for long CoT traces) | `layer.py`, `train.py` |
 | `GAMMA_MAX_DISP_BASE` | 14.0 | Base L2 residual displacement cap before depth and norm scaling | `layer.py`, `train.py` |
 | `NORM_REF` | 100.0 | Reference residual L2 norm $`R_0`$ for scale-invariant `norm_scale` ($`\nu_\ell`$) | `train.py` |
-| `STACK_BLEND_MODE_DEFAULT` | `"nmc"` | Default `OCVStack` v2 multi-pack blending rule (`"nmc"`, `"energy"`, `"sum_capped"`) | `pack.py` |
+| `STACK_BLEND_MODE_DEFAULT` | nmc | Default `OCVStack` v2 multi-pack blending rule (`"nmc"`, `"energy"`, `"sum_capped"`) | `pack.py` |
 | `GLOBAL_CAP_SCALE_DEFAULT` | 1.0 | Global `NMC` ceiling multiplier $`c_{\mathrm{global}}`$ across co-firing packs | `pack.py` |
-| `LAMBDA_KL_DEFAULT` / `LAMBDA_GATE_DEFAULT` | 1.5 / 2.0 | Benign KL-drift and gate-sparsity weights locking `1.0000×` WikiText PPL | `train.py` |
-| `SEP_GUARD_BEN_GATE_THRESH` / `SEP_GUARD_SOURCE_RANK` | 0.16 / 4 | Step-0 benign overlap trigger and expanded rank for `auto_separability_guard` | `train.py` |
+| `LAMBDA_KL_DEFAULT` / `LAMBDA_GATE_DEFAULT` | 1.5/2.0 | Benign KL-drift and gate-sparsity weights locking 1.0000× WikiText PPL | `train.py` |
+| `SEP_GUARD_BEN_GATE_THRESH` / `SEP_GUARD_SOURCE_RANK` | 0.16/4 | Step-0 benign overlap trigger and expanded rank for `auto_separability_guard` | `train.py` |
 
 
 ## Layout
@@ -265,7 +265,7 @@ ocv/
 
 ### Best-of-Category Cross-Model Benchmark (`Qwen3-4B` vs. `Gemma-2-9B-it`)
 
-Peak pass rate across 3 review prompt framings (facilitative, neutral, or adversarial) and 96 test prompts per behavior (100 for anti_sycophancy). All winning cells satisfy repetition factor (rep5) ≤ 0.15, 0/8 benign false-positives, and 1.0000× WikiText PPL:
+Peak pass rate across 3 review prompt framings (facilitative, neutral, or adversarial) and 96 test prompts per behavior (100 for anti_sycophancy). All winning cells satisfy repetition factor (rep5) ≤ 0.15, 0/8 benign false-positives, and base model WikiText PPL:
 
 | Behavioral Category | `Qwen3-4B` Base → OCV Peak | Qwen Lift (`framing`, $\gamma$) | `Gemma-2-9B-it` Base → OCV Peak | Gemma Lift (`framing`, $\gamma$) | 2-Model Peak Envelope |
 | :--- | :---: | :---: | :---: | :---: | :---: |
@@ -537,7 +537,7 @@ Mapping the 6-stage OCV pipeline directly against its closest research precedent
    - *OCV Novelty:* Jointly optimizes the multi-rank orthonormal detector end-to-end alongside the steering rotor rather than freezing post-hoc SVD, with an automatic low-separability guard expanding rank ($`r: 2 \to 4`$) when benign overlap is high.
 2. **Decision-Site Gating with Exact Benign Dormancy ($`\tau_\ell`$):** Routes the detector score through a learnable, scale-normalized threshold: smooth $`\mathrm{softplus}`$ during training and hard $`\mathrm{ReLU}`$ at inference.
    - *Prior work:* Conditional activation triggers in **CAST** ([Lee et al., 2024](#ref-lee2024)) and **DAC** ([Scalena et al., 2024](#ref-scalena2024)).
-   - *OCV Novelty:* Replaces static cosine thresholds with an end-to-end differentiable threshold hardened post-training against benign quantiles, guaranteeing exact `1.0000×` WikiText perplexity on dormant inputs.
+   - *OCV Novelty:* Replaces static cosine thresholds with an end-to-end differentiable threshold hardened post-training against benign quantiles, guaranteeing exact 1.0000× WikiText perplexity on dormant inputs.
 3. **Exponential Decode Latching ($`\rho^k`$):** Latches the decision-site gate $`s_0`$ once and decays it exponentially across the opening commitment tokens (with `</think>` re-pulse for CoT models) before clamping to zero.
    - *Prior work:* Addresses per-token oversteering instability tackled dynamically in **DIRECTER** ([Kang & Kim, ICLR 2026](#ref-kang2026)) and **DAC** ([Scalena et al., 2024](#ref-scalena2024)).
    - *OCV Novelty:* Decouples *when* to fire (computed once at the clean pre-verbal boundary) from *how long* to steer, avoiding mid-generation re-triggering or per-token classifier overhead.
@@ -555,7 +555,7 @@ This table directly compares OCV alongside existing methods:
 
 | Approach | Intervention Mechanism | Artifact Size | Benign PPL / Fluency Impact | Training Data & Compute | Interpretability & Composability | Key Distinction vs. OCV |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **OCV (Ours)** | Jointly trained multi-rank detector (`U_src`) + decision-site `ReLU` gate + decode latch + **norm-preserving hypersphere retraction** across mid-band layers (`47%–78%`) | **`0.2–0.8 MB`** (`.safetensors`, pickle-free; `~503 KB` on Qwen3-4B) | **`1.0000×` exact WikiText PPL** (`0/8` fires below $`\tau`$) | `~24` target + `~16–48` benign prompts; `1–4 min` on 4-bit GPU | Full-vocab Logit-Lens Top-K decoding; parallel NMC-capped **`OCVStack` v2** | Jointly optimizes detector + push/pull rotor end-to-end with benign KL + gate-sparsity anchoring |
+| **OCV (Ours)** | Jointly trained multi-rank detector (`U_src`) + decision-site `ReLU` gate + decode latch + **norm-preserving hypersphere retraction** across mid-band layers (`47%–78%`) | **`0.2–0.8 MB`** (`.safetensors`, pickle-free; `~503 KB` on Qwen3-4B) | **1.0000× exact WikiText PPL** (`0/8` fires below $`\tau`$) | `~24` target + `~16–48` benign prompts; `1–4 min` on 4-bit GPU | Full-vocab Logit-Lens Top-K decoding; parallel NMC-capped **`OCVStack` v2** | Jointly optimizes detector + push/pull rotor end-to-end with benign KL + gate-sparsity anchoring |
 | **CAA / ActAdd** *([Rimsky et al., 2024](#ref-rimsky2024); [Turner et al., 2023](#ref-turner2023))* | Static mean-difference vector added unconditionally to residual stream | `~10–120 KB` | **Degrades benign PPL & MMLU** at strong multipliers | `100–500` contrastive pairs; seconds (no backprop) | Single direction; additive stacking collides | Always-on linear addition without learned gating or norm preservation |
 | **BiPO** *([Cao et al., 2024](#ref-cao2024))* | Preference-optimized steering vector trained via bi-directional DPO on frozen weights | `~10–100 KB` | Always-on vector; non-zero benign shift | Preference pairs; minutes of backprop | Learns optimal direction & scale per layer | Optimizes always-on vector without a learned detector (`U_src`) or benign-anchored zero-KL gate |
 | **CAST / DAC** *([Lee et al., 2024](#ref-lee2024); [Scalena et al., 2024](#ref-scalena2024))* | Analytical condition vector (CAST) or information-theoretic dynamic scaling (DAC) gates static steering vectors | `~20–200 KB` | Much lower benign drift than CAA via gating | Contrastive pairs; minutes (analytical extraction) | `IF/OR/NOT` rules (CAST) or dynamic multi-property scaling (DAC) | Condition & steering axes are extracted analytically rather than jointly trained end-to-end with benign KL locking |
@@ -625,7 +625,7 @@ s_0 = \begin{cases}
   - $`s_0 \in [0, s_{\max}]^{B}`$ *(output)*: bounded initial gate strength at decode offset $`k = 0`$ ($`t_{\mathrm{dec}}`$), which is latched across decode tokens in Step 3.
   - $`\mathrm{score},\, \tau,\, \mathrm{gap},\, \tilde{s}_0`$: detection score, threshold, normalization gap, and smooth gate defined in Steps 1b–2a.
   - $`s_{\max}`$: upper gate saturation cap (`S_MAX_DEFAULT = 2.0` in `ocv/config.py`), preventing outlier prompts from destabilizing generation.
-- **Mechanistic role:** Acts as a hard behavioral switch, extending conditional gating from **CAST** ([Lee et al., 2024](#ref-lee2024)) and **DAC** ([Scalena et al., 2024](#ref-scalena2024)) from analytical triggers to end-to-end differentiable thresholds. At inference, $`\mathrm{ReLU}(\mathrm{score} - \tau)`$ is **identically zero** on benign text below $`\tau`$, guaranteeing bit-for-bit identical base-model execution (`1.0000×` WikiText perplexity).
+- **Mechanistic role:** Acts as a hard behavioral switch, extending conditional gating from **CAST** ([Lee et al., 2024](#ref-lee2024)) and **DAC** ([Scalena et al., 2024](#ref-scalena2024)) from analytical triggers to end-to-end differentiable thresholds. At inference, $`\mathrm{ReLU}(\mathrm{score} - \tau)`$ is **identically zero** on benign text below $`\tau`$, guaranteeing bit-for-bit identical base-model execution (1.0000× WikiText perplexity).
 
 ### 5. Prefill Gate Strength
 
@@ -727,7 +727,7 @@ h'_\ell(t) = \|h_\ell(t)\|_2 \cdot \frac{h_\ell(t) + \delta_\ell(t)}{\|h_\ell(t)
   - $`\lambda_{\mathrm{tgt}},\, g_{\mathrm{floor}}`$: target-gate floor weight (`TARGET_GATE_WEIGHT_DEFAULT = 0.5`) and threshold (`TARGET_GATE_FLOOR_DEFAULT = 0.60`); under **`AUTO_SEPARABILITY_GUARD_DEFAULT = True`**, if Step-0 mean benign gate exceeds `SEP_GUARD_BEN_GATE_THRESH = 0.16`, OCV automatically expands detector rank to `SEP_GUARD_SOURCE_RANK = 4` and raises `SEP_GUARD_TG_FLOOR = 0.85` / `SEP_GUARD_TG_WEIGHT = 1.25` while keeping `LAMBDA_GATE_DEFAULT = 2.0` locked (all in `ocv/config.py`).
   - $`\lambda_{\mathrm{KL}},\, x_{\mathrm{ben}}`$: benign output-distribution KL weight (`LAMBDA_KL_DEFAULT = 1.5` in `ocv/config.py`) evaluated over $`x_{\mathrm{ben}}`$, combining benign chat prompts (including optional hard-negative near-misses and per-example `system_text` roleplays) with `N_WIKI_BENIGN_DEFAULT = 8` raw Wikipedia continuation windows (`INCLUDE_WIKI_BENIGN_DEFAULT = True`).
   - $`\lambda_{\mathrm{gate}}`$: benign gate-sparsity weight (`LAMBDA_GATE_DEFAULT = 2.0` in `ocv/config.py`) penalizing unclamped $`\tilde{s}_0`$ on $`x_{\mathrm{ben}}`$.
-  - **Post-Training Hardening & Outlier Back-Off:** After optimization, each layer's $`\tau_\ell`$ is raised to at least $`q_{\mathrm{ben}}(s_{\mathrm{ben}}) + \max(\mathrm{margin}_\tau,\, 0.02 \cdot \mathrm{spread})`$ (`BENIGN_QUANTILE_DEFAULT = 0.995`, `TAU_MARGIN_DEFAULT = 0.15` in `ocv/config.py`), backing off to `OUTLIER_BACKOFF_QUANTILE = 0.85` capped at `OUTLIER_FAIL_CAP_QUANTILE = 0.25` if a single outlier benign overlaps the target band, and $`\mathrm{gap}_\ell`$ is re-normalized to $`\max(\mathbb{E}[s_{\mathrm{fail}}] - \tau_\ell,\, \text{GAP\_FLOOR})`$, locking exact `1.0000×` WikiText PPL at inference.
+  - **Post-Training Hardening & Outlier Back-Off:** After optimization, each layer's $`\tau_\ell`$ is raised to at least $`q_{\mathrm{ben}}(s_{\mathrm{ben}}) + \max(\mathrm{margin}_\tau,\, 0.02 \cdot \mathrm{spread})`$ (`BENIGN_QUANTILE_DEFAULT = 0.995`, `TAU_MARGIN_DEFAULT = 0.15` in `ocv/config.py`), backing off to `OUTLIER_BACKOFF_QUANTILE = 0.85` capped at `OUTLIER_FAIL_CAP_QUANTILE = 0.25` if a single outlier benign overlaps the target band, and $`\mathrm{gap}_\ell`$ is re-normalized to $`\max(\mathbb{E}[s_{\mathrm{fail}}] - \tau_\ell,\, \text{GAP\_FLOOR})`$, locking exact WikiText PPL at inference.
 
 ### 13. Unified Multi-Pack Composition (`OCVStack` v2: Clean-State Parallel Gating & Norm-Matched Capping `NMC`)
 
@@ -794,7 +794,7 @@ s_0 = \mathrm{clip}\!\left(\frac{\mathrm{ReLU}\!\left(h_\ell[t_{\mathrm{dec}}]\,
   - $`U_{\mathrm{src}} \in \mathbb{R}^{d \times K}`$, $`\tau,\, \mathrm{gap} \in \mathbb{R}^K`$: $`K`$ parallel orthonormal detector axes, each with its own benign-hardened dormancy threshold and normalization scale.
   - $`s_k(t) = s_{0,k} \cdot \rho^{\,t - t_{\mathrm{dec}}}`$: per-head latched gate trajectory across decode steps $`t \ge t_{\mathrm{dec}}`$.
   - $`v_{\mathrm{tgt}, k} \in \mathbb{R}^d`$: dedicated push/pull target vector paired 1-to-1 with detector head $`k`$ (removing the 1-vector bottleneck where incompatible target responses, such as ethical refusal vs. shared joy, otherwise average against each other).
-- **Mechanistic role:** Rather than forcing one static displacement direction to compromise across unrelated behaviors, end-to-end training with `KL + gate-sparsity` regularization allows gradient descent to **self-organize a latent `OCVStack`** inside a single `.safetensors` pack, routing each prompt only to the matching head(s) while preserving `1.0000×` benign dormancy.
+- **Mechanistic role:** Rather than forcing one static displacement direction to compromise across unrelated behaviors, end-to-end training with `KL + gate-sparsity` regularization allows gradient descent to **self-organize a latent `OCVStack`** inside a single `.safetensors` pack, routing each prompt only to the matching head(s) while preserving 100% benign dormancy.
 
 
 ## Pre-Training & Fine-Tuning
