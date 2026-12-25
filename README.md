@@ -17,7 +17,12 @@
 
 **Objective Concept Vectors (OCVs)** are lightweight, gated, residual-stream steering packs trained on frozen language models directly from prompt/outcome pairs. You provide prompts targeting any desired behavior, grade the model's outputs pass/fail, and OCV distills a compact activation steering pack that enforces that behavior on future prompts.
 
-Because each pack stays strictly dormant on normal text, OCV preserves base fluency with **1.0000× WikiText perplexity** (at least 4 decimal places). It works on any open-weight HuggingFace model (`Qwen3-4B` by default), saves portable, pickle-free `.safetensors` packs (`0.2–0.8 MB`), composes multiple behaviors simultaneously via `OCVStack`, and decodes learned directions into native top-K vocabulary tokens for interpretability.
+OCV:
+- does not affect fluency, maintaining **1.0000× baseline WikiText perplexity**
+- works on any open-weight or known-weight language model (`Qwen3-4B` by default)
+- saves portable `.safetensors` behavioral packs, each < 1 MB
+- can combine and steer multiple behaviors simultaneously
+- can decode learned directions into native top-K vocabulary tokens for interpretability
 
 ### Description
 
