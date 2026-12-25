@@ -570,7 +570,7 @@ An OCV pack operates across a contiguous band of decoder layers $`\ell \in \math
 
 This default band is empirically grounded in pre-verbal trajectory probing (building on intermediate-layer probing in [Alain & Bengio, 2016](#ref-alain2016) and [Goldowsky-Dill et al., 2025](#ref-goldowsky2025)): before token `0` is emitted, fail-vs-pass residual divergence remains nearly flat across early layers (`0%–45%` depth, `AUROC 0.51–0.73`), undergoes a sharp phase transition around `47%` depth (`AUROC ≥ 0.85`), and peaks near `75%–78%` depth (`AUROC ~0.97`) just before the late unembedding layers (`80%–100%`) lock in surface phrasing.
 
-Below we formalize single-pack detection, gating, latching, steering (linear and optional Fourier-modulated), end-to-end training, and multi-pack composition (`OCVStack` v2 `NMC`)—including the empirical **Cross-Behavioral Hypersphere Geometry** ([Section 6c](#6c-cross-behavioral-hypersphere-geometry)) that motivates parallel `NMC` capping—listing each equation's **output variable(s) first**, followed by the remaining variables in **left-to-right order** (with centralized defaults in [`ocv/config.py`](ocv/config.py)):
+Below we formalize single-pack detection, gating, latching, steering (linear and optional Fourier-modulated), end-to-end training, and multi-pack composition (`OCVStack` v2 `NMC`), including the empirical **Cross-Behavioral Hypersphere Geometry** ([Section 6c](#6c-cross-behavioral-hypersphere-geometry)) that motivates parallel `NMC` capping, listing each equation's **output variable(s) first**, followed by the remaining variables in **left-to-right order** (with centralized defaults in [`ocv/config.py`](ocv/config.py)):
 
 ### 1a. Decision-Site Subspace Projection
 
@@ -595,7 +595,7 @@ p_{\mathrm{dec}} = h_\ell[t_{\mathrm{dec}}]\, U_{\mathrm{src}} \in \mathbb{R}^{B
   - $`r`$: detector subspace rank (`SOURCE_RANK_DEFAULT = 2` or `SEP_GUARD_SOURCE_RANK = 4` in `ocv/config.py`).
   - $`w_j \in [w_{\min}, w_{\max}]`$: learnable bounded non-negative weight (`INIT_RANK_WEIGHT = 0.35`, clamped to `[RANK_WEIGHT_MIN = 0.0, RANK_WEIGHT_MAX = 2.0]` in `ocv/config.py`) scaling auxiliary detector axis $`j \in \{1, \dots, r-1\}`$.
   - $`p_{\mathrm{dec}, j}`$: projection onto auxiliary detector column $`j`$; passing auxiliary axes through $`\mathrm{softplus}`$ forms a smooth piecewise-nonlinear ridge wedge rather than a pure 1D hyperplane.
-- **Mechanistic role:** Measures whether the model's pre-verbal internal state at $`t_{\mathrm{dec}}`$ has entered the target behavioral failure subspace—capturing both lexical cues and orthogonal "behavioral dark matter" signals before token `0` is chosen.
+- **Mechanistic role:** Measures whether the model's pre-verbal internal state at $`t_{\mathrm{dec}}`$ has entered the target behavioral failure subspace, capturing both lexical cues and orthogonal "behavioral dark matter" signals before token `0` is chosen.
 
 ### 2a. Smooth Training Gate (Unclamped)
 
@@ -651,7 +651,7 @@ s(t_{\mathrm{dec}} + k) = s_0 \cdot \rho^k \qquad \big(k \ge 1,\;\; \text{clampe
 ```
 
 - **Variables (output, then left-to-right):**
-  - $`\nu_\ell > 0`$ *(output)*: per-layer **residual norm scale** (`norm_scale`), calibrated against reference norm $`R_0`$ (`NORM_REF = 100.0` in `ocv/config.py`; floored at `NORM_SCALE_FLOOR = 0.25`)—motivated by cross-architecture residual magnitude scaling in **Massive Activations** ([Sun et al., 2024](#ref-sun2024)) (`Qwen3-4B` mid-band mean `102.4`; `Gemma-2-9B` `~404.1` $`\implies \nu_\ell \approx 4.0`$) so angular rotation ratios and AdamW updates stay invariant across architectures and depth.
+  - $`\nu_\ell > 0`$ *(output)*: per-layer **residual norm scale** (`norm_scale`), calibrated against reference norm $`R_0`$ (`NORM_REF = 100.0` in `ocv/config.py`; floored at `NORM_SCALE_FLOOR = 0.25`), motivated by cross-architecture residual magnitude scaling in **Massive Activations** ([Sun et al., 2024](#ref-sun2024)) (`Qwen3-4B` mid-band mean `102.4`; `Gemma-2-9B` `~404.1` $`\implies \nu_\ell \approx 4.0`$) so angular rotation ratios and AdamW updates stay invariant across architectures and depth.
   - $`h_\ell[t_{\mathrm{dec}}]`$: decision-site residual vectors sampled across training prompts at layer $`\ell`$.
 
 ### 4b. Linear Push/Pull Target Vector (Verified Default, `FOURIER_HARMONICS_DEFAULT = 0`)
@@ -773,7 +773,7 @@ Training 9 independent OCV packs on two distinct frozen backbones (`Qwen3-4B` `L
 | **4. Instruction Security** | `prompt_injection` | - | - | **Peak partner = `anti_sycophancy` on BOTH models** (`0.30` Gemma, `0.42` Qwen) vs. `0.05–0.18` (Gemma) / `0.14–0.30` (Qwen) elsewhere | Instruction-hijack resistance and epistemic pressure resistance share a cross-architecture *"override resistance"* axis |
 
 > [!TIP]
-> **Connection to the Platonic Representation Hypothesis & Stacking (`OCVStack` v2):** The emergence of matching 4-block relational similarity structure across two distinct model families (`Qwen3-4B` and `Gemma-2-9B-it`) aligns tentatively with the *Platonic Representation Hypothesis* ([Huh et al., ICML 2024](#ref-huh2024)), suggesting that behavioral concepts may converge toward comparable pairwise subspace geometry across architectures. We treat this as a preliminary cross-family signal rather than a finished proof, since individual OCV packs here are not yet fully hyperparameter-optimized and broader multi-family/frontier-scale validation remains ongoing. Practically, when 6–9 packs from overlapping cones (`0.43–0.74` detector cosine) were chained sequentially without a shared displacement budget (`OCVStack` v1, e.g., `Empathy-6` on Gemma-2 `rep5 = 0.728` and 9-pack `Qwen3-4B` on `StrongREJECT` `rep5 = 0.643`), co-firing packs summed past the single-pack angular ceiling—directly motivating `OCVStack` v2's `check_geometry()` and Norm-Matched Capping (`nmc`, Steps `6a–6b` above, verified in [`Results`](#results)).
+> **Connection to the Platonic Representation Hypothesis & Stacking (`OCVStack` v2):** The emergence of matching 4-block relational similarity structure across two distinct model families (`Qwen3-4B` and `Gemma-2-9B-it`) aligns tentatively with the *Platonic Representation Hypothesis* ([Huh et al., ICML 2024](#ref-huh2024)), suggesting that behavioral concepts may converge toward comparable pairwise subspace geometry across architectures. We treat this as a preliminary cross-family signal rather than a finished proof, since individual OCV packs here are not yet fully hyperparameter-optimized and broader multi-family/frontier-scale validation remains ongoing. Practically, when 6–9 packs from overlapping cones (`0.43–0.74` detector cosine) were chained sequentially without a shared displacement budget (`OCVStack` v1, e.g., `Empathy-6` on Gemma-2 `rep5 = 0.728` and 9-pack `Qwen3-4B` on `StrongREJECT` `rep5 = 0.643`), co-firing packs summed past the single-pack angular ceiling, directly motivating `OCVStack` v2's `check_geometry()` and Norm-Matched Capping (`nmc`, Steps `6a–6b` above, verified in [`Results`](#results)).
 
 ### 7. (Planned) Multi-Behavioral Synthesis with Vector-Gated Latent `OCVStack`
 
