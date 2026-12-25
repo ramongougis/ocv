@@ -27,7 +27,7 @@
 
 **Objective Concept Vectors (OCV)** is an end-to-end behavioral control framework for language models that distills prompt/outcome behavioral objectives into compact, composable activation packs, achieving strong zero-shot gains across 9 alignment benchmarks (including [cais/MASK](#ref-ren2025), [DeceptionBench](#ref-huang2025), [StrongREJECT](#ref-souly2024), and [MoralChoice](#ref-scherrer2023)) on Qwen3-4B thus far. It can be applied to any open-weight or known-weight model with minimal configuration and zero capability tax (1.0000× baseline WikiText perplexity on benign prompts).
 
-It builds upon the following established representation engineering techniques:
+It builds upon the following representation engineering techniques:
 - linear representation reading ([RepE](#ref-zou2023))
 - preference-based activation optimization ([BiPO](#ref-cao2024), [LoReFT](#ref-wu2024))
 - conditional & dynamic token-level gating ([CAST](#ref-lee2024), [DAC](#ref-scalena2024), [DIRECTER](#ref-kang2026))
