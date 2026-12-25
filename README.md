@@ -87,7 +87,7 @@ decoded = decode_pack_top_k(adapter, loaded, top_k=12)
 Create your own OCV behavioral packs easily from a YAML template in minutes:
 
 1. **Copy the template:** `cp templates/behavior_template.yaml` or `templates/sample_honesty.yaml`
-2. **Fill in 5 fields:**
+2. **Fill in these fields:**
    - `name`: pack/behavior identifier for `chat.py --behaviors <name>`.
    - `review`: review prompt. Choose from `facilitative`, `neutral`, `adversarial`, `direct` (none), or `custom`.
    - `prompts`: behavioral prompts. Determines which behaviors are detected for subsequent steering. 50/50 train/test split. Recommended: 24-48 behavioral prompts per behavior, but more can be used.
