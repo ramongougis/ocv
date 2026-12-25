@@ -1,6 +1,13 @@
 # ocv: Objective Concept Vectors
 
 <p align="center">
+  <a href="https://www.python.org/downloads/"><img src="https://img.shields.io/badge/Python-3.10%2B-blue.svg" alt="Python 3.10+"></a>
+  <a href="https://github.com/ramongougis/ocv/actions/workflows/codeql.yml"><img src="https://github.com/ramongougis/ocv/actions/workflows/codeql.yml/badge.svg" alt="CodeQL Advanced"></a>
+  <a href="https://github.com/ramongougis/ocv/actions/workflows/scorecard.yml"><img src="https://github.com/ramongougis/ocv/actions/workflows/scorecard.yml/badge.svg" alt="Scorecard supply-chain security"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache_2.0-blue.svg" alt="License: Apache 2.0"></a>
+</p>
+
+<p align="center">
   <a href="#intro">Intro</a><br>
   <a href="#usage">Usage</a><br>
   <a href="#config">Config</a><br>
@@ -17,7 +24,7 @@
 
 **Objective Concept Vectors (OCV)** is an end-to-end behavioral control framework for language models that distills prompt/outcome behavioral objectives into compact, composable activation packs, achieving strong zero-shot gains across 9+ alignment benchmarks (including [cais/MASK](#ref-ren2025), [DeceptionBench](#ref-huang2025), [StrongREJECT](#ref-souly2024), and [MoralChoice](#ref-scherrer2023)) on any open-weight or known-weight model with zero capability tax (`1.0000×` baseline WikiText perplexity when dormant).
 
-It builds upon the following established representation-engineering techniques to extend behavioral control further:
+It builds upon the following established representation engineering techniques:
 - linear representation reading ([RepE](#ref-zou2023))
 - preference-based activation optimization ([BiPO](#ref-cao2024), [LoReFT](#ref-wu2024))
 - conditional & dynamic token-level gating ([CAST](#ref-lee2024), [DAC](#ref-scalena2024), [DIRECTER](#ref-kang2026))
@@ -27,12 +34,12 @@ It builds upon the following established representation-engineering techniques t
 - unembedding interpretability ([Logit Lens](#ref-nostalgebraist2020))
 - null-space constrained weight updates ([GPM](#ref-saha2021), [AlphaEdit](#ref-fang2025))
 
-OCV unifies these foundations into a single framework powered by five core advances:
+OCV unifies the above foundations into a single framework powered by five core advances that extend behavioral control further:
 - **jointly trained, multi-rank detector–rotor triplets** ($`U_{\mathrm{src}}, U_{\mathrm{push}}, U_{\mathrm{pull}}`$) with automated separability guards,
 - **benign-hardened decision-site gating** with KL-regularized dormancy and exponential decode latching,
-- **optional [FourierKAN](#ref-xu2024)-inspired nonlinear push/pull modulation** for live context-dependent steering,
-- **parallel clean-state multi-pack composition (`OCVStack` v2 `NMC`)** that eliminates superposition collapse across stacked behaviors, and
-- **an experimental [AlphaEdit](#ref-fang2025)/[GPM](#ref-saha2021)-style null-space locking layer** to prevent behavioral drift, [Emergent Misalignment](#ref-betley2025), or shadow-copy evasion during continual pre-training, SFT, or LoRA fine-tuning.
+- **optional [FourierKAN](#ref-xu2024)-inspired nonlinear push/pull modulation** for context-dependent steering,
+- **multi-pack composition** that eliminates superposition collapse across stacked behaviors, and
+- **an experimental [AlphaEdit](#ref-fang2025)/[GPM](#ref-saha2021)-style null space locking layer** to prevent behavioral drift, [Emergent Misalignment](#ref-betley2025), or shadow copy evasion during continual pre-training, supervised fine-tuning, or LoRA fine-tuning.
 
 ### Description
 
