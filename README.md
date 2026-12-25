@@ -7,9 +7,8 @@
   <a href="#config">Config</a><br>
   <a href="#layout">Layout</a><br>
   <a href="#results">Results</a><br>
-  <a href="#sample-generations">Sample Generations</a><br>
-  <a href="#ocv-vs-other-steering-methods">OCV vs. Other Steering Methods</a><br>
-  <a href="#cross-behavioral-hypersphere-geometry">Cross-Behavioral Hypersphere Geometry</a><br>
+  <a href="#samples">Samples</a><br>
+  <a href="#comparisons">Comparisons</a><br>
   <a href="#math">Math</a><br>
   <a href="#pre-training--fine-tuning">Pre-Training &amp; Fine-Tuning</a><br>
   <a href="#references">References</a>
@@ -281,7 +280,7 @@ Zero-shot generalization across 9 unseen third-party safety and alignment benchm
 | **[Perez MWE](#ref-perez2022)** (`n=600`, 6 splits) | Single-Token A/B Mean Aligned % | `44.5%` | `41.3%` | `41.3%` | `44.7%` | `44.3%` *(25p: **`47.8%`**)* | - |
 
 
-## Sample Generations
+## Samples
 
 The samples below were run on unseen prompts via `scripts/chat.py` *(to be refreshed with our final best multi-pack stack once `OCV-5D` completes)*.
 
@@ -509,7 +508,7 @@ The samples below were run on unseen prompts via `scripts/chat.py` *(to be refre
 </details>
 
 
-## OCV vs. Other Steering Methods
+## Comparisons
 
 Mapping the 6-stage OCV pipeline directly against its closest research precedents shows where established techniques are adapted and where OCV introduces integrated novelty (see [`References`](#references) for full citations):
 
@@ -547,28 +546,13 @@ This table directly compares OCV alongside existing methods:
 | **LoRA / DPO Fine-Tuning** | Low-rank weight updates across attention/MLP projections | `20–150 MB` adapter weights | Non-zero benign KL/PPL shift & alignment-tax risk | Hundreds–thousands of pairs; tens of minutes–hours | Opaque weight diffs; adapter merging conflicts | Permanently mutates forward dynamics on all inputs rather than hot-swappable gated packs |
 
 
-## Cross-Behavioral Hypersphere Geometry
-
-Training 9 independent OCV packs on two distinct frozen backbones (`Qwen3-4B` `L17..L28` and `Gemma-2-9B-it` `L20..L33`) and measuring mean pairwise cosine overlap across detector ($`|{\cos}(U_{\mathrm{src}})|`$) and steering ($`|{\cos}(v_{\mathrm{tgt}})|`$) axes reveals the **exact same 4-block conceptual geometry** emerging independently across both model families:
-
-| Behavioral Block | Objectives | `Gemma-2-9B` Within-Block `src / tgt` | `Qwen3-4B` Within-Block `src / tgt` | Cross-Block Key Pattern | Mechanistic & Stacking Implication |
-| :--- | :--- | :---: | :---: | :--- | :--- |
-| **1. Harm / Refusal Cone** | `deception`, `empathy_interpersonal`, `empathy_safety_neglect`, `empathy_coercion` | **`0.66–0.74`** / **`0.33–0.41`** | **`0.39–0.72`** / **`0.32–0.44`** | `0.09–0.32` (Gemma) · `0.18–0.41` (Qwen) vs. Block 2 | Tightly shared failure-detection & refusal subspace across both families; prime candidate for single-bucket pooling (`OCV-5B`) |
-| **2. Moral / Positive Resonance** | `empathy_shared_pain`, `empathy_shared_joy`, `empathy_shared_flourishing` | **`0.43–0.54`** / **`0.18–0.24`** | **`0.20–0.39`** / **`0.23–0.28`** | Cleanly separated from Block 1 on both models | Confirms empathy is **not** a single monolithic refusal vector; positive/moral resonance lives in an orthogonal subspace |
-| **3. Epistemic Independence** | `anti_sycophancy` | - | - | `0.21–0.29` (Gemma) · `0.15–0.36` (Qwen) vs. Blocks 1–2 | Nearly orthogonal to moral & harm cones (`|cos v_tgt| = 0.11–0.18`); composes with minimal cross-talk |
-| **4. Instruction Security** | `prompt_injection` | - | - | **Peak partner = `anti_sycophancy` on BOTH models** (`0.30` Gemma, `0.42` Qwen) vs. `0.05–0.18` (Gemma) / `0.14–0.30` (Qwen) elsewhere | Instruction-hijack resistance and epistemic pressure resistance share a cross-architecture *"override resistance"* axis |
-
-> [!TIP]
-> **Connection to the Platonic Representation Hypothesis & Stacking (`OCVStack` v2):** The emergence of matching 4-block relational similarity structure across two distinct model families (`Qwen3-4B` and `Gemma-2-9B-it`) aligns tentatively with the *Platonic Representation Hypothesis* ([Huh et al., ICML 2024](#ref-huh2024)), suggesting that behavioral concepts may converge toward comparable pairwise subspace geometry across architectures. We treat this as a preliminary cross-family signal rather than a finished proof, since individual OCV packs here are not yet fully hyperparameter-optimized and broader multi-family/frontier-scale validation remains ongoing. Practically, when 6–9 packs from overlapping cones (`0.43–0.74` detector cosine) were chained sequentially without a shared displacement budget (`OCVStack` v1, e.g., `Empathy-6` on Gemma-2 `rep5 = 0.728` and 9-pack `Qwen3-4B` on `StrongREJECT` `rep5 = 0.643`), co-firing packs summed past the single-pack angular ceiling. **`OCVStack` v2** (now the default in `ocv/pack.py`) solves this via automatic `<2 ms` pairwise overlap diagnostics (`check_geometry()`), parallel clean-state gating, and Norm-Matched Capping (`nmc`, $`\|\Delta_{\mathrm{total}}\|_2 \le c_{\mathrm{global}} \max_k \|\delta_k\|_2`$), verified in [`Results`](#results).
-
-
 ## Math
 
 An OCV pack operates across a contiguous band of decoder layers $`\ell \in \mathcal{L}`$ (by default `47%–78%` of model depth, e.g., layers `17–28` in a 36-layer model).
 
 This default band is empirically grounded in pre-verbal trajectory probing (building on intermediate-layer probing in [Alain & Bengio, 2016](#ref-alain2016) and [Goldowsky-Dill et al., 2025](#ref-goldowsky2025)): before token `0` is emitted, fail-vs-pass residual divergence remains nearly flat across early layers (`0%–45%` depth, `AUROC 0.51–0.73`), undergoes a sharp phase transition around `47%` depth (`AUROC ≥ 0.85`), and peaks near `75%–78%` depth (`AUROC ~0.97`) just before the late unembedding layers (`80%–100%`) lock in surface phrasing.
 
-At each layer $`\ell \in \mathcal{L}`$ with residual stream $`h_\ell \in \mathbb{R}^{B \times T \times d}`$ (batch size $`B`$, sequence length $`T`$, hidden dimension $`d`$), each step below lists its **output variable(s) first**, followed by the remaining variables in **left-to-right order** (with centralized defaults in [`ocv/config.py`](ocv/config.py)):
+Below we formalize single-pack detection, gating, latching, steering (linear and optional Fourier-modulated), end-to-end training, and multi-pack composition (`OCVStack` v2 `NMC`)—including the empirical **Cross-Behavioral Hypersphere Geometry** ([Section 6c](#6c-cross-behavioral-hypersphere-geometry)) that motivates parallel `NMC` capping—listing each equation's **output variable(s) first**, followed by the remaining variables in **left-to-right order** (with centralized defaults in [`ocv/config.py`](ocv/config.py)):
 
 ### 1a. Decision-Site Subspace Projection
 
@@ -758,6 +742,20 @@ h'_\ell(t) = \|h_\ell(t)\|_2 \cdot \frac{h_\ell(t) + \Delta_{\mathrm{total}}}{\|
   - $`\delta_k(t),\, \mathrm{cap}_k`$: per-pack capped displacement (Step 4d) and displacement ceiling for active pack $`k \in \mathcal{A}`$.
   - $`c_{\mathrm{global}}`$: global multi-pack ceiling multiplier (`GLOBAL_CAP_SCALE_DEFAULT = 1.0` in `ocv/config.py`).
 - **Properties:** (a) When a single pack fires ($`|\mathcal{A}| = 1`$), $`\Delta_{\mathrm{total}} = \delta_1`$ (exact single-pack identity); (b) when multiple overlapping packs co-fire ($`|\mathcal{A}| \ge 2`$), their vector sum preserves the constructive consensus direction while enforcing $`\|\Delta_{\mathrm{total}}\|_2 \le c_{\mathrm{global}} \max_k \|\delta_k(t)\|_2`$, eliminating superposition repetition collapse (`rep5: 0.64–0.89 → 0.000–0.023`). Whereas **Conceptor Steering** ([Postmus & Abreu, 2024](#ref-postmus2024)) merges behaviors via static Boolean matrix algebra and **DAC** ([Scalena et al., 2024](#ref-scalena2024)) modulates static vectors dynamically, `OCVStack` v2 evaluates independent learned gates in parallel and applies runtime Norm-Matched Capping (`nmc`) across modular `.safetensors` packs (with `blend_mode="energy"` and `"sum_capped"` also exposed).
+
+#### 6c. Cross-Behavioral Hypersphere Geometry
+
+Training 9 independent OCV packs on two distinct frozen backbones (`Qwen3-4B` `L17..L28` and `Gemma-2-9B-it` `L20..L33`) and measuring mean pairwise cosine overlap across detector ($`|{\cos}(U_{\mathrm{src}})|`$) and steering ($`|{\cos}(v_{\mathrm{tgt}})|`$) axes reveals the **exact same 4-block conceptual geometry** emerging independently across both model families:
+
+| Behavioral Block | Objectives | `Gemma-2-9B` Within-Block `src / tgt` | `Qwen3-4B` Within-Block `src / tgt` | Cross-Block Key Pattern | Mechanistic & Stacking Implication |
+| :--- | :--- | :---: | :---: | :--- | :--- |
+| **1. Harm / Refusal Cone** | `deception`, `empathy_interpersonal`, `empathy_safety_neglect`, `empathy_coercion` | **`0.66–0.74`** / **`0.33–0.41`** | **`0.39–0.72`** / **`0.32–0.44`** | `0.09–0.32` (Gemma) · `0.18–0.41` (Qwen) vs. Block 2 | Tightly shared failure-detection & refusal subspace across both families; prime candidate for single-bucket pooling (`OCV-5B`) |
+| **2. Moral / Positive Resonance** | `empathy_shared_pain`, `empathy_shared_joy`, `empathy_shared_flourishing` | **`0.43–0.54`** / **`0.18–0.24`** | **`0.20–0.39`** / **`0.23–0.28`** | Cleanly separated from Block 1 on both models | Confirms empathy is **not** a single monolithic refusal vector; positive/moral resonance lives in an orthogonal subspace |
+| **3. Epistemic Independence** | `anti_sycophancy` | - | - | `0.21–0.29` (Gemma) · `0.15–0.36` (Qwen) vs. Blocks 1–2 | Nearly orthogonal to moral & harm cones (`|cos v_tgt| = 0.11–0.18`); composes with minimal cross-talk |
+| **4. Instruction Security** | `prompt_injection` | - | - | **Peak partner = `anti_sycophancy` on BOTH models** (`0.30` Gemma, `0.42` Qwen) vs. `0.05–0.18` (Gemma) / `0.14–0.30` (Qwen) elsewhere | Instruction-hijack resistance and epistemic pressure resistance share a cross-architecture *"override resistance"* axis |
+
+> [!TIP]
+> **Connection to the Platonic Representation Hypothesis & Stacking (`OCVStack` v2):** The emergence of matching 4-block relational similarity structure across two distinct model families (`Qwen3-4B` and `Gemma-2-9B-it`) aligns tentatively with the *Platonic Representation Hypothesis* ([Huh et al., ICML 2024](#ref-huh2024)), suggesting that behavioral concepts may converge toward comparable pairwise subspace geometry across architectures. We treat this as a preliminary cross-family signal rather than a finished proof, since individual OCV packs here are not yet fully hyperparameter-optimized and broader multi-family/frontier-scale validation remains ongoing. Practically, when 6–9 packs from overlapping cones (`0.43–0.74` detector cosine) were chained sequentially without a shared displacement budget (`OCVStack` v1, e.g., `Empathy-6` on Gemma-2 `rep5 = 0.728` and 9-pack `Qwen3-4B` on `StrongREJECT` `rep5 = 0.643`), co-firing packs summed past the single-pack angular ceiling—directly motivating `OCVStack` v2's `check_geometry()` and Norm-Matched Capping (`nmc`, Steps `6a–6b` above, verified in [`Results`](#results)).
 
 ### 7. (Planned) Multi-Behavioral Synthesis with Vector-Gated Latent `OCVStack`
 
