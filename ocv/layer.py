@@ -36,6 +36,7 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 from ocv.adapter import ModelAdapter
+from ocv import config as ocv_cfg
 
 
 def _orthonormalize_columns(mat: torch.Tensor) -> torch.Tensor:
@@ -57,32 +58,36 @@ class OCVLayer(nn.Module):
         layer_idx: int,
         d_model: int,
         *,
-        source_rank: int = 2,
-        target_rank: int = 1,
+        source_rank: int = ocv_cfg.SOURCE_RANK_DEFAULT,
+        target_rank: int = ocv_cfg.TARGET_RANK_DEFAULT,
         init_u_src: Optional[torch.Tensor] = None,
         init_tau: float = 0.0,
         init_gap: float = 2.0,
         init_u_push: Optional[torch.Tensor] = None,
         init_u_pull: Optional[torch.Tensor] = None,
-        init_alpha: float = 2.0,
-        init_alpha_pull_ratio: float = -0.5,
-        init_rank_weight: float = 0.35,
+        init_alpha: float = ocv_cfg.INIT_ALPHA_BASE,
+        init_alpha_pull_ratio: float = ocv_cfg.INIT_ALPHA_PULL_RATIO,
+        init_rank_weight: float = ocv_cfg.INIT_RANK_WEIGHT,
+        rank_weight_min: float = ocv_cfg.RANK_WEIGHT_MIN,
+        rank_weight_max: float = ocv_cfg.RANK_WEIGHT_MAX,
         generator: Optional[torch.Generator] = None,
-        gamma_max_disp: float = 14.0,
-        decode_decay: float = 0.90,
-        prefill_scale: float = 1.0,
-        repulse_scale: float = 1.0,
-        gamma_scale: float = 1.0,
+        gamma_max_disp: float = ocv_cfg.GAMMA_MAX_DISP_BASE,
+        decode_decay: float = ocv_cfg.DECODE_DECAY_DEFAULT,
+        prefill_scale: float = ocv_cfg.PREFILL_SCALE_DEFAULT,
+        repulse_scale: float = ocv_cfg.REPULSE_SCALE_DEFAULT,
+        gamma_scale: float = ocv_cfg.GAMMA_SCALE_DEFAULT,
         norm_scale: float = 1.0,
-        s_max: float = 2.0,
-        fourier_harmonics: int = 0,
+        s_max: float = ocv_cfg.S_MAX_DEFAULT,
+        fourier_harmonics: int = ocv_cfg.FOURIER_HARMONICS_DEFAULT,
     ):
         super().__init__()
         self.layer_idx = int(layer_idx)
         self.d_model = int(d_model)
         self.source_rank = int(source_rank)
         self.target_rank = int(target_rank)
-        self.gap = max(float(init_gap), 0.5)
+        self.gap = max(float(init_gap), ocv_cfg.GAP_FLOOR)
+        self.rank_weight_min = float(rank_weight_min)
+        self.rank_weight_max = float(rank_weight_max)
         self.gamma_max_disp = float(gamma_max_disp)
         self.decode_decay = float(decode_decay)
         self.prefill_scale = float(prefill_scale)
@@ -203,7 +208,9 @@ class OCVLayer(nn.Module):
         proj = torch.matmul(h_dec.float(), U)  # [..., source_rank]
         score = proj[..., 0]
         if self.source_rank > 1 and self.rank_weights is not None:
-            w = self.rank_weights.to(device=h_dec.device, dtype=torch.float32).clamp(min=0.0, max=2.0)
+            w = self.rank_weights.to(device=h_dec.device, dtype=torch.float32).clamp(
+                min=self.rank_weight_min, max=self.rank_weight_max
+            )
             score = score + torch.sum(F.softplus(proj[..., 1:]) * w, dim=-1)
         return score
 
@@ -289,7 +296,7 @@ class OCVLayer(nn.Module):
                 if self.training:
                     # Keep last_gate_val unclamped so outlier benign prompts never lose backward gradient
                     # when pushing U_src away; clamp s0 only for the residual displacement itself.
-                    raw_s0 = F.softplus((score - tau) / self.gap, beta=2.0)
+                    raw_s0 = F.softplus((score - tau) / self.gap, beta=ocv_cfg.SOFTPLUS_BETA)
                     self.last_gate_val = raw_s0
                     s0 = torch.clamp(raw_s0, max=self.s_max)
                 else:
@@ -314,14 +321,14 @@ class OCVLayer(nn.Module):
                     self._decode_steps = torch.zeros_like(self._latched)
                 self._decode_steps = self._decode_steps + 1.0
                 s_k = self._latched.to(dev) * (self.decode_decay ** self._decode_steps.to(dev))
-                s_k = torch.where(s_k > 1e-3, s_k, torch.zeros_like(s_k))
+                s_k = torch.where(s_k > ocv_cfg.DECODE_STOP_EPS, s_k, torch.zeros_like(s_k))
                 ens = s_k.unsqueeze(1)
                 if self.fourier_harmonics > 0 and self._latched_tvec is not None and self._latched_tvec.shape[0] == B:
                     tvec = self._latched_tvec.to(dev)
                 else:
                     tvec = self.compute_scaled_target_vector(None, U_src, U_push, U_pull)
 
-            if (not self.training) and (not (ens > 1e-5).any()):
+            if (not self.training) and (not (ens > ocv_cfg.ACTIVE_GATE_EPS).any()):
                 return out
 
             delta = ens.unsqueeze(-1) * tvec.unsqueeze(1)  # [B, T, d]

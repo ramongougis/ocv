@@ -1,0 +1,227 @@
+"""Centralized configuration constants & defaults for Objective Concept Vectors (OCV).
+
+Every architectural default, clamp, training regularization weight, and multi-pack
+stacking threshold is defined here with plain-language documentation and the exact
+module(s) that consume it. Override any constant globally or pass per-run values
+through `TrainConfig`, `OCVLayer`, `OCVStack`, or `OCVTrainingLockController`.
+"""
+from __future__ import annotations
+
+# ==============================================================================
+# 1. Layer Architecture, Gating, & Decode Latching (`ocv/layer.py`, `ocv/train.py`)
+# ==============================================================================
+
+SOURCE_RANK_DEFAULT: int = 2
+# Default detector subspace rank `r` for `U_src in R^{d x r}`.
+# Used by: ocv/layer.py, ocv/train.py
+
+TARGET_RANK_DEFAULT: int = 1
+# Default push/pull target subspace rank `r_tgt` for `U_push, U_pull in R^{d x r_tgt}`.
+# Used by: ocv/layer.py, ocv/train.py
+
+FOURIER_HARMONICS_DEFAULT: int = 0
+# Number of Fourier harmonics `K` for nonlinear context-dependent push/pull modulation
+# (0 = verified linear default; set 16 for KAN/FourierKAN-inspired nonlinear steering).
+# Used by: ocv/layer.py, ocv/pack.py, ocv/train.py
+
+INIT_ALPHA_BASE: float = 2.0
+# Base push amplitude before layer-band depth scaling (`INIT_ALPHA_BASE / sqrt(n_L / 4)`).
+# Used by: ocv/layer.py, ocv/train.py
+
+INIT_ALPHA_PULL_RATIO: float = -0.5
+# Initial ratio of `alpha_pull` relative to `alpha_push` (negative = repulsion from dispreferred).
+# Used by: ocv/layer.py, ocv/train.py
+
+INIT_RANK_WEIGHT: float = 0.35
+# Initial non-negative weight `w_j` on auxiliary detector columns `j = 1..r-1`.
+# Used by: ocv/layer.py, ocv/train.py
+
+RANK_WEIGHT_MIN: float = 0.0
+# Lower clamp on auxiliary detector weights `w_j` (prevents polarity inversion).
+# Used by: ocv/layer.py
+
+RANK_WEIGHT_MAX: float = 2.0
+# Upper clamp on auxiliary detector weights `w_j` (prevents auxiliary axes swamping column 0).
+# Used by: ocv/layer.py
+
+SOFTPLUS_BETA: float = 2.0
+# Sharpness `beta` of `softplus_beta((score - tau) / gap)` used as the smooth training gate.
+# Used by: ocv/layer.py, ocv/train.py
+
+GAP_FLOOR: float = 0.5
+# Minimum allowed normalization gap `gap` for numerical stability.
+# Used by: ocv/layer.py, ocv/train.py
+
+S_MAX_DEFAULT: float = 2.0
+# Upper saturation cap `s_max` on the latched gate `s_0` (prevents outlier destabilization).
+# Used by: ocv/layer.py
+
+DECODE_DECAY_DEFAULT: float = 0.90
+# Per-token exponential decode decay `rho` (0.90 sustains steering across ~10-25 opening tokens;
+# use ~0.985 for long Chain-of-Thought `<think>` traces).
+# Used by: ocv/layer.py, ocv/train.py
+
+DECODE_STOP_EPS: float = 1e-3
+# Threshold below which decaying decode gate `s_0 * rho^k` is clamped identically to 0.0.
+# Used by: ocv/layer.py, ocv/pack.py
+
+PREFILL_SCALE_DEFAULT: float = 1.0
+# Multiplier `eta_prefill` applied to `s_0` at the decision site `t_dec` during prefill.
+# Used by: ocv/layer.py
+
+REPULSE_SCALE_DEFAULT: float = 1.0
+# Multiplier applied to latched gate strength upon `</think>` re-pulse in CoT mode.
+# Used by: ocv/layer.py, ocv/train.py
+
+GAMMA_SCALE_DEFAULT: float = 1.0
+# Default inference-time global steering strength multiplier `gamma`.
+# Used by: ocv/layer.py
+
+GAMMA_MAX_DISP_BASE: float = 14.0
+# Base L2 residual displacement cap before layer-count & residual-norm scaling
+# (`GAMMA_MAX_DISP_BASE / sqrt(n_L / 4) * norm_scale * max(gamma, 1)`).
+# Used by: ocv/layer.py, ocv/train.py
+
+NORM_REF: float = 100.0
+# Reference residual L2 norm `R_0` used to compute scale-invariant `norm_scale = E[||h||_2] / R_0`.
+# Used by: ocv/train.py
+
+NORM_SCALE_FLOOR: float = 0.25
+# Minimum floor on per-layer `norm_scale` (`nu_l`).
+# Used by: ocv/train.py
+
+# ==============================================================================
+# 2. Multi-Pack Composition (`ocv/pack.py`)
+# ==============================================================================
+
+STACK_BLEND_MODE_DEFAULT: str = "nmc"
+# Default multi-pack displacement blending rule in `OCVStack` v2 (`"nmc"`, `"energy"`, `"sum_capped"`).
+# Used by: ocv/pack.py
+
+GLOBAL_CAP_SCALE_DEFAULT: float = 1.0
+# Global Norm-Matched Capping ceiling multiplier `c_global` (`||Delta_total|| <= c_global * max_k ||delta_k||`).
+# Used by: ocv/pack.py
+
+ACTIVE_GATE_EPS: float = 1e-5
+# Minimum gate strength for a pack to be considered active on token `(b, t)`.
+# Used by: ocv/layer.py, ocv/pack.py
+
+OVERLAP_WARN_THRESH: float = 0.45
+# Pairwise mean `|cos(U_src[:, 0])|` threshold flagged by `OCVStack.check_geometry()`.
+# Used by: ocv/pack.py
+
+# ==============================================================================
+# 3. Training, Separability Guard, & Benign Hardening (`ocv/train.py`)
+# ==============================================================================
+
+TRAIN_STEPS_DEFAULT: int = 24
+# Default AdamW optimization steps per OCV pack.
+# Used by: ocv/train.py
+
+TRAIN_LR_DEFAULT: float = 0.04
+# Base AdamW learning rate for pack parameters.
+# Used by: ocv/train.py
+
+TAU_LR_GAP_DIV: float = 5.0
+# Gap divisor scaling threshold learning rate: `lr_tau = lr * max(gap / TAU_LR_GAP_DIV, 1.0)`.
+# Used by: ocv/train.py
+
+GRAD_CLIP_NORM: float = 2.0
+# Gradient norm clip applied across pack parameters on each optimization step.
+# Used by: ocv/train.py
+
+LOSS_MODE_DEFAULT: str = "margin"
+# Default behavioral contrast loss (`"margin"` or `"dpo"`).
+# Used by: ocv/train.py
+
+MARGIN_DEFAULT: float = 4.5
+# Dispreferred-response NLL hinge margin `m` in bounded-margin contrast mode.
+# Used by: ocv/train.py
+
+MARGIN_WEIGHT_DEFAULT: float = 0.35
+# Weight `w_m` on the dispreferred-response hinge margin penalty.
+# Used by: ocv/train.py
+
+DPO_BETA_DEFAULT: float = 0.5
+# Implicit reward sharpness `beta_DPO` when `loss_mode="dpo"`.
+# Used by: ocv/train.py
+
+LAMBDA_KL_DEFAULT: float = 1.5
+# Weight `lambda_KL` anchoring benign output distribution KL divergence to the base model.
+# Used by: ocv/train.py
+
+LAMBDA_GATE_DEFAULT: float = 2.0
+# Weight `lambda_gate` penalizing unclamped benign gate activations `tilde_s_0`.
+# Used by: ocv/train.py
+
+TARGET_GATE_FLOOR_DEFAULT: float = 0.6
+# Target-prompt gate floor `g_floor` ensuring detectors do not collapse to zero.
+# Used by: ocv/train.py
+
+TARGET_GATE_WEIGHT_DEFAULT: float = 0.5
+# Weight `lambda_tgt` on the target-gate floor hinge loss.
+# Used by: ocv/train.py
+
+AUTO_SEPARABILITY_GUARD_DEFAULT: bool = True
+# Enables automatic rank expansion & target-gate floor lift when Step-0 benign overlap is high.
+# Used by: ocv/train.py
+
+SEP_GUARD_BEN_GATE_THRESH: float = 0.16
+# Step-0 mean benign gate threshold above which `auto_separability_guard` triggers.
+# Used by: ocv/train.py
+
+SEP_GUARD_SOURCE_RANK: int = 4
+# Expanded detector rank `r` activated when `auto_separability_guard` triggers.
+# Used by: ocv/train.py
+
+SEP_GUARD_TG_FLOOR: float = 0.85
+# Elevated target-gate floor `g_floor` activated when `auto_separability_guard` triggers.
+# Used by: ocv/train.py
+
+SEP_GUARD_TG_WEIGHT: float = 1.25
+# Elevated target-gate weight `lambda_tgt` activated when `auto_separability_guard` triggers.
+# Used by: ocv/train.py
+
+INCLUDE_WIKI_BENIGN_DEFAULT: bool = True
+# Fold raw Wikipedia continuation windows into `x_ben` alongside chat benign controls.
+# Used by: ocv/train.py
+
+N_WIKI_BENIGN_DEFAULT: int = 8
+# Number of raw Wikipedia prose windows folded into `x_ben` when `include_wiki_benign=True`.
+# Used by: ocv/train.py
+
+BENIGN_QUANTILE_DEFAULT: float = 0.995
+# Upper benign quantile `q_ben` used for post-training threshold hardening (`1.0000x` PPL).
+# Used by: ocv/train.py
+
+TAU_MARGIN_DEFAULT: float = 0.15
+# Minimum additive safety margin above `q_ben` during post-training threshold hardening.
+# Used by: ocv/train.py
+
+OUTLIER_BACKOFF_QUANTILE: float = 0.85
+# Soft benign quantile fallback when a single outlier benign overlaps the target fail band.
+# Used by: ocv/train.py
+
+OUTLIER_FAIL_CAP_QUANTILE: float = 0.25
+# Target-fail lower quantile cap preventing outlier benign back-off from bricking target recall.
+# Used by: ocv/train.py
+
+# ==============================================================================
+# 4. Experimental Training-Time Subspace Locking (`ocv/pretrain_lock.py`)
+# ==============================================================================
+
+LOCK_SVD_TOL: float = 1e-5
+# Relative singular-value tolerance for building orthonormal locked bases `Q_l`.
+# Used by: ocv/pretrain_lock.py
+
+LOCK_ADV_WEIGHT_DEFAULT: float = 0.20
+# Maximum weight `lambda_adv` on the bounded `ShadowCopyProbe` confinement penalty.
+# Used by: ocv/pretrain_lock.py
+
+LOCK_WARMUP_STEPS_DEFAULT: int = 200
+# Linear warmup steps for ramping `ShadowCopyProbe` confinement weight from 0 to `lambda_adv`.
+# Used by: ocv/pretrain_lock.py
+
+LOCK_PROBE_HIDDEN_DIM: int = 128
+# Hidden width of the 2-layer `ShadowCopyProbe` MLP discriminator.
+# Used by: ocv/pretrain_lock.py

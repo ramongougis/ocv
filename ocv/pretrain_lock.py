@@ -31,6 +31,7 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
+from . import config as ocv_cfg
 from .pack import OCVPack, OCVStack
 
 
@@ -52,7 +53,7 @@ def _orthonormal_basis_from_packs(
     include_src: bool = True,
     include_push: bool = True,
     include_pull: bool = True,
-    svd_tol: float = 1e-5,
+    svd_tol: float = ocv_cfg.LOCK_SVD_TOL,
 ) -> Dict[int, torch.Tensor]:
     """Collect per-layer orthonormal locked bases Q_l [d, r_l] across one or more OCVPacks."""
     per_layer_cols: Dict[int, List[torch.Tensor]] = {}
@@ -82,7 +83,7 @@ def _orthonormal_basis_from_packs(
 class ShadowCopyProbe(nn.Module):
     """2-layer nonlinear discriminator over orthogonal-complement activations h_perp."""
 
-    def __init__(self, d_model: int, num_targets: int = 1, hidden_dim: int = 128):
+    def __init__(self, d_model: int, num_targets: int = 1, hidden_dim: int = ocv_cfg.LOCK_PROBE_HIDDEN_DIM):
         super().__init__()
         self.fc1 = nn.Linear(d_model, hidden_dim)
         self.fc2 = nn.Linear(hidden_dim, num_targets)
@@ -282,8 +283,8 @@ class OCVTrainingLockController:
         propagate_downstream: bool = True,
         confinement: bool = False,
         probe_layer_idx: Optional[int] = None,
-        adv_weight: float = 0.20,
-        warmup_steps: int = 200,
+        adv_weight: float = ocv_cfg.LOCK_ADV_WEIGHT_DEFAULT,
+        warmup_steps: int = ocv_cfg.LOCK_WARMUP_STEPS_DEFAULT,
         trainable_only: bool = True,
         attach_packs_during_train: bool = False,
     ):
@@ -319,7 +320,7 @@ class OCVTrainingLockController:
         if self.confinement:
             d_model = next(iter(self.bases_by_layer.values())).shape[0]
             dev = next(model.parameters()).device
-            self.probe = ShadowCopyProbe(d_model, num_targets=1, hidden_dim=128).to(dev)
+            self.probe = ShadowCopyProbe(d_model, num_targets=1, hidden_dim=ocv_cfg.LOCK_PROBE_HIDDEN_DIM).to(dev)
             self.probe_opt = torch.optim.AdamW(self.probe.parameters(), lr=2e-3, weight_decay=0.01)
 
             def _cap_hook(_mod, _inp, out):

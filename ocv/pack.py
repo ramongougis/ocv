@@ -11,6 +11,7 @@ from safetensors.torch import load_file as st_load_file
 from safetensors.torch import save_file as st_save_file
 
 from ocv.adapter import ModelAdapter
+from ocv import config as ocv_cfg
 from ocv.layer import OCVLayer
 
 
@@ -195,8 +196,8 @@ class OCVStack:
         packs: Iterable[OCVPack],
         *,
         unified: bool = True,
-        blend_mode: str = "nmc",
-        global_cap_scale: float = 1.0,
+        blend_mode: str = ocv_cfg.STACK_BLEND_MODE_DEFAULT,
+        global_cap_scale: float = ocv_cfg.GLOBAL_CAP_SCALE_DEFAULT,
     ):
         self.packs: List[OCVPack] = list(packs)
         self.unified = bool(unified)
@@ -208,7 +209,7 @@ class OCVStack:
     def total_kb(self) -> float:
         return round(sum(p.size_kb for p in self.packs), 2)
 
-    def check_geometry(self, overlap_thresh: float = 0.45) -> Dict[str, Any]:
+    def check_geometry(self, overlap_thresh: float = ocv_cfg.OVERLAP_WARN_THRESH) -> Dict[str, Any]:
         """Fast (<2 ms) pairwise detector/target cosine diagnostic across stacked packs."""
         names = [p.name for p in self.packs]
         n = len(self.packs)
@@ -327,14 +328,14 @@ class OCVStack:
                             m._decode_steps = torch.zeros_like(m._latched)
                         m._decode_steps = m._decode_steps + 1.0
                         s_k = m._latched.to(dev) * (m.decode_decay ** m._decode_steps.to(dev))
-                        s_k = torch.where(s_k > 1e-3, s_k, torch.zeros_like(s_k))
+                        s_k = torch.where(s_k > ocv_cfg.DECODE_STOP_EPS, s_k, torch.zeros_like(s_k))
                         ens = s_k.unsqueeze(1)
                         if m.fourier_harmonics > 0 and m._latched_tvec is not None and m._latched_tvec.shape[0] == B:
                             tvec = m._latched_tvec.to(dev)
                         else:
                             tvec = m.compute_scaled_target_vector(None, U_src, U_push, U_pull)
 
-                    if not (ens > 1e-5).any():
+                    if not (ens > ocv_cfg.ACTIVE_GATE_EPS).any():
                         continue
 
                     delta = ens.unsqueeze(-1) * tvec.unsqueeze(1)

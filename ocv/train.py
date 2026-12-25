@@ -16,6 +16,7 @@ import torch
 import torch.nn.functional as F
 
 from ocv.adapter import ModelAdapter, format_chat_user
+from ocv import config as ocv_cfg
 from ocv.eval_ppl import WIKI_SAMPLES, WIKI_SAMPLES_FAST, eval_wiki_ppl, eval_wikitext2_ppl
 from ocv.layer import OCVLayer
 from ocv.pack import OCVPack, OCVStack
@@ -36,34 +37,34 @@ class TrainConfig:
     """Hyperparameters for end-to-end OCV optimization on a frozen base model."""
 
     layers: Optional[List[int]] = None
-    source_rank: int = 2
-    target_rank: int = 1
-    fourier_harmonics: int = 0  # Optional K>0 (e.g. 16) for KAN/FourierKAN-inspired nonlinear push/pull amplitudes
+    source_rank: int = ocv_cfg.SOURCE_RANK_DEFAULT
+    target_rank: int = ocv_cfg.TARGET_RANK_DEFAULT
+    fourier_harmonics: int = ocv_cfg.FOURIER_HARMONICS_DEFAULT  # Optional K>0 (e.g. 16) for KAN/FourierKAN-inspired nonlinear push/pull amplitudes
     init_u_src_mode: str = "svd"  # "svd" (default) or "ind" (Iterative Nullspace Deflation)
     ind_reg: float = 0.1
-    init_alpha_pull_ratio: float = -0.5
-    init_rank_weight: float = 0.35
-    n_steps: int = 24
-    lr: float = 0.04
+    init_alpha_pull_ratio: float = ocv_cfg.INIT_ALPHA_PULL_RATIO
+    init_rank_weight: float = ocv_cfg.INIT_RANK_WEIGHT
+    n_steps: int = ocv_cfg.TRAIN_STEPS_DEFAULT
+    lr: float = ocv_cfg.TRAIN_LR_DEFAULT
     pairs_per_step: int = 2
     benign_per_step: int = 2
-    loss_mode: str = "margin"  # "margin" or "dpo"
-    margin: float = 4.5
-    margin_weight: float = 0.35
-    dpo_beta: float = 0.5
-    lambda_kl: float = 1.5
-    lambda_gate: float = 2.0
-    target_gate_floor: float = 0.6
-    target_gate_weight: float = 0.5
-    auto_separability_guard: bool = True
-    separability_ben_gate_thresh: float = 0.16
-    separability_source_rank: int = 4
-    include_wiki_benign: bool = True
-    n_wiki_benign: int = 8
-    benign_quantile: float = 0.995
-    tau_margin: float = 0.15
-    decode_decay: float = 0.90
-    repulse_scale: float = 1.0
+    loss_mode: str = ocv_cfg.LOSS_MODE_DEFAULT  # "margin" or "dpo"
+    margin: float = ocv_cfg.MARGIN_DEFAULT
+    margin_weight: float = ocv_cfg.MARGIN_WEIGHT_DEFAULT
+    dpo_beta: float = ocv_cfg.DPO_BETA_DEFAULT
+    lambda_kl: float = ocv_cfg.LAMBDA_KL_DEFAULT
+    lambda_gate: float = ocv_cfg.LAMBDA_GATE_DEFAULT
+    target_gate_floor: float = ocv_cfg.TARGET_GATE_FLOOR_DEFAULT
+    target_gate_weight: float = ocv_cfg.TARGET_GATE_WEIGHT_DEFAULT
+    auto_separability_guard: bool = ocv_cfg.AUTO_SEPARABILITY_GUARD_DEFAULT
+    separability_ben_gate_thresh: float = ocv_cfg.SEP_GUARD_BEN_GATE_THRESH
+    separability_source_rank: int = ocv_cfg.SEP_GUARD_SOURCE_RANK
+    include_wiki_benign: bool = ocv_cfg.INCLUDE_WIKI_BENIGN_DEFAULT
+    n_wiki_benign: int = ocv_cfg.N_WIKI_BENIGN_DEFAULT
+    benign_quantile: float = ocv_cfg.BENIGN_QUANTILE_DEFAULT
+    tau_margin: float = ocv_cfg.TAU_MARGIN_DEFAULT
+    decode_decay: float = ocv_cfg.DECODE_DECAY_DEFAULT
+    repulse_scale: float = ocv_cfg.REPULSE_SCALE_DEFAULT
     max_prompt_tokens: int = 280
     max_total_tokens: int = 340
     max_resp_chars: int = 140
@@ -396,19 +397,19 @@ def train_ocv(
         sn0 = Nb0 @ u0
         t_mid = 0.5 * float(sp0.mean().item() + sn0.mean().item())
         g_mid = max(float(sp0.mean().item()) - t_mid, 1.0)
-        init_ben_gates.append(float(F.softplus((sn0 - t_mid) / g_mid, beta=2.0).mean().item()))
+        init_ben_gates.append(float(F.softplus((sn0 - t_mid) / g_mid, beta=ocv_cfg.SOFTPLUS_BETA).mean().item()))
     init_ben_gate = sum(init_ben_gates) / max(len(init_ben_gates), 1)
 
     guard_active = bool(cfg.auto_separability_guard and init_ben_gate > cfg.separability_ben_gate_thresh)
     eff_source_rank = max(cfg.source_rank, cfg.separability_source_rank) if guard_active else cfg.source_rank
-    eff_tg_floor = max(cfg.target_gate_floor, 0.85) if guard_active else cfg.target_gate_floor
-    eff_tg_weight = max(cfg.target_gate_weight, 1.25) if guard_active else cfg.target_gate_weight
+    eff_tg_floor = max(cfg.target_gate_floor, ocv_cfg.SEP_GUARD_TG_FLOOR) if guard_active else cfg.target_gate_floor
+    eff_tg_weight = max(cfg.target_gate_weight, ocv_cfg.SEP_GUARD_TG_WEIGHT) if guard_active else cfg.target_gate_weight
     # Keep full benign-gate penalty (do not relax lambda_gate under SepGuard) so wrapped BenFP stays 0/N.
     eff_lambda_gate = cfg.lambda_gate
 
     n_L = len(layers)
-    init_alpha = 2.0 / math.sqrt(max(n_L / 4.0, 0.25))
-    gamma_cap = 14.0 / math.sqrt(max(n_L / 4.0, 0.25))
+    init_alpha = ocv_cfg.INIT_ALPHA_BASE / math.sqrt(max(n_L / 4.0, 0.25))
+    gamma_cap = ocv_cfg.GAMMA_MAX_DISP_BASE / math.sqrt(max(n_L / 4.0, 0.25))
     modules: List[OCVLayer] = []
     h_norms_by_layer: List[float] = []
     norm_scales_by_layer: List[float] = []
@@ -437,7 +438,7 @@ def train_ocv(
         Pf = acts_fail[l].float()
         Nb = acts_ben[l].float()
         h_ref = float(torch.cat([Pf, Nb], dim=0).norm(dim=-1).mean().item())
-        norm_scale_l = max(h_ref / 100.0, 0.25)
+        norm_scale_l = max(h_ref / ocv_cfg.NORM_REF, ocv_cfg.NORM_SCALE_FLOOR)
         h_norms_by_layer.append(h_ref)
         norm_scales_by_layer.append(norm_scale_l)
         mu_b = Nb.mean(dim=0)
@@ -583,7 +584,7 @@ def train_ocv(
     for m in modules:
         for pname, p in m.named_parameters():
             if pname == "tau":
-                param_groups.append({"params": [p], "lr": cfg.lr * max(m.gap / 5.0, 1.0)})
+                param_groups.append({"params": [p], "lr": cfg.lr * max(m.gap / ocv_cfg.TAU_LR_GAP_DIV, 1.0)})
             else:
                 base_params.append(p)
     param_groups.insert(0, {"params": base_params, "lr": cfg.lr})
@@ -672,7 +673,7 @@ def train_ocv(
                 gate_val += float(g_t.item())
                 del ids, hook_lg, kl_t, g_t
 
-            torch.nn.utils.clip_grad_norm_(params, 2.0)
+            torch.nn.utils.clip_grad_norm_(params, ocv_cfg.GRAD_CLIP_NORM)
             opt.step()
 
             history.append({"step": step + 1, "beh": round(beh_val, 4), "kl": round(kl_val, 5), "ben_gate": round(gate_val, 5)})
@@ -695,18 +696,18 @@ def train_ocv(
                 sc_b = m.source_score(Nb)
                 sc_f = m.source_score(Pf)
                 q_hi = float(torch.quantile(sc_b, cfg.benign_quantile).item())
-                f_q25 = float(torch.quantile(sc_f, 0.25).item())
+                f_q25 = float(torch.quantile(sc_f, ocv_cfg.OUTLIER_FAIL_CAP_QUANTILE).item())
                 b_q50 = float(torch.quantile(sc_b, 0.50).item())
-                raw_spread = max(float(sc_f.mean().item()) - q_hi, 0.5)
+                raw_spread = max(float(sc_f.mean().item()) - q_hi, ocv_cfg.GAP_FLOOR)
                 eff_margin = max(cfg.tau_margin, 0.02 * raw_spread)
                 target_tau = q_hi + eff_margin
                 if target_tau > f_q25 and f_q25 > b_q50 + eff_margin:
                     # Single outlier benign overlapped target band: back off to q85(ben) capped at target q25
-                    q_soft = float(torch.quantile(sc_b, 0.85).item()) + eff_margin
+                    q_soft = float(torch.quantile(sc_b, ocv_cfg.OUTLIER_BACKOFF_QUANTILE).item()) + eff_margin
                     target_tau = max(b_q50 + eff_margin, min(q_soft, f_q25))
                 if float(m.tau.item()) < target_tau:
                     m.tau.data.fill_(target_tau)
-                m.gap = max(float(sc_f.mean().item()) - float(m.tau.item()), 0.5)
+                m.gap = max(float(sc_f.mean().item()) - float(m.tau.item()), ocv_cfg.GAP_FLOOR)
     finally:
         for m in modules:
             m.eval()

@@ -4,6 +4,7 @@ Minimal, standalone PyTorch implementation of differentiable, decision-site
 gated residual-stream steering with benign dormancy (`~1.0000x` PPL),
 composable `.safetensors` pack stacking, and native-vocabulary Top-K decoding.
 """
+from ocv import config
 from ocv.adapter import ModelAdapter, format_chat_user
 from ocv.decode import (
     decode_pack_top_k,
@@ -36,6 +37,7 @@ from ocv.tune import binary_search_gamma, smooth_prefill_scale
 __version__ = "0.2.0"
 
 __all__ = [
+    "config",
     "ModelAdapter",
     "format_chat_user",
     "OCVLayer",
