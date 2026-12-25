@@ -4,6 +4,7 @@
   <a href="https://www.python.org/downloads/"><img src="https://img.shields.io/badge/Python-3.10%2B-blue.svg" alt="Python 3.10+"></a>
   <a href="https://github.com/ramongougis/ocv/actions/workflows/codeql.yml"><img src="https://github.com/ramongougis/ocv/actions/workflows/codeql.yml/badge.svg" alt="CodeQL Advanced"></a>
   <a href="https://github.com/ramongougis/ocv/actions/workflows/scorecard.yml"><img src="https://github.com/ramongougis/ocv/actions/workflows/scorecard.yml/badge.svg" alt="Scorecard supply-chain security"></a>
+  <a href="https://huggingface.co/anarmorarm/ocv"><img src="https://img.shields.io/badge/%F0%9F%A4%97%20HuggingFace-Packs-yellow.svg" alt="HuggingFace Packs"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache_2.0-blue.svg" alt="License: Apache 2.0"></a>
 </p>
 
@@ -61,6 +62,9 @@ The overall OCV mechanism works as follows:
 ```bash
 # Install OCV with 4-bit quantization support
 pip install -e ".[quant]"
+
+# Download pre-trained .safetensors packs from HuggingFace (optional; required for chat.py without training)
+huggingface-cli download anarmorarm/ocv --local-dir results
 
 # OCV chat (see below for a list of behaviors or how to implement your own)
 python scripts/chat.py --behaviors deception
