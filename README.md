@@ -1,4 +1,6 @@
+<p align="center">
 # Objective Concept Vectors
+</p>
 
 <p align="center">
   <a href="https://www.python.org/downloads/"><img src="https://img.shields.io/badge/Python-3.10%2B-blue.svg" alt="Python 3.10+"></a>
