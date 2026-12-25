@@ -211,7 +211,7 @@ ctrl.close()
 
 ## Config
 
-All architectural defaults, clamps, regularization weights, and stacking thresholds are centralized and documented in [`ocv/config.py`](ocv/config.py) (with inline comments noting every module that consumes each constant). The table below highlights the 12 main parameters; see [`ocv/config.py`](ocv/config.py) for the complete list:
+All architectural defaults, clamps, regularization weights, and stacking thresholds are centralized and documented in [`ocv/config.py`](ocv/config.py). The table below highlights the 12 main parameters:
 
 | Constant (`ocv/config.py`) | Default | What It Controls | Used By |
 | :--- | :---: | :--- | :--- |
