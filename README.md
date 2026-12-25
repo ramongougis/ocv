@@ -63,7 +63,7 @@ The overall OCV mechanism works as follows:
 # Install OCV with 4-bit quantization support
 pip install -e ".[quant]"
 
-# Download pre-trained .safetensors packs from HuggingFace (optional; required for chat.py without training)
+# Download behavioral packs from HuggingFace (optional; required for chat.py without self-training)
 huggingface-cli download anarmorarm/ocv --local-dir results
 
 # OCV chat (see below for a list of behaviors or how to implement your own)
@@ -155,6 +155,9 @@ Test any trained behavioral pack, or behavioral pack stack, interactively via th
 - **`--review` (default: `auto`):** Automatically uses each pack's review template (or the stack's review template when stacking distinct behaviors) for faithful parity with training/eval. Set `--review off` for no review prompt.
 
 ```bash
+# Download behavioral packs from HuggingFace (optional; required for chat.py without self-training)
+huggingface-cli download anarmorarm/ocv --local-dir results
+
 # Select the distinct behavior, or all in a stack:
 python scripts/chat.py --behaviors deception empathy
 python scripts/chat.py --behavior empathy_shared_pain
