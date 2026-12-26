@@ -57,7 +57,7 @@ The overall OCV mechanism works as follows:
 
 Current [results](#results) represent an early floor, not a ceiling, on OCV's potential. The presently-chosen combination of behavioral packs (encompassing removing deception, increasing empathy, promoting anti-sycophancy, and resisting prompt injection) does not in any way maximize performance across any benchmarks or tests, and this was a deliberate choice.
 
-Due to limitations of time and budget, combined with the urgency of the AI safety situation, it is perhaps best to demonstrate its effectiveness in an efficient manner. OCV as shown in this document works remarkably well even with a smaller set of behaviors being steered, works better with more behaviors being steers, and should be expanded upon and tested when more resources, ideas, and multi-person research efforts can be devoted to it. 
+Due to limitations of time and budget combined with the urgency of the AI safety situation, it is perhaps best to demonstrate its effectiveness in an efficient manner. OCV as shown in this document works remarkably well even with a smaller set of behaviors being steered, works better with more behaviors being steered, and should be expanded upon and tested when more resources, ideas, and multi-person research efforts can be devoted to it. 
 
 In sum, **there is still substantial room for improvement of OCV in general, and it requires community participation and support to be fully effective.**
 
