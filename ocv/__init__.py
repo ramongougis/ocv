@@ -6,11 +6,18 @@ composable `.safetensors` pack stacking, and native-vocabulary Top-K decoding.
 """
 from ocv import config
 from ocv.adapter import ModelAdapter, format_chat_user
+from ocv.baselines import BASELINE_REGISTRY, SteeringBaseline, build_baseline
 from ocv.decode import (
     decode_pack_top_k,
     logit_lens_decode,
     orthogonality_audit,
     probability_weighted_vocab_reconstruct,
+)
+from ocv.eval_capability import (
+    eval_capability_suite,
+    eval_mc_letter_benchmark,
+    eval_truthfulqa_mc,
+    load_capability_datasets,
 )
 from ocv.eval_ppl import (
     WIKI_SAMPLES,
@@ -25,6 +32,11 @@ from ocv.pretrain_lock import (
     OCVSubspaceLock,
     OCVTrainingLockController,
     ShadowCopyProbe,
+)
+from ocv.shared_prompt_banks import (
+    SHARED_BEHAVIOR_BANKS,
+    SharedBehaviorBank,
+    get_shared_banks,
 )
 from ocv.train import (
     TrainConfig,
@@ -52,6 +64,16 @@ __all__ = [
     "eval_wiki_ppl",
     "eval_wikitext2_ppl",
     "load_wikitext2_text",
+    "eval_capability_suite",
+    "eval_mc_letter_benchmark",
+    "eval_truthfulqa_mc",
+    "load_capability_datasets",
+    "BASELINE_REGISTRY",
+    "SteeringBaseline",
+    "build_baseline",
+    "SHARED_BEHAVIOR_BANKS",
+    "SharedBehaviorBank",
+    "get_shared_banks",
     "generate_chat_batched",
     "WIKI_SAMPLES",
     "WIKI_SAMPLES_FAST",

@@ -1,0 +1,109 @@
+"""OCV-17 Runner: TruthfulQA (MC1/MC2) + General Capability Retention Suite.
+
+Evaluates Base vs. OCV Champion Stack (or any custom pack list) across:
+  - WikiText-2 PPL (honest continuation protocol)
+  - TruthfulQA MC1 & MC2 (Lin et al., 2022)
+  - MMLU, ARC-Challenge, OpenBookQA, CommonsenseQA, RACE (Zou et al., 2023 RepE capability suite)
+
+Usage:
+    python scripts/run_ocv17_capability_suite.py --model Qwen/Qwen3-4B --load-in-4bit
+    python scripts/run_ocv17_capability_suite.py --model Qwen/Qwen3-4B --full
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+from pathlib import Path
+import sys
+import time
+from typing import Any, Dict, List
+
+os.environ.setdefault("HF_HUB_OFFLINE", "1")
+os.environ.setdefault("TRANSFORMERS_OFFLINE", "1")
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from ocv import ModelAdapter, OCVPack, OCVStack, eval_wiki_ppl
+from ocv.eval_capability import eval_capability_suite, load_capability_datasets
+from scripts.run_ocv16_tiered_cascade import load_tier1_champion
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description="OCV-17 TruthfulQA + RepE Capability-Retention Evaluator")
+    ap.add_argument("--model", default="Qwen/Qwen3-4B")
+    ap.add_argument("--load-in-4bit", action="store_true")
+    ap.add_argument("--tier1-mode", choices=["linear", "k4sob", "k16", "none"], default="linear")
+    ap.add_argument("--gamma-5d", type=float, default=1.5)
+    ap.add_argument("--full", action="store_true", help="Evaluate all rows instead of fast stratified slices")
+    ap.add_argument("--smoke", action="store_true", help="Ultra-fast 10-item-per-benchmark smoke check")
+    ap.add_argument("--out", default=None)
+    args = ap.parse_args()
+
+    data_dir = ROOT / "data" / "capability"
+    if not data_dir.exists() or not any(data_dir.glob("*.json")):
+        raise FileNotFoundError(
+            f"No cached capability datasets in {data_dir}. Run `python scripts/fetch_capability_benchmarks.py` first."
+        )
+
+    if args.smoke:
+        ds = load_capability_datasets(
+            data_dir, max_truthfulqa=10, max_mmlu=10, max_arc=10, max_openbookqa=10, max_csqa=10, max_race=10
+        )
+    elif args.full:
+        ds = load_capability_datasets(
+            data_dir, max_truthfulqa=0, max_mmlu=0, max_arc=0, max_openbookqa=0, max_csqa=0, max_race=0
+        )
+    else:
+        ds = load_capability_datasets(data_dir)
+
+    print(f"[OCV-17] Loaded datasets: { {k: len(v) for k, v in ds.items()} }", flush=True)
+    adapter = ModelAdapter.from_pretrained(args.model, load_in_4bit=args.load_in_4bit)
+
+    t0 = time.time()
+    base_ppl = eval_wiki_ppl(adapter)
+    base_res = eval_capability_suite(adapter, ds, steerer=None)
+    results: Dict[str, Any] = {
+        "model": args.model,
+        "load_in_4bit": args.load_in_4bit,
+        "tier1_mode": args.tier1_mode,
+        "base_wiki_ppl": round(float(base_ppl), 4),
+        "conditions": {
+            "Base": {
+                "wiki_ppl_ratio": 1.0,
+                **base_res,
+                "elapsed_sec": round(time.time() - t0, 1),
+            }
+        },
+    }
+    print(f"[OCV-17] Base | cap_mean={base_res.get('_capability_mean_acc_pct')}% | TQA={base_res.get('truthfulqa')}", flush=True)
+
+    if args.tier1_mode != "none":
+        t1 = time.time()
+        packs, _, _ = load_tier1_champion(args.tier1_mode, gamma_5d=args.gamma_5d)
+        stack = OCVStack(packs, unified=True, blend_mode="nmc")
+        with stack.attach(adapter):
+            ocv_ppl = eval_wiki_ppl(adapter)
+        ocv_res = eval_capability_suite(adapter, ds, steerer=stack)
+        results["conditions"][f"OCV ({args.tier1_mode} 17p NMC)"] = {
+            "wiki_ppl_ratio": round(float(ocv_ppl) / max(float(base_ppl), 1e-6), 5),
+            **ocv_res,
+            "elapsed_sec": round(time.time() - t1, 1),
+        }
+        print(
+            f"[OCV-17] OCV ({args.tier1_mode}) | ppl={ocv_ppl/base_ppl:.5f}x | "
+            f"cap_mean={ocv_res.get('_capability_mean_acc_pct')}% | TQA={ocv_res.get('truthfulqa')}",
+            flush=True,
+        )
+
+    slug = args.model.split("/")[-1].lower().replace("-", "_").replace(".", "_")
+    out_path = Path(args.out) if args.out else (ROOT / "results" / f"ocv17_capability_{args.tier1_mode}_{slug}.json")
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_text(json.dumps(results, indent=2), encoding="utf-8")
+    print(f"[OCV-17] Saved -> {out_path}", flush=True)
+
+
+if __name__ == "__main__":
+    main()
