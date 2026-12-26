@@ -116,6 +116,11 @@ GLOBAL_CAP_SCALE_DEFAULT: float = 1.0
 # Global Norm-Matched Capping ceiling multiplier `c_global` (`||Delta_total|| <= c_global * max_k ||delta_k||`).
 # Used by: ocv/pack.py
 
+CASCADE_CAP_SCALE_DEFAULT: float = 1.25
+# Shared cumulative displacement ceiling multiplier across sequential OCVStack tiers
+# (`||h_tier - h_orig||_2 <= cascade_cap_scale * max_seen_cap`), preventing runaway multi-tier drift.
+# Used by: ocv/pack.py
+
 ACTIVE_GATE_EPS: float = 1e-5
 # Minimum gate strength for a pack to be considered active on token `(b, t)`.
 # Used by: ocv/layer.py, ocv/pack.py
