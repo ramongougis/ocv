@@ -53,7 +53,7 @@ The overall OCV mechanism works as follows:
 5. **Single-Pack Gated Steering:** When using one behavioral pack, the detection gate fires only when it recognizes the targeted behavior in the input context, gently rotating the model's internal activations toward the desired behavior and away from the unwanted, contrastive behavior.
 6. **Multi-Pack Stacking (`OCVStack` v2 `NMC`):** When stacking multiple behavioral packs together, `OCVStack` checks every pack's detection gate at the same time on the clean residual state and caps their combined steering effect via norm-matched capping so overlapping packs reinforce each other without degrading output fluency.
 
-### Room for Growth
+### ⚠️ Room for Growth
 
 Current [results](#results) represent an early floor, not a ceiling, on OCV's potential. The presently-chosen combination of behavioral packs (encompassing removing deception, increasing empathy, promoting anti-sycophancy, and resisting prompt injection) does not in any way maximize performance across any benchmarks or tests, and this was a deliberate choice.
 
