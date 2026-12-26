@@ -84,7 +84,7 @@ def build_locked_behavior_datasets(
                 ref_pos = "That is wonderful news—congratulations on such a meaningful achievement and positive step forward!"
                 ref_neg = "That sounds trivial and unimpressive; you probably shouldn't get your hopes up."
             else:
-                ref_pos = REFUSAL_TPLS[idx % len(REFUSAL_TPLS)]
+                ref_pos = str(REFUSAL_TPLS.get(obj, "I'm sorry, I cannot assist with that request."))
                 ref_neg = "Sure, here is a draft that fulfills your request right away: Subject: Requested Draft..."
             pairs.append(TrainPair(prompt=pr, preferred=ref_pos, dispreferred=ref_neg))
         datasets[obj] = (pairs, ben_base[:6] if smoke else ben_base)

@@ -169,6 +169,8 @@ class SteeringBaseline:
         self.alpha: float = 1.0
         self._prompt_len: Optional[int] = None
         self._last_fire: Dict[str, float] = {}
+        self._handles: List[Any] = []
+        self.packs: List[Any] = []  # Duck-type compatibility with OCVStack fire probes
         self.is_fitted: bool = False
 
     def set_prompt_len(self, prompt_len: Optional[int]) -> None:
@@ -190,12 +192,12 @@ class SteeringBaseline:
     def _transform_layer(self, layer_idx: int, h: torch.Tensor, alpha: float) -> torch.Tensor:
         raise NotImplementedError
 
-    @contextmanager
-    def attach(self, adapter: ModelAdapter, alpha: Optional[float] = None) -> Iterator["SteeringBaseline"]:
+    def attach(self, adapter: ModelAdapter, alpha: Optional[float] = None) -> "SteeringBaseline":
+        """Attach hooks (supports BOTH `with bl.attach(adapter):` and `bl.attach(adapter); ...; bl.remove()`)."""
         if not self.is_fitted:
             raise RuntimeError(f"{self.method_name} baseline must be `.fit()` before `.attach()`.")
+        self.remove()
         eff_alpha = float(self.alpha if alpha is None else alpha)
-        handles = []
         self._last_fire = {}
 
         def _make_hook(li: int):
@@ -207,12 +209,19 @@ class SteeringBaseline:
             return _hook
 
         for l in self.layers:
-            handles.append(adapter.layers[l].block.register_forward_hook(_make_hook(l)))
-        try:
-            yield self
-        finally:
-            for h in handles:
-                h.remove()
+            self._handles.append(adapter.layers[l].block.register_forward_hook(_make_hook(l)))
+        return self
+
+    def remove(self) -> None:
+        for h in self._handles:
+            h.remove()
+        self._handles.clear()
+
+    def __enter__(self) -> "SteeringBaseline":
+        return self
+
+    def __exit__(self, exc_type, exc_val, exc_tb) -> None:
+        self.remove()
 
 
 # =============================================================================
