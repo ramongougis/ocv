@@ -29,7 +29,8 @@
 
 It builds upon the following representation engineering techniques:
 - representation subspace projection & analysis ([RepE](#ref-zou2023))
-- bi-directional contrastive preference pair optimization ([BiPO](#ref-cao2024), [LoReFT](#ref-wu2024))
+- bi-directional contrastive preference pair optimization ([BiPO](#ref-cao2024))
+- learned low-rank orthonormal subspace interventions on frozen representations ([LoReFT](#ref-wu2024))
 - conditional & dynamic token-level gating ([CAST](#ref-lee2024), [DAC](#ref-scalena2024), [DIRECTER](#ref-kang2026))
 - norm-preserving rotational geometry & residual scale calibration ([Angular Steering](#ref-vu2025), [Selective Steering](#ref-dang2026), [Massive Activations](#ref-sun2024))
 - multi-behavior composition ([Conceptor Steering](#ref-postmus2024))
