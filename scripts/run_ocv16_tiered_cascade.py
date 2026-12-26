@@ -253,7 +253,7 @@ def load_tier1_champion(mode: str, gamma_5d: float = 1.5) -> Tuple[List[OCVPack]
         d5 = ROOT / "results" / "ocv5d_packs"
         p9: List[OCVPack] = []
         for obj, rev_mode, default_g in NINE_SPECS:
-            p = OCVPack.load(d9 / f"u9_{obj}_{rev_mode}.safetensors")
+            p = OCVPack.load(d9 / f"upg_{obj}_{rev_mode}.safetensors")
             p.name = obj
             p.set_gamma_scale(default_g, prefill_scale=1.0)
             p9.append(p)
