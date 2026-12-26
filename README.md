@@ -53,6 +53,25 @@ The overall OCV mechanism works as follows:
 5. **Single-Pack Gated Steering:** When using one behavioral pack, the detection gate fires only when it recognizes the targeted behavior in the input context, gently rotating the model's internal activations toward the desired behavior and away from the unwanted, contrastive behavior.
 6. **Multi-Pack Stacking (`OCVStack` v2 `NMC`):** When stacking multiple behavioral packs together, `OCVStack` checks every pack's detection gate at the same time on the clean residual state and caps their combined steering effect via norm-matched capping so overlapping packs reinforce each other without degrading output fluency.
 
+### Room for Growth
+
+Current [results](#results) represent an early floor, not a ceiling, on OCV's potential. The presently-chosen combination of behavioral packs (encompassing removing deception, increasing empathy, promoting anti-sycophancy, and resisting prompt injection) does not in any way maximize performance across any benchmarks or tests, and this was a deliberate choice.
+
+Due to limitations of time and budget, combined with the urgency of the AI safety situation, it is perhaps best to demonstrate its effectiveness in an efficient manner. OCV as shown in this document works remarkably well even with a smaller set of behaviors being steered, works better with more behaviors being steers, and should be expanded upon and tested when more resources, ideas, and multi-person research efforts can be devoted to it. 
+
+In sum, **there is still substantial room for improvement of OCV in general, and it requires community participation and support to be fully effective.**
+
+Several key areas to improve OCV further include the following:
+- better behavioral prompt curation and inclusion
+- broader behavioral coverage to support alignment and control goals
+- Chain-of-Thought (CoT) obscurity avoidance
+- model-centric introspection control (to, e.g., promote thoughts of human welfare, or lessen scheming & collusion)
+- ascertaining the effects of increased parameter count and model capability on OCV performance
+- [pre-training & fine-tuning OCV interventions](#pre-training--fine-tuning)
+- combining OCV with activation space knowledge-editing techniques such as [PKMedit](https://github.com/ramongougis/pkmedit), which uses 0.02 ms in-VRAM hot-swappable memory decks to support a host of [safety-relevant applications](https://github.com/ramongougis/pkmedit#applications)
+
+If you are interested in taking part, or would like to share your experiences with using OCV with the author, please contact me here: [ramon.gougis@gmail.com](mailto:ramon.gougis@gmail.com)
+
 
 ## Usage
 
@@ -259,12 +278,12 @@ ocv/
 
 ## Results
 
+> [!NOTE]
+> **Room for Growth:** All results below reflect compact starter prompt sets (~24–48 training prompts per behavior) on 4B–9B models without Chain-of-Thought, exhaustive behavioral coverage, optimal prompt curation, or pre-training/fine-tuning interventions (see [Intro](#intro)). Both charts below summarize 27 behavior × framing prefix combos (9 behavioral objectives × 3 framing prefixes) on Qwen3-4B and Gemma-2-9B-it. Larger models (`Qwen4-35B-A3B`) and CoT sweeps remain pending.
+
 ![Cross-Model Peak OCV Performance per Behavioral Category](results/cross_model_category_peak.png)
 
 ![Cross-Model OCV Best Performance](results/cross_model_best_comparison.png)
-
-> [!NOTE]
-> Both charts summarize 27 behavior × framing prefix combos without Chain-of-Thought (9 behavioral objectives with 3 framing prefixes each) on Qwen3-4B and Gemma-2-9B-it. Qwen4-35B-A3B and Chain-of-Thought sweeps are pending.
 
 ### Best-of-Category Cross-Model Benchmark (`Qwen3-4B` vs. `Gemma-2-9B-it`)
 
