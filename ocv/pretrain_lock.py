@@ -1,9 +1,10 @@
-"""Experimental Training-Time Subspace Locking for Pre-Training, SFT, and LoRA.
+"""Experimental Pre-Fine Tuning Subspace Locking for SFT, LoRA, and Continual Training.
 
 STATUS: EXPERIMENTAL / UNTESTED AT SCALE.
 Generalizes sublock's Phase-2 AlphaEdit/GPM null-space gradient projection and
 nonlinear shadow-copy confinement to multi-layer OCV `.safetensors` packs (and
-`OCVStack`s), supporting full pre-training, SFT, and PEFT LoRA fine-tuning.
+`OCVStack`s), locking behavioral subspaces prior to and during SFT, PEFT LoRA
+fine-tuning, and continual training.
 
 Mechanism:
   1. Per-layer locked basis:
@@ -15,7 +16,7 @@ Mechanism:
          W_new <- W_prev + (I - Q_l Q_l^T) (W_raw - W_prev).
      Because projection acts on the post-step delta, it is 100% invariant to
      optimizer momentum/orthogonalization (Muon) and works identically on base
-     weights (pre-training / full SFT) and LoRA `B` matrices (`lora_B`).
+     weights (full SFT / continual training) and LoRA `B` matrices (`lora_B`).
   3. Optional nonlinear shadow-copy confinement:
        An auxiliary 2-layer MLP discriminator probes h_perp = (I - Q_l Q_l^T) h_l
        at a downstream probe layer; the backbone receives a bounded chance-push
@@ -111,7 +112,7 @@ class OCVSubspaceLock:
 
     Snapshots tracked residual-writing weight matrices before each optimizer step
     and projects every weight update onto P_perp = I - Q_l Q_l^T immediately after
-    `optimizer.step()`. Supports full pre-training, SFT, and PEFT LoRA (`lora_B`).
+    `optimizer.step()`. Supports full SFT, PEFT LoRA (`lora_B`), and continual training.
     """
 
     def __init__(
@@ -260,7 +261,7 @@ class OCVSubspaceLock:
 
 
 class OCVTrainingLockController:
-    """High-level training-time controller for Pre-Training, SFT, and LoRA with OCV packs.
+    """High-level pre-fine tuning controller for SFT, LoRA, and continual training with OCV packs.
 
     Usage in any PyTorch / HuggingFace / nanochat training loop:
         ctrl = OCVTrainingLockController.from_packs(model, [pack], confinement=True)

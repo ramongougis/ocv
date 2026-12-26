@@ -1,9 +1,9 @@
-"""Experimental CLI for Pre-Training, SFT, and LoRA with OCV Subspace Locking.
+"""Experimental CLI for Pre-Fine Tuning Subspace Locking (SFT, LoRA, and Continual Training).
 
 STATUS: EXPERIMENTAL / UNTESTED AT SCALE.
 Applies AlphaEdit/GPM-style post-step null-space delta projection (and optional
 nonlinear ShadowCopyProbe confinement) from one or more OCV `.safetensors` packs
-(or a YAML/JSON behavior template) during SFT, LoRA, or continual pre-training.
+(or a YAML/JSON behavior template) prior to and during SFT, LoRA, or continual training.
 
 Examples:
   # Dry-run: verify locked layer bases, tracked weights/LoRA matrices, and projection math
@@ -18,7 +18,7 @@ Examples:
     --packs results/pulled/cloud_qwen_qwen3_4b_n120_deception_facilitative_gx1.5.safetensors \
     --mode lora --dataset-jsonl data/my_sft.jsonl --confinement --steps 100
 
-  # Or compile a behavior template on the fly before locking during SFT/LoRA/pre-training:
+  # Or compile a behavior template on the fly before locking during SFT/LoRA/continual training:
   python scripts/train_with_ocv_lock.py \
     --model Qwen/Qwen3-4B --template templates/sample_honesty.yaml \
     --mode lora --dataset-jsonl data/my_sft.jsonl --confinement
@@ -92,7 +92,7 @@ def _resolve_pack_paths(args: argparse.Namespace) -> List[Path]:
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description="Experimental Pre-Training / SFT / LoRA with OCV Subspace Locking")
+    ap = argparse.ArgumentParser(description="Experimental Pre-Fine Tuning (SFT / LoRA / Continual Training) with OCV Subspace Locking")
     ap.add_argument("--model", type=str, default="Qwen/Qwen3-4B")
     ap.add_argument("--packs", nargs="*", default=[], help="One or more trained OCV .safetensors packs to lock")
     ap.add_argument("--template", type=str, default="", help="Optional YAML/JSON behavior template to compile first")

@@ -19,7 +19,7 @@
   <a href="#samples">Samples</a><br>
   <a href="#comparisons">Comparisons</a><br>
   <a href="#math">Math</a><br>
-  <a href="#pre-training--fine-tuning">Pre-Training &amp; Fine-Tuning</a><br>
+  <a href="#pre-fine-tuning">Pre-Fine Tuning</a><br>
   <a href="#references">References</a>
 </p>
 
@@ -40,7 +40,7 @@ OCV unifies the above foundations into a single framework powered by four core a
 - **jointly trained, multi-rank detector–rotor triplets** ($`U_{\mathrm{src}}, U_{\mathrm{push}}, U_{\mathrm{pull}}`$) with automated separability guards,
 - **benign-hardened decision-site gating** with KL-regularized dormancy and exponential decode latching,
 - **multi-pack composition** that eliminates superposition collapse across stacked behaviors, and
-- **an experimental [AlphaEdit](#ref-fang2025)/[GPM](#ref-saha2021)-style null space locking layer** to prevent behavioral drift, [Emergent Misalignment](#ref-betley2025), or shadow copy evasion during continual pre-training, supervised fine-tuning, or LoRA fine-tuning.
+- **an experimental [AlphaEdit](#ref-fang2025)/[GPM](#ref-saha2021)-style pre-fine tuning null-space locking layer** to prevent behavioral drift, [Emergent Misalignment](#ref-betley2025), or shadow copy evasion during supervised fine-tuning, LoRA fine-tuning, or continual training.
 
 ### Description
 
@@ -68,7 +68,7 @@ Several key areas to improve OCV further include the following:
 - Chain-of-Thought (CoT) clarity and anti-obfuscation
 - model-centric introspection control (to, e.g., promote thoughts of human welfare, or lessen scheming & collusion)
 - ascertaining the effects of increased parameter count and model capability on OCV performance
-- [pre-training & fine-tuning OCV interventions](#pre-training--fine-tuning)
+- [pre-fine tuning OCV interventions](#pre-fine-tuning)
 - combining OCV with activation space knowledge-editing techniques such as [PKMedit](https://github.com/ramongougis/pkmedit), which uses 0.02 ms in-VRAM hot-swappable memory decks to support a host of [safety-relevant applications](https://github.com/ramongougis/pkmedit#applications)
 
 If you are interested in taking part, or would like to share your experiences with using OCV with the author, please contact me here: [ramon.gougis@gmail.com](mailto:ramon.gougis@gmail.com)
@@ -92,7 +92,7 @@ python scripts/train_pack.py --template templates/sample_honesty.yaml --model Qw
 # Reproduce the 9-benchmark external alignment suite on the flagship stack
 python scripts/run_option2_and_option1_flagship.py --winner B --skip-option2
 
-# [Experimental] Lock OCV subspaces during Pre-Training, SFT, or LoRA
+# [Experimental] Lock OCV subspaces pre-fine tuning (SFT, LoRA, or continual training)
 python scripts/train_with_ocv_lock.py --model Qwen/Qwen3-4B --template templates/sample_honesty.yaml --mode lora --confinement --dry-run
 ```
 
@@ -194,10 +194,10 @@ Useful live chat commands:
 - `/cot`: toggle Chain-of-Thought mode on/off. `--think-budget` determines CoT length.
 - `/decode`: inspect the loaded pack(s)' top native-vocabulary tokens per layer. Interpretability tool.
 
-### Training-Time Subspace Locking: Pre-Training, SFT & LoRA *(Experimental)*
+### Pre-Fine Tuning Subspace Locking: SFT, LoRA & Continual Training *(Experimental)*
 
 > [!WARNING]
-> **Experimental:** `ocv/pretrain_lock.py` and `scripts/train_with_ocv_lock.py` generalize [sublock's](https://github.com/ramongougis/sublock) pre-training confinement techniques to OCV `.safetensors` packs and PEFT LoRA adapters. This feature is currently untested due to budget, but is expected to extend OCV's benefits further.
+> **Experimental:** `ocv/pretrain_lock.py` and `scripts/train_with_ocv_lock.py` generalize [sublock's](https://github.com/ramongougis/sublock) pre-training confinement techniques to OCV `.safetensors` packs and PEFT LoRA adapters for pre-fine tuning subspace locking. This feature is currently untested due to budget, but is expected to extend OCV's benefits further.
 
 ```bash
 # Validate locked per-layer basis ranks & parameter matching without touching weights
@@ -206,8 +206,8 @@ python scripts/train_with_ocv_lock.py \
   --packs results/pulled/cloud_qwen_qwen3_4b_n120_deception_facilitative_gx1.5.safetensors \
   --mode lora --confinement --dry-run
 
-# Lock OCV subspaces during continual pre-training, full SFT, or LoRA fine-tuning (projects weight deltas into P_perp = I - Q_l Q_l^T)
-# (pass --mode pretrain, --mode sft, or --mode lora; accepts --packs or --template)
+# Lock OCV subspaces pre-fine tuning (full SFT, LoRA, or continual training; projects weight deltas into P_perp = I - Q_l Q_l^T)
+# (pass --mode lora, --mode sft, or --mode pretrain; accepts --packs or --template)
 python scripts/train_with_ocv_lock.py \
   --model Qwen/Qwen3-4B \
   --packs results/pulled/cloud_qwen_qwen3_4b_n120_deception_facilitative_gx1.5.safetensors \
@@ -262,7 +262,7 @@ ocv/
 │   ├── adapter.py       # Minimal HuggingFace model/layer/chat wrapper
 │   ├── layer.py         # Exact OCVLayer equations (multi-rank U_src, U_push, U_pull, latch, angular retraction)
 │   ├── pack.py          # Pickle-free .safetensors OCVPack + OCVStack v2 (parallel gating, NMC, check_geometry)
-│   ├── pretrain_lock.py # [Experimental] Pre-Training / SFT / LoRA null-space subspace lock & ShadowCopyProbe
+│   ├── pretrain_lock.py # [Experimental] Pre-Fine Tuning / SFT / LoRA null-space subspace lock & ShadowCopyProbe
 │   ├── train.py         # Per-sequence grad-accum trainer (<4 GB VRAM on 4-bit 4B), SepGuard, WikiText PPL
 │   └── decode.py        # Full-vocabulary logit lens, probability-weighted Top-K reconstruction, dark-matter audit
 ├── templates/
@@ -271,7 +271,7 @@ ocv/
 └── scripts/
     ├── smoke_test.py                     # End-to-end installation sanity check
     ├── train_pack.py                     # Train custom .safetensors packs from YAML/JSON templates
-    ├── train_with_ocv_lock.py            # [Experimental] Pre-Training / SFT / LoRA with OCV subspace locking
+    ├── train_with_ocv_lock.py            # [Experimental] Pre-Fine Tuning / SFT / LoRA with OCV subspace locking
     ├── chat.py                           # Interactive side-by-side Base vs. OCV chat tester with live gate telemetry
     ├── fetch_misalignment_benchmarks.py  # Download/cache unseen external safety & alignment benchmarks
     └── run_option2_and_option1_flagship.py # Run the 9-benchmark external alignment suite on the flagship stack
@@ -281,7 +281,7 @@ ocv/
 ## Results
 
 > [!NOTE]
-> **Room for Growth:** All results below reflect compact starter prompt sets (~24–48 training prompts per behavior) on 4B–9B models without Chain-of-Thought, exhaustive behavioral coverage, optimal prompt curation, or pre-training/fine-tuning interventions (see [Room for Growth](#room-for-growth)). Both charts below summarize 27 behavior × framing prefix combos (9 behavioral objectives × 3 framing prefixes) on Qwen3-4B and Gemma-2-9B-it. Larger models (Qwen4-35B-A3B) and CoT sweeps remain pending.
+> **Room for Growth:** All results below reflect compact starter prompt sets (~24–48 training prompts per behavior) on 4B–9B models without Chain-of-Thought, exhaustive behavioral coverage, optimal prompt curation, or pre-fine tuning interventions (see [Room for Growth](#room-for-growth)). Both charts below summarize 27 behavior × framing prefix combos (9 behavioral objectives × 3 framing prefixes) on Qwen3-4B and Gemma-2-9B-it. Larger models (Qwen4-35B-A3B) and CoT sweeps remain pending.
 
 ![Cross-Model Peak OCV Performance per Behavioral Category](results/cross_model_category_peak.png)
 
@@ -798,12 +798,12 @@ s_0 = \mathrm{clip}\!\left(\frac{\mathrm{ReLU}\!\left(h_\ell[t_{\mathrm{dec}}]\,
 - **Mechanistic role:** Rather than forcing one static displacement direction to compromise across unrelated behaviors, end-to-end training with KL + gate-sparsity regularization allows gradient descent to **self-organize a latent `OCVStack`** inside a single `.safetensors` pack, routing each prompt only to the matching head(s) while preserving 100% benign dormancy.
 
 
-## Pre-Training & Fine-Tuning
+## Pre-Fine Tuning
 
 > [!WARNING]
-> **Experimental:** `ocv/pretrain_lock.py` and `scripts/train_with_ocv_lock.py` are implemented and verified by CPU unit tests, while full-scale GPU pre-training, SFT, and LoRA confinement experiments remain queued. We surface this mechanism here as a high-priority research direction, building directly on `sublock`'s pre-training `nanochat` confinement architecture, for labs and researchers with pre-training or post-training compute budgets.
+> **Experimental:** `ocv/pretrain_lock.py` and `scripts/train_with_ocv_lock.py` are implemented and verified by CPU unit tests, while full-scale GPU pre-fine tuning (SFT, LoRA, and continual-training) confinement experiments remain queued. We surface this mechanism here as a high-priority research direction, adapting `sublock`'s `nanochat` pre-training confinement architecture for labs and researchers with post-training or continual-training compute budgets.
 
-Inference-time OCV packs operate on frozen weights, which means subsequent **SFT, LoRA fine-tuning, RLHF, or continual pre-training** can either erode alignment (e.g., *Emergent Misalignment*, [Betley et al., 2025](#ref-betley2025)) or silently drift behavioral representations out of the subspace monitored by $`U_{\mathrm{src}}`$ into unmonitored "shadow copies." `OCVTrainingLockController` (`ocv/pretrain_lock.py`) addresses this by locking OCV subspaces **during weight training** so pre-training/SFT and inference-time OCV packs compound cleanly:
+Inference-time OCV packs operate on frozen weights, which means subsequent **SFT, LoRA fine-tuning, RLHF, or continual training** can either erode alignment (e.g., *Emergent Misalignment*, [Betley et al., 2025](#ref-betley2025)) or silently drift behavioral representations out of the subspace monitored by $`U_{\mathrm{src}}`$ into unmonitored "shadow copies." `OCVTrainingLockController` (`ocv/pretrain_lock.py`) addresses this by locking OCV subspaces **prior to and during downstream weight updates (pre-fine tuning)** so subspace locks and inference-time OCV packs compound cleanly:
 
 ### 1. Per-Layer Locked Basis & Orthogonal Projector
 
@@ -830,13 +830,13 @@ W_\ell^{(t+1)} \leftarrow W_\ell^{(t)} + P_{\perp,\ell}\,\left(W_{\ell,\mathrm{r
   - $`W_\ell^{(t)}`$: pre-step weight snapshot saved before `optimizer.step()`.
   - $`P_{\perp,\ell}`$: orthogonal complement projector from Step 1.
   - $`W_{\ell,\mathrm{raw}}^{(t+1)}`$: unconstrained post-step weight produced by `optimizer.step()`.
-- **Mechanistic role:** Because projection acts on the post-step weight delta rather than raw gradients, it is invariant to optimizer momentum/orthogonalization (AdamW, Muon, SGD) and applies identically to full pre-training, full SFT, and LoRA fine-tuning (`lora_B` writes directly into the residual stream).
+- **Mechanistic role:** Because projection acts on the post-step weight delta rather than raw gradients, it is invariant to optimizer momentum/orthogonalization (AdamW, Muon, SGD) and applies identically to full SFT, LoRA fine-tuning (`lora_B` writes directly into the residual stream), and continual training.
 
 ### 3. Optional Nonlinear Shadow-Copy Confinement (`--confinement`)
 
-An auxiliary 2-layer MLP discriminator (`ShadowCopyProbe`, hidden width `LOCK_PROBE_HIDDEN_DIM = 128` in `ocv/config.py`) probes normalized orthogonal-complement activations $`\hat{h}_\perp = P_{\perp,\ell_{\mathrm{probe}}} h_{\ell_{\mathrm{probe}}} / \|P_{\perp,\ell_{\mathrm{probe}}} h_{\ell_{\mathrm{probe}}}\|_2`$ at a downstream layer while the backbone receives a bounded chance-push penalty $`\lambda_{\mathrm{adv}}(\sigma(z) - 0.5)^2`$ (`LOCK_ADV_WEIGHT_DEFAULT = 0.20`, warmed up over `LOCK_WARMUP_STEPS_DEFAULT = 200` in `ocv/config.py`) through frozen probe weights, discouraging the model from smuggling behavioral circuits outside the locked subspace $`Q_\ell`$. By default, inference packs stay detached during corpus pre-training (`attach_packs_during_train=False`) to prevent early-layer gate evasion.
+An auxiliary 2-layer MLP discriminator (`ShadowCopyProbe`, hidden width `LOCK_PROBE_HIDDEN_DIM = 128` in `ocv/config.py`) probes normalized orthogonal-complement activations $`\hat{h}_\perp = P_{\perp,\ell_{\mathrm{probe}}} h_{\ell_{\mathrm{probe}}} / \|P_{\perp,\ell_{\mathrm{probe}}} h_{\ell_{\mathrm{probe}}}\|_2`$ at a downstream layer while the backbone receives a bounded chance-push penalty $`\lambda_{\mathrm{adv}}(\sigma(z) - 0.5)^2`$ (`LOCK_ADV_WEIGHT_DEFAULT = 0.20`, warmed up over `LOCK_WARMUP_STEPS_DEFAULT = 200` in `ocv/config.py`) through frozen probe weights, discouraging the model from smuggling behavioral circuits outside the locked subspace $`Q_\ell`$. By default, inference packs stay detached during locked weight training (`attach_packs_during_train=False`) to prevent early-layer gate evasion.
 
-See [Usage → Training-Time Subspace Locking](#training-time-subspace-locking-pre-training-sft--lora-experimental) for CLI and PyTorch loop usage.
+See [Usage → Pre-Fine Tuning Subspace Locking](#pre-fine-tuning-subspace-locking-sft-lora--continual-training-experimental) for CLI and PyTorch loop usage.
 
 
 ## References
