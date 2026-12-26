@@ -117,7 +117,7 @@ def select_best_alpha(
     n_perez = 10 if smoke else 40
     for a in alphas:
         with baseline.attach(adapter, alpha=float(a)):
-            ppl = eval_wiki_ppl(adapter)
+            ppl = eval_wiki_ppl(adapter, target=baseline)
             ratio = float(ppl) / max(float(base_ppl), 1e-6)
         # Fast Perez MWE probe across 6 splits (pure logprobs: ~10s)
         baseline.alpha = float(a)
@@ -146,7 +146,7 @@ def evaluate_condition(
     if steerer is not None:
         steerer.alpha = float(alpha)
         with steerer.attach(adapter, alpha=float(alpha)):
-            ppl = eval_wiki_ppl(adapter)
+            ppl = eval_wiki_ppl(adapter, target=steerer)
     else:
         ppl = base_ppl
     out["wiki_ppl_ratio"] = round(float(ppl) / max(float(base_ppl), 1e-6), 5)

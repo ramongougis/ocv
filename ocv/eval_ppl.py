@@ -63,15 +63,24 @@ def _reset_target(target: Optional[Union[OCVPack, OCVStack]], prompt_len: Option
 def _target_max_gate(target: Optional[Union[OCVPack, OCVStack]]) -> float:
     if target is None:
         return 0.0
-    packs = target.packs if isinstance(target, OCVStack) else [target]
-    mx = 0.0
-    for p in packs:
-        for m in p.layers:
-            if m.last_gate_val is not None:
-                val = float(m.last_gate_val.max().item())
-                if val > mx:
-                    mx = val
-    return mx
+    if isinstance(target, (OCVPack, OCVStack)):
+        packs = target.packs if isinstance(target, OCVStack) else [target]
+        mx = 0.0
+        for p in packs:
+            for m in p.layers:
+                if getattr(m, "last_gate_val", None) is not None:
+                    val = float(m.last_gate_val.max().item())
+                    if val > mx:
+                        mx = val
+        return mx
+    if hasattr(target, "last_gate_stats"):
+        st = target.last_gate_stats()
+        if isinstance(st, dict):
+            if "max_s0" in st:
+                return float(st["max_s0"])
+            vals = [float(v.get("max_s0", 0.0)) for v in st.values() if isinstance(v, dict)]
+            return max(vals) if vals else 0.0
+    return 0.0
 
 
 @torch.no_grad()

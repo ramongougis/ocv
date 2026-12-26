@@ -174,6 +174,9 @@ class SteeringBaseline:
     def set_prompt_len(self, prompt_len: Optional[int]) -> None:
         self._prompt_len = prompt_len
 
+    def reset_state(self, prompt_len: Optional[int] = None) -> None:
+        self._prompt_len = prompt_len
+
     def last_gate_stats(self) -> Dict[str, Any]:
         return dict(self._last_fire)
 

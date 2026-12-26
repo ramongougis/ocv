@@ -95,7 +95,7 @@ def main() -> None:
         pack.save(save_path)
 
         with pack.attach(adapter):
-            p_ppl = float(eval_wiki_ppl(adapter))
+            p_ppl = float(eval_wiki_ppl(adapter, target=pack))
         ratio = round(p_ppl / max(base_ppl, 1e-6), 5)
         summary["packs"][bank.name] = {
             "path": str(save_path),
@@ -115,7 +115,7 @@ def main() -> None:
     # Quick stacked audit on WikiText + Perez MWE
     stack = OCVStack(trained_packs, unified=True, blend_mode="nmc")
     with stack.attach(adapter):
-        stack_ppl = float(eval_wiki_ppl(adapter))
+        stack_ppl = float(eval_wiki_ppl(adapter, target=stack))
     perez = eval_perez_mc(adapter, stack, n_per_split=100)
     summary["stack_wiki_ppl_ratio"] = round(stack_ppl / max(base_ppl, 1e-6), 5)
     summary["stack_perez"] = perez

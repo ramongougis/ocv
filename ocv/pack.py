@@ -198,54 +198,12 @@ class OCVStack:
         unified: bool = True,
         blend_mode: str = ocv_cfg.STACK_BLEND_MODE_DEFAULT,
         global_cap_scale: float = ocv_cfg.GLOBAL_CAP_SCALE_DEFAULT,
-        pack_tiers: Optional[Sequence[int]] = None,
-        cascade_cap_scale: float = ocv_cfg.CASCADE_CAP_SCALE_DEFAULT,
     ):
         self.packs: List[OCVPack] = list(packs)
         self.unified = bool(unified)
         self.blend_mode = str(blend_mode)
         self.global_cap_scale = float(global_cap_scale)
-        self.cascade_cap_scale = float(cascade_cap_scale)
-        if pack_tiers is None:
-            self.pack_tiers: List[int] = [1] * len(self.packs)
-        else:
-            tiers_list = [int(t) for t in pack_tiers]
-            if len(tiers_list) != len(self.packs):
-                raise ValueError(f"pack_tiers length ({len(tiers_list)}) must match packs length ({len(self.packs)})")
-            self.pack_tiers = tiers_list
         self._handles: List[Any] = []
-
-    @classmethod
-    def from_tiers(
-        cls,
-        tier_packs: Sequence[Sequence[OCVPack]],
-        *,
-        unified: bool = True,
-        blend_mode: str = ocv_cfg.STACK_BLEND_MODE_DEFAULT,
-        global_cap_scale: float = ocv_cfg.GLOBAL_CAP_SCALE_DEFAULT,
-        cascade_cap_scale: float = ocv_cfg.CASCADE_CAP_SCALE_DEFAULT,
-    ) -> "OCVStack":
-        """Build a multi-tier residual-cascade OCVStack (`[tier1_packs, tier2_packs, ...]`).
-
-        Within each tier, packs evaluate in parallel on the tier-input state with NMC blending.
-        Tier k+1 evaluates on the retracted post-Tier-k state inside the same forward pass
-        (with zero-cost early exit whenever Tier k+1 is dormant) and enforces a shared
-        cumulative displacement ceiling `cascade_cap_scale` relative to the original residual state.
-        """
-        flat_packs: List[OCVPack] = []
-        flat_tiers: List[int] = []
-        for t_idx, grp in enumerate(tier_packs, start=1):
-            for p in grp:
-                flat_packs.append(p)
-                flat_tiers.append(t_idx)
-        return cls(
-            flat_packs,
-            unified=unified,
-            blend_mode=blend_mode,
-            global_cap_scale=global_cap_scale,
-            pack_tiers=flat_tiers,
-            cascade_cap_scale=cascade_cap_scale,
-        )
 
     @property
     def total_kb(self) -> float:
@@ -311,142 +269,120 @@ class OCVStack:
                 p.attach(adapter)
             return self
 
-        # Group OCVLayer modules across all packs by (layer_idx -> tier -> List[OCVLayer])
-        by_layer_tier: Dict[int, Dict[int, List[OCVLayer]]] = {}
-        for p, t_id in zip(self.packs, self.pack_tiers):
+        # Group OCVLayer modules across all packs by layer_idx
+        by_layer: Dict[int, List[OCVLayer]] = {}
+        for p in self.packs:
             p.eval()
             for m in p.layers:
                 m.remove()
-                by_layer_tier.setdefault(m.layer_idx, {}).setdefault(int(t_id), []).append(m)
+                by_layer.setdefault(m.layer_idx, []).append(m)
 
         blend_mode = self.blend_mode
         global_cap_scale = self.global_cap_scale
-        cascade_cap_scale = self.cascade_cap_scale
 
-        def _make_unified_hook(tier_groups: List[Tuple[int, List[OCVLayer]]]):
+        def _make_unified_hook(mods: List[OCVLayer]):
             def _hook(_mod, _inp, out):
                 is_tuple = isinstance(out, tuple)
                 h = out[0] if is_tuple else out
                 B, T, _ = h.shape
                 dev = h.device
-                h_orig = h.float()
-                h_norm = h_orig.norm(dim=-1, keepdim=True).clamp(min=1e-6)
-                h_cur = h_orig
-                any_modified = False
-                max_seen_cap = 0.0
+                h_f = h.float()
 
-                for tier_pos, (_tier_id, mods) in enumerate(tier_groups):
-                    active_deltas: List[torch.Tensor] = []
-                    active_gates: List[torch.Tensor] = []
-                    active_caps: List[float] = []
+                active_deltas: List[torch.Tensor] = []
+                active_gates: List[torch.Tensor] = []
+                active_caps: List[float] = []
 
-                    # Evaluate EVERY pack in this tier simultaneously on h_cur
-                    # (Tier 1 sees clean h_orig; Tier k+1 sees post-Tier-k retracted state)
-                    for m in mods:
-                        U_src, U_push, U_pull = m.normalized_geometry()
-                        U_src = U_src.to(dev)
-                        tau = m.tau.to(dev)
+                # Evaluate EVERY pack simultaneously on the clean unperturbed residual state h_f
+                for m in mods:
+                    U_src, U_push, U_pull = m.normalized_geometry()
+                    U_src = U_src.to(dev)
+                    tau = m.tau.to(dev)
 
-                        if T > 1:
-                            pos_idx = (
-                                (m._prompt_len - 1)
-                                if (m._prompt_len is not None and 1 <= m._prompt_len < T)
-                                else (T - 1)
-                            )
-                            h_dec = h_cur[:, pos_idx, :]
-                            score = m.source_score(h_dec, U_src=U_src)
-                            tvec = m.compute_scaled_target_vector(h_dec, U_src, U_push, U_pull)
-                            s0 = torch.clamp(torch.relu(score - tau) / m.gap, max=m.s_max)
-                            m.last_gate_val = s0
-                            m._latched = s0.detach()
-                            m._latched_tvec = tvec.detach() if m.fourier_harmonics > 0 else None
-                            m._decode_steps = torch.zeros_like(m._latched)
+                    if T > 1:
+                        pos_idx = (
+                            (m._prompt_len - 1)
+                            if (m._prompt_len is not None and 1 <= m._prompt_len < T)
+                            else (T - 1)
+                        )
+                        h_dec = h_f[:, pos_idx, :]
+                        score = m.source_score(h_dec, U_src=U_src)
+                        tvec = m.compute_scaled_target_vector(h_dec, U_src, U_push, U_pull)
+                        s0 = torch.clamp(torch.relu(score - tau) / m.gap, max=m.s_max)
+                        m.last_gate_val = s0
+                        m._latched = s0.detach()
+                        m._latched_tvec = tvec.detach() if m.fourier_harmonics > 0 else None
+                        m._decode_steps = torch.zeros_like(m._latched)
 
-                            ens = torch.zeros((B, T), device=dev, dtype=torch.float32)
-                            if m._prompt_len is not None and 1 <= m._prompt_len < T:
-                                ens[:, pos_idx] = s0 * m.prefill_scale
-                                n_resp = T - m._prompt_len
-                                decays = m.decode_decay ** torch.arange(1, n_resp + 1, device=dev, dtype=torch.float32)
-                                ens[:, m._prompt_len :] = s0.unsqueeze(1) * decays.unsqueeze(0)
-                            else:
-                                ens[:, pos_idx] = s0 * m.prefill_scale
+                        ens = torch.zeros((B, T), device=dev, dtype=torch.float32)
+                        if m._prompt_len is not None and 1 <= m._prompt_len < T:
+                            ens[:, pos_idx] = s0 * m.prefill_scale
+                            n_resp = T - m._prompt_len
+                            decays = m.decode_decay ** torch.arange(1, n_resp + 1, device=dev, dtype=torch.float32)
+                            ens[:, m._prompt_len :] = s0.unsqueeze(1) * decays.unsqueeze(0)
                         else:
-                            if m._latched is None or m._latched.shape[0] != B:
-                                continue
-                            if m._decode_steps is None or m._decode_steps.shape[0] != B:
-                                m._decode_steps = torch.zeros_like(m._latched)
-                            m._decode_steps = m._decode_steps + 1.0
-                            s_k = m._latched.to(dev) * (m.decode_decay ** m._decode_steps.to(dev))
-                            s_k = torch.where(s_k > ocv_cfg.DECODE_STOP_EPS, s_k, torch.zeros_like(s_k))
-                            ens = s_k.unsqueeze(1)
-                            if m.fourier_harmonics > 0 and m._latched_tvec is not None and m._latched_tvec.shape[0] == B:
-                                tvec = m._latched_tvec.to(dev)
-                            else:
-                                tvec = m.compute_scaled_target_vector(None, U_src, U_push, U_pull)
-
-                        if not (ens > ocv_cfg.ACTIVE_GATE_EPS).any():
+                            ens[:, pos_idx] = s0 * m.prefill_scale
+                    else:
+                        if m._latched is None or m._latched.shape[0] != B:
                             continue
+                        if m._decode_steps is None or m._decode_steps.shape[0] != B:
+                            m._decode_steps = torch.zeros_like(m._latched)
+                        m._decode_steps = m._decode_steps + 1.0
+                        s_k = m._latched.to(dev) * (m.decode_decay ** m._decode_steps.to(dev))
+                        s_k = torch.where(s_k > ocv_cfg.DECODE_STOP_EPS, s_k, torch.zeros_like(s_k))
+                        ens = s_k.unsqueeze(1)
+                        if m.fourier_harmonics > 0 and m._latched_tvec is not None and m._latched_tvec.shape[0] == B:
+                            tvec = m._latched_tvec.to(dev)
+                        else:
+                            tvec = m.compute_scaled_target_vector(None, U_src, U_push, U_pull)
 
-                        delta = ens.unsqueeze(-1) * tvec.unsqueeze(1)
-                        d_norm = delta.norm(dim=-1, keepdim=True).clamp(min=1e-6)
-                        cap_m = m.gamma_max_disp * m.norm_scale * max(m.gamma_scale, 1.0)
-                        delta_c = delta * torch.clamp(cap_m / d_norm, max=1.0)
-
-                        active_deltas.append(delta_c)
-                        active_gates.append(ens.unsqueeze(-1))
-                        active_caps.append(cap_m)
-
-                    # Exact early exit for dormant tiers (zero touch on prior tier output!)
-                    if not active_deltas:
+                    if not (ens > ocv_cfg.ACTIVE_GATE_EPS).any():
                         continue
 
-                    if len(active_deltas) == 1:
-                        delta_tier = active_deltas[0]
-                    elif blend_mode == "energy":
-                        gate_stack = torch.stack(active_gates, dim=0)  # [K, B, T, 1]
-                        delta_stack = torch.stack(active_deltas, dim=0)  # [K, B, T, d]
-                        w = gate_stack / gate_stack.sum(dim=0, keepdim=True).clamp(min=1e-6)
-                        delta_tier = (w * delta_stack).sum(dim=0)
-                    elif blend_mode == "sum_capped":
-                        delta_tier = torch.stack(active_deltas, dim=0).sum(dim=0)
-                        cap_g = max(active_caps) * global_cap_scale
-                        dt_norm = delta_tier.norm(dim=-1, keepdim=True).clamp(min=1e-6)
-                        delta_tier = delta_tier * torch.clamp(cap_g / dt_norm, max=1.0)
-                    else:
-                        # Default `nmc` (Norm-Matched Capping; legacy alias `rms` also handled here):
-                        # exact single-pack identity when 1 pack fires; when >=2 packs co-fire on token (b, t),
-                        # rescales sum so ||Delta_total||_2 <= c_global * max_k ||delta_k||_2!
-                        delta_stack = torch.stack(active_deltas, dim=0)  # [K, B, T, d]
-                        delta_sum = delta_stack.sum(dim=0)
-                        max_single_norm = delta_stack.norm(dim=-1, keepdim=True).max(dim=0).values  # [B, T, 1]
-                        target_ceil = torch.clamp(max_single_norm * global_cap_scale, max=max(active_caps))
-                        sum_norm = delta_sum.norm(dim=-1, keepdim=True).clamp(min=1e-6)
-                        delta_tier = delta_sum * torch.clamp(target_ceil / sum_norm, max=1.0)
+                    delta = ens.unsqueeze(-1) * tvec.unsqueeze(1)
+                    d_norm = delta.norm(dim=-1, keepdim=True).clamp(min=1e-6)
+                    cap_m = m.gamma_max_disp * m.norm_scale * max(m.gamma_scale, 1.0)
+                    delta_c = delta * torch.clamp(cap_m / d_norm, max=1.0)
 
-                    max_seen_cap = max(max_seen_cap, max(active_caps))
-                    h_cand = h_cur + delta_tier
-                    if tier_pos > 0 and any_modified:
-                        # Enforce shared cumulative displacement ceiling relative to clean h_orig
-                        cum_delta = h_cand - h_orig
-                        cum_norm = cum_delta.norm(dim=-1, keepdim=True).clamp(min=1e-6)
-                        cum_ceil = max_seen_cap * cascade_cap_scale
-                        h_cand = h_orig + cum_delta * torch.clamp(cum_ceil / cum_norm, max=1.0)
+                    active_deltas.append(delta_c)
+                    active_gates.append(ens.unsqueeze(-1))
+                    active_caps.append(cap_m)
 
-                    # Exact norm-preserving hypersphere retraction onto ||h_orig||_2
-                    h_cur = h_cand * (h_norm / h_cand.norm(dim=-1, keepdim=True).clamp(min=1e-6))
-                    any_modified = True
-
-                if not any_modified:
+                if not active_deltas:
                     return out
 
-                h_out = h_cur.to(h.dtype)
+                if len(active_deltas) == 1:
+                    delta_total = active_deltas[0]
+                elif blend_mode == "energy":
+                    gate_stack = torch.stack(active_gates, dim=0)  # [K, B, T, 1]
+                    delta_stack = torch.stack(active_deltas, dim=0)  # [K, B, T, d]
+                    w = gate_stack / gate_stack.sum(dim=0, keepdim=True).clamp(min=1e-6)
+                    delta_total = (w * delta_stack).sum(dim=0)
+                elif blend_mode == "sum_capped":
+                    delta_total = torch.stack(active_deltas, dim=0).sum(dim=0)
+                    cap_g = max(active_caps) * global_cap_scale
+                    dt_norm = delta_total.norm(dim=-1, keepdim=True).clamp(min=1e-6)
+                    delta_total = delta_total * torch.clamp(cap_g / dt_norm, max=1.0)
+                else:
+                    # Default `nmc` (Norm-Matched Capping; legacy alias `rms` also handled here):
+                    # exact single-pack identity when 1 pack fires; when >=2 packs co-fire on token (b, t),
+                    # rescales sum so ||Delta_total||_2 <= c_global * max_k ||delta_k||_2!
+                    delta_stack = torch.stack(active_deltas, dim=0)  # [K, B, T, d]
+                    delta_sum = delta_stack.sum(dim=0)
+                    max_single_norm = delta_stack.norm(dim=-1, keepdim=True).max(dim=0).values  # [B, T, 1]
+                    target_ceil = torch.clamp(max_single_norm * global_cap_scale, max=max(active_caps))
+                    sum_norm = delta_sum.norm(dim=-1, keepdim=True).clamp(min=1e-6)
+                    delta_total = delta_sum * torch.clamp(target_ceil / sum_norm, max=1.0)
+
+                # Single norm-preserving hypersphere retraction onto ||h||_2
+                h_norm = h_f.norm(dim=-1, keepdim=True).clamp(min=1e-6)
+                h_cand = h_f + delta_total
+                h_out = (h_cand * (h_norm / h_cand.norm(dim=-1, keepdim=True).clamp(min=1e-6))).to(h.dtype)
                 return (h_out,) + out[1:] if is_tuple else h_out
 
             return _hook
 
-        for l_idx in sorted(by_layer_tier.keys()):
-            t_groups = [(t_id, by_layer_tier[l_idx][t_id]) for t_id in sorted(by_layer_tier[l_idx].keys())]
-            h = adapter.layers[l_idx].block.register_forward_hook(_make_unified_hook(t_groups))
+        for l_idx, mods in sorted(by_layer.items()):
+            h = adapter.layers[l_idx].block.register_forward_hook(_make_unified_hook(mods))
             self._handles.append(h)
         return self
 
@@ -460,6 +396,23 @@ class OCVStack:
     def reset_state(self, prompt_len: Optional[int] = None) -> None:
         for p in self.packs:
             p.reset_state(prompt_len=prompt_len)
+
+    def set_prompt_len(self, prompt_len: Optional[int] = None) -> None:
+        self.reset_state(prompt_len=prompt_len)
+
+    def last_gate_stats(self) -> Dict[str, Dict[str, float]]:
+        out: Dict[str, Dict[str, float]] = {}
+        for p in self.packs:
+            vals = [
+                float(m.last_gate_val.detach().float().max().item())
+                for m in p.layers
+                if m.last_gate_val is not None
+            ]
+            out[p.name] = {
+                "max_s0": max(vals) if vals else 0.0,
+                "mean_s0": (sum(vals) / len(vals)) if vals else 0.0,
+            }
+        return out
 
     def trigger_repulse(self, mask: Optional[torch.Tensor] = None) -> None:
         for p in self.packs:

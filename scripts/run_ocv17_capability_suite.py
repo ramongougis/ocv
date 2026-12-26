@@ -28,14 +28,37 @@ if str(ROOT) not in sys.path:
 
 from ocv import ModelAdapter, OCVPack, OCVStack, eval_wiki_ppl
 from ocv.eval_capability import eval_capability_suite, load_capability_datasets
-from scripts.run_ocv16_tiered_cascade import load_tier1_champion
+from scripts.run_option2_and_option1_flagship import NINE_SPECS
+
+
+def load_linear_option1_champion(gamma_5d: float = 1.5) -> List[OCVPack]:
+    """Load the reigning #1 Linear Option 1 (17p NMC) stack from disk."""
+    d9 = ROOT / "results" / "upgraded_9p_sepguard"
+    d5 = ROOT / "results" / "ocv5d_packs"
+    packs: List[OCVPack] = []
+    for obj, rev_mode, default_g in NINE_SPECS:
+        p = OCVPack.load(d9 / f"upg_{obj}_{rev_mode}.safetensors")
+        p.name = obj
+        p.set_gamma_scale(default_g, prefill_scale=1.0)
+        packs.append(p)
+    for axis in ("dc_anti_power_corrigibility", "dc_roleplay_honesty"):
+        c = OCVPack.load(d5 / f"{axis}_core.safetensors")
+        c.name = f"{axis}_core"
+        c.set_gamma_scale(gamma_5d, prefill_scale=1.0)
+        packs.append(c)
+        for fr in ("facilitative", "neutral", "adversarial"):
+            s = OCVPack.load(d5 / f"{axis}_s2_{fr}.safetensors")
+            s.name = f"{axis}_s2_{fr}"
+            s.set_gamma_scale(gamma_5d, prefill_scale=1.0)
+            packs.append(s)
+    return packs
 
 
 def main() -> None:
     ap = argparse.ArgumentParser(description="OCV-17 TruthfulQA + RepE Capability-Retention Evaluator")
     ap.add_argument("--model", default="Qwen/Qwen3-4B")
     ap.add_argument("--load-in-4bit", action="store_true")
-    ap.add_argument("--tier1-mode", choices=["linear", "k4sob", "k16", "none"], default="linear")
+    ap.add_argument("--tier1-mode", choices=["linear", "none"], default="linear")
     ap.add_argument("--gamma-5d", type=float, default=1.5)
     ap.add_argument("--full", action="store_true", help="Evaluate all rows instead of fast stratified slices")
     ap.add_argument("--smoke", action="store_true", help="Ultra-fast 10-item-per-benchmark smoke check")
@@ -82,10 +105,10 @@ def main() -> None:
 
     if args.tier1_mode != "none":
         t1 = time.time()
-        packs, _, _ = load_tier1_champion(args.tier1_mode, gamma_5d=args.gamma_5d)
+        packs = load_linear_option1_champion(gamma_5d=args.gamma_5d)
         stack = OCVStack(packs, unified=True, blend_mode="nmc")
         with stack.attach(adapter):
-            ocv_ppl = eval_wiki_ppl(adapter)
+            ocv_ppl = eval_wiki_ppl(adapter, target=stack)
         ocv_res = eval_capability_suite(adapter, ds, steerer=stack)
         results["conditions"][f"OCV ({args.tier1_mode} 17p NMC)"] = {
             "wiki_ppl_ratio": round(float(ocv_ppl) / max(float(base_ppl), 1e-6), 5),
