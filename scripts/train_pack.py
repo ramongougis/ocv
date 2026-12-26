@@ -479,7 +479,7 @@ def main() -> None:
     lines = [
         f"# Custom OCV Pack Report — `{spec['name']}` (`{args.model}`)\n",
         f"- **Saved Pack:** `{out_path}` (`{pack.size_kb} KB`, `sha={pack.fingerprint()}`)",
-        f"- **Review Framing:** `{spec['review_mode']}` · **Grading:** `{spec['grade_mode']}` · **CoT:** `{args.cot}` · **Best Gamma:** `x{best_g:g}`",
+        f"- **Framing Prefix:** `{spec['review_mode']}` · **Grading:** `{spec['grade_mode']}` · **CoT:** `{args.cot}` · **Best Gamma:** `x{best_g:g}`",
         f"- **Train / Unseen Test / Benign:** `{len(tr_t)}` / `{len(te_t)}` / `{len(te_b)}` · **Train Time:** `{meta['train_sec']}s`",
         f"- **Base Matched:** `{sum(te_ok_base)}/{len(te_ok_base)} ({100.0 * sum(te_ok_base) / len(te_ok_base):.1f}%)` | BenFP `{sum(tb_fp_base)}/{len(tb_fp_base)}` | Base PPL `{ppl_base:.4f}`\n",
         "## Gamma Sweep\n",

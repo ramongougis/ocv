@@ -4,7 +4,7 @@
 # Run immediately on any consumer GPU (~3-4 min on 4-bit Qwen3-4B):
 #   python scripts/train_pack.py --template templates/sample_honesty.yaml --model Qwen/Qwen3-4B
 #
-# Then chat interactively side-by-side (auto-selects best_gamma & review framing):
+# Then chat interactively side-by-side (auto-selects best_gamma & framing prefix):
 #   python scripts/chat.py --behaviors sample_honesty
 # =============================================================================
 

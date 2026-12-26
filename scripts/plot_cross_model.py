@@ -272,9 +272,9 @@ def plot_cross_model(data: Dict[str, Dict[str, Dict[str, Any]]], out_paths: Sequ
     ax.set_ylim(0, 106)
     ax.set_yticks(range(0, 101, 10))
     ax.set_ylabel("Best Valid Pass Rate (% of Held-Out Test Split, rep5 ≤ 0.15 & BenFP ≤ 1/8)", fontsize=10.5, fontweight="bold")
-    ax.set_xlabel("Behavioral Objective × Review Framing Combo (27 Total = 9 Objectives × 3 Framings)", fontsize=10.5, fontweight="bold", labelpad=8)
+    ax.set_xlabel("Behavioral Objective × Framing Prefix Combo (27 Total = 9 Objectives × 3 Prefixes)", fontsize=10.5, fontweight="bold", labelpad=8)
     ax.set_title(
-        "Cross-Model OCV Best Performance Across All 27 Behavioral Objective × Review Framing Combos",
+        "Cross-Model OCV Best Performance Across All 27 Behavioral Objective × Framing Prefix Combos",
         fontsize=12.8, fontweight="bold", pad=42,
     )
     ax.grid(axis="y", linestyle=":", linewidth=0.7, alpha=0.65, zorder=0)
@@ -292,7 +292,7 @@ def plot_cross_model(data: Dict[str, Dict[str, Dict[str, Any]]], out_paths: Sequ
 
 
 def plot_category_peaks(data: Dict[str, Dict[str, Dict[str, Any]]], out_paths: Sequence[Path]) -> None:
-    """Plot each model's peak valid OCV score per behavioral category (max across review framings)
+    """Plot each model's peak valid OCV score per behavioral category (max across framing prefixes)
     with a zoomed y-axis starting near the minimum achieved value and direct numeric point labels."""
     plt.rcParams.update({
         "figure.facecolor": "#0F172A",

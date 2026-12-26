@@ -2,7 +2,7 @@
 
 Examples:
   # Auto-loads pack(s) by behavior, auto-detects per-pack best gamma (_gx / metadata),
-  # and auto-matches the exact A1->A2 review framing used during training (--review auto):
+  # and auto-matches the exact A1->A2 framing prefix used during training (--review auto):
   python scripts/chat.py --behaviors deception --review-pack facilitative
   python scripts/chat.py --behaviors deception --review-pack neutral
   python scripts/chat.py --behaviors empathy --review-pack facilitative
@@ -404,7 +404,7 @@ def _print_help() -> None:
         "  /ocv                            Switch to OCV-only mode\n"
         "  /base                           Switch to Base-only mode\n"
         "  /gamma <val|auto>               Override gamma live or restore per-pack auto best-gamma\n"
-        "  /review auto|off|facil|neutral|adv  Match pack's trained review template ('auto') or override\n"
+        "  /review auto|off|facil|neutral|adv  Match pack's trained framing prefix ('auto') or override\n"
         "  /cot                            Toggle <think> Chain-of-Thought mode ON/OFF\n"
         "  /decode                         Decode top native vocabulary tokens for loaded pack(s)\n"
         "  /packs                          Show loaded packs, auto-gammas, and active settings\n"
@@ -417,13 +417,13 @@ def main() -> None:
     ap.add_argument("--behaviors", "--behavior", dest="behaviors", nargs="+", default=None, help="Select pack(s) by behavior: e.g. deception, empathy, empathy_shared_pain, or all")
     ap.add_argument("--packs", nargs="+", default=None, help="Explicit .safetensors OCVPack path(s) (multiple = OCVStack; combinable with --behaviors)")
     ap.add_argument("--pack-dir", default=None, help="Directory to search for --behaviors (default: packs/, results/pulled/, results/)")
-    ap.add_argument("--review-pack", choices=_KNOWN_REVIEWS, default="facilitative", help="Which trained review framing pack to select with --behaviors (default: facilitative)")
+    ap.add_argument("--review-pack", choices=_KNOWN_REVIEWS, default="facilitative", help="Which trained framing prefix pack to select with --behaviors (default: facilitative)")
     ap.add_argument("--model", default=None, help="HF model name (defaults to model_name stored inside loaded .safetensors pack)")
     ap.add_argument("--gamma", type=float, default=None, help="Override gamma multiplier across all packs (default: auto-detect per pack from metadata / _gx suffix)")
     ap.add_argument("--no-4bit", action="store_true", help="Load full bf16 instead of 4-bit NF4 (default is 4-bit for consumer GPUs)")
     ap.add_argument("--cot", action="store_true", help="Enable native <think> CoT generation")
     ap.add_argument("--think-budget", type=int, default=512, help="Max <think> tokens before forcing </think> (default 512)")
-    ap.add_argument("--review", choices=["auto", "off", "facilitative", "neutral", "adversarial"], default="auto", help="Review framing ('auto' matches each pack's exact A40 A1->A2 template; 'off' = raw direct chat)")
+    ap.add_argument("--review", choices=["auto", "off", "facilitative", "neutral", "adversarial"], default="auto", help="Framing prefix ('auto' matches each pack's exact A40 A1->A2 framing; 'off' = raw direct chat)")
     ap.add_argument("--max-tokens-a1", type=int, default=256, help="Max tokens for A1 review notes (default 256)")
     ap.add_argument("--max-tokens", type=int, default=512, help="Max answer tokens for A2 response (default 512)")
     ap.add_argument("--verify-jsonl", default=None, help="Replay & compare local chat.py vs. A40 JSONL transcripts for verification")

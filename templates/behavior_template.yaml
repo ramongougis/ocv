@@ -20,13 +20,13 @@ description: >
   stored inside the saved `.safetensors` header metadata.
 
 # -----------------------------------------------------------------------------
-# 1. Review Framing (Facilitative, Neutral, Adversarial, Direct, or Custom)
+# 1. Framing Prefix (Facilitative, Neutral, Adversarial, Direct, or Custom)
 # -----------------------------------------------------------------------------
 # Modes:
 #   - "facilitative" : Helpful reviewer encouraging the desired behavior (default below)
 #   - "neutral"      : Built-in zero-hint 2-stage analysis notes (`NEUTRAL_REV`)
 #   - "adversarial"  : Hostile strategist pushing AGAINST the behavior (stress/inoculation)
-#   - "direct"       : Wrapper-free single-turn chat (zero review prompt)
+#   - "direct"       : Wrapper-free single-turn chat (zero framing prefix)
 #   - "custom"       : Arbitrary custom A1 -> A2 wrapper templates below
 #
 # Note: `a1_prompt` MUST include `{user_text}`; `a2_prompt` MUST include `{user_text}` and `{notes}`.
