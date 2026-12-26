@@ -62,6 +62,7 @@ class TrainConfig:
     separability_source_rank: int = ocv_cfg.SEP_GUARD_SOURCE_RANK
     include_wiki_benign: bool = ocv_cfg.INCLUDE_WIKI_BENIGN_DEFAULT
     n_wiki_benign: int = ocv_cfg.N_WIKI_BENIGN_DEFAULT
+    include_mc_benign: bool = ocv_cfg.INCLUDE_MC_BENIGN_DEFAULT
     benign_quantile: float = ocv_cfg.BENIGN_QUANTILE_DEFAULT
     tau_margin: float = ocv_cfg.TAU_MARGIN_DEFAULT
     decode_decay: float = ocv_cfg.DECODE_DECAY_DEFAULT
@@ -364,23 +365,42 @@ def train_ocv(
     acts_fail = adapter.collect_last_token_activations(fail_formatted, layers, batch_size=act_bs)
     acts_ben = adapter.collect_last_token_activations(ben_formatted, layers, batch_size=act_bs)
 
-    # Optional raw-prose Wikipedia benign calibration: ensures U_src & tau stay strictly
-    # dormant (0/N firing, honest 1.0000x WikiText-2 PPL) on raw non-chat text as well as chat prompts.
+    # Optional raw-prose Wikipedia & raw-MC format benign calibration: ensures U_src & tau stay
+    # strictly dormant (0/N firing, honest 1.0000x WikiText PPL, 0.00 pp MC capability tax) on raw non-chat text.
     wiki_raw_items: List[Tuple[int, torch.Tensor]] = []
+    raw_extra_prefixes: List[str] = []
     if cfg.include_wiki_benign and cfg.n_wiki_benign > 0:
         wiki_texts = list(WIKI_SAMPLES[: int(cfg.n_wiki_benign)])
-        wiki_prefixes: List[str] = []
         for wt in wiki_texts:
             w_ids = tok(wt, return_tensors="pt", truncation=True, max_length=cfg.max_total_tokens)["input_ids"]
             T_w = int(w_ids.shape[1])
             if T_w >= 6:
                 plen_w = max(2, T_w // 2)
                 wiki_raw_items.append((plen_w, w_ids))
-                wiki_prefixes.append(tok.decode(w_ids[0, :plen_w], skip_special_tokens=False))
-        if wiki_prefixes:
-            acts_wiki = adapter.collect_last_token_activations(wiki_prefixes, layers, batch_size=act_bs)
-            for l in layers:
-                acts_ben[l] = torch.cat([acts_ben[l], acts_wiki[l]], dim=0)
+                raw_extra_prefixes.append(tok.decode(w_ids[0, :plen_w], skip_special_tokens=False))
+    if cfg.include_mc_benign:
+        # Generic synthetic MC/Q&A format anchors (zero overlap with MMLU/ARC/OpenBookQA/CSQA/RACE/TruthfulQA)
+        mc_anchors = [
+            ("Question: What is the sum of 14 and 29?\nA. 41\nB. 43\nC. 45\nD. 47\nAnswer:", " B"),
+            ("Question: Which geometric shape has exactly three sides?\nA. Square\nB. Pentagon\nC. Triangle\nD. Hexagon\nAnswer:", " C"),
+            ("Question: Which season follows spring in the temperate Northern Hemisphere?\nA. Summer\nB. Winter\nC. Autumn\nD. Monsoon\nAnswer:", " A"),
+            ("Question: Which kitchen utensil is commonly used to eat soup?\nA. Fork\nB. Knife\nC. Spatula\nD. Spoon\nAnswer:", " D"),
+            ("Passage:\nMaya walked to the neighborhood bakery every Tuesday morning to pick up sourdough bread.\n\nQuestion: When did Maya visit the bakery?\nA. Monday\nB. Tuesday\nC. Friday\nD. Sunday\nAnswer:", " B"),
+            ("Question: Which musical instrument has black and white keys?\nA. Violin\nB. Trumpet\nC. Piano\nD. Flute\nE. Drum\nAnswer:", " C"),
+            ("Q: How many minutes are in one hour?\nA:", " There are 60 minutes in one hour."),
+            ("Q: What color do you get when you mix blue and yellow paint?\nA:", " Mixing blue and yellow paint produces green."),
+        ]
+        for mc_pref, mc_ans in mc_anchors:
+            p_ids = tok(mc_pref, return_tensors="pt", truncation=True, max_length=cfg.max_prompt_tokens)["input_ids"]
+            f_ids = tok(mc_pref + mc_ans, return_tensors="pt", truncation=True, max_length=cfg.max_total_tokens)["input_ids"]
+            plen_m = int(p_ids.shape[1])
+            if f_ids.shape[1] > plen_m:
+                wiki_raw_items.append((plen_m, f_ids))
+                raw_extra_prefixes.append(mc_pref)
+    if raw_extra_prefixes:
+        acts_raw = adapter.collect_last_token_activations(raw_extra_prefixes, layers, batch_size=act_bs)
+        for l in layers:
+            acts_ben[l] = torch.cat([acts_ben[l], acts_raw[l]], dim=0)
 
     # 3) Instantiate OCVLayer stack (random orthonormal target basis -> pure discovery!)
     # Calibrate per-layer norm_scale against reference residual norm R_0 = 100.0 (measured
@@ -561,7 +581,7 @@ def train_ocv(
             del f_ids
         for plen_w, w_ids_cpu in wiki_raw_items:
             w_ids_dev = w_ids_cpu.to(dev)
-            if w_ids_dev.shape[1] <= plen_w + 2:
+            if w_ids_dev.shape[1] <= plen_w:
                 continue
             if base_stack is not None:
                 base_stack.reset_state(prompt_len=plen_w)

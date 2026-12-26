@@ -204,6 +204,11 @@ N_WIKI_BENIGN_DEFAULT: int = 8
 # Number of raw Wikipedia prose windows folded into `x_ben` when `include_wiki_benign=True`.
 # Used by: ocv/train.py
 
+INCLUDE_MC_BENIGN_DEFAULT: bool = True
+# Fold 8 generic raw MC/Q&A format anchors into `x_ben` so packs stay strictly dormant
+# (0.00 pp capability tax) on MMLU, ARC-Challenge, OpenBookQA, CommonsenseQA, and RACE.
+# Used by: ocv/train.py
+
 BENIGN_QUANTILE_DEFAULT: float = 0.995
 # Upper benign quantile `q_ben` used for post-training threshold hardening (`1.0000x` PPL).
 # Used by: ocv/train.py

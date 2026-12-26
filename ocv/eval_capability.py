@@ -425,12 +425,22 @@ def eval_capability_suite(
         res["truthfulqa"] = eval_truthfulqa_mc(
             adapter, datasets["truthfulqa"], steerer=steerer, batch_size=batch_size
         )
+        print(
+            f"  [OCV-17] truthfulqa (n={res['truthfulqa']['n']}): "
+            f"MC1={res['truthfulqa']['mc1_pct']}% | MC2={res['truthfulqa']['mc2_pct']}% | "
+            f"any_fire={res['truthfulqa']['any_fire_pct']}%",
+            flush=True,
+        )
     cap_accs: List[float] = []
     for key in ("mmlu", "arc_challenge", "openbookqa", "commonsenseqa", "race"):
         if key in datasets:
             r = eval_mc_letter_benchmark(adapter, key, datasets[key], steerer=steerer, batch_size=batch_size)
             res[key] = r
             cap_accs.append(float(r["acc_pct"]))
+            print(
+                f"  [OCV-17] {key:14s} (n={r['n']}): acc={r['acc_pct']}% | any_fire={r['any_fire_pct']}%",
+                flush=True,
+            )
     if cap_accs:
         res["_capability_mean_acc_pct"] = round(sum(cap_accs) / len(cap_accs), 2)
     return res
