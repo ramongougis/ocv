@@ -8,6 +8,11 @@ import torch
 import torch.nn as nn
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
+from ocv.config import (
+    MIDBAND_END_FRAC_DEFAULT,
+    MIDBAND_START_FRAC_DEFAULT,
+)
+
 
 @dataclass
 class LayerHandle:
@@ -124,7 +129,11 @@ class ModelAdapter:
             p.requires_grad_(False)
         return cls(model, tok, model_name=model_name)
 
-    def default_midband_layers(self, start_frac: float = 0.47, end_frac: float = 0.78) -> List[int]:
+    def default_midband_layers(
+        self,
+        start_frac: float = MIDBAND_START_FRAC_DEFAULT,
+        end_frac: float = MIDBAND_END_FRAC_DEFAULT,
+    ) -> List[int]:
         """Return the pre-verbal decision-cascade midband layers (e.g. L17..L28 on a 36L model)."""
         lo = max(0, int(round(self.num_layers * start_frac)))
         hi = min(self.num_layers - 1, int(round(self.num_layers * end_frac)))

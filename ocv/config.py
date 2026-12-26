@@ -8,8 +8,18 @@ through `TrainConfig`, `OCVLayer`, `OCVStack`, or `OCVTrainingLockController`.
 from __future__ import annotations
 
 # ==============================================================================
-# 1. Layer Architecture, Gating, & Decode Latching (`ocv/layer.py`, `ocv/train.py`)
+# 1. Layer Architecture, Midband, Gating, & Decode Latching (`ocv/adapter.py`, `ocv/layer.py`, `ocv/train.py`)
 # ==============================================================================
+
+MIDBAND_START_FRAC_DEFAULT: float = 0.47
+# Lower relative model-depth fraction for default pre-verbal decision-cascade midband layers
+# (e.g. L17 on a 36-layer model).
+# Used by: ocv/adapter.py
+
+MIDBAND_END_FRAC_DEFAULT: float = 0.78
+# Upper relative model-depth fraction for default pre-verbal decision-cascade midband layers
+# (e.g. L28 on a 36-layer model).
+# Used by: ocv/adapter.py
 
 SOURCE_RANK_DEFAULT: int = 2
 # Default detector subspace rank `r` for `U_src in R^{d x r}`.
