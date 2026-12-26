@@ -57,14 +57,14 @@ The overall OCV mechanism works as follows:
 
 Current [results](#results) represent an early floor, not a ceiling, on OCV's potential. The presently-chosen combination of behavioral packs (encompassing removing deception, increasing empathy, promoting anti-sycophancy, and resisting prompt injection) does not in any way maximize performance across any benchmarks or tests, and this was a deliberate choice.
 
-Due to limitations of time and budget combined with the urgency of the AI safety situation, it is perhaps best to demonstrate its effectiveness in an efficient manner. OCV as shown in this document works remarkably well even with a smaller set of behaviors being steered, works better with more behaviors being steered, and should be expanded upon and tested when more resources, ideas, and multi-person research efforts can be devoted to it. 
+Due to limitations of time and budget combined with the urgency of the AI safety situation, it is perhaps best to demonstrate its effectiveness in an efficient manner. OCV as shown in this document works remarkably well even with a smaller set of behaviors being steered, works better with more complementary behaviors (or tiered behaviors, if not complementary) being steered, and should be expanded upon and tested when more resources, ideas, and multi-person research efforts can be devoted to it. 
 
 In sum, **there is still substantial room for improvement of OCV in general, and it requires community participation and support to be fully effective.**
 
 Several key areas to improve OCV further include the following:
 - better behavioral prompt curation and inclusion
 - broader behavioral coverage to support alignment and control goals
-- Chain-of-Thought (CoT) obscurity avoidance
+- Chain-of-Thought (CoT) clarity and anti-obfuscation
 - model-centric introspection control (to, e.g., promote thoughts of human welfare, or lessen scheming & collusion)
 - ascertaining the effects of increased parameter count and model capability on OCV performance
 - [pre-training & fine-tuning OCV interventions](#pre-training--fine-tuning)
@@ -279,7 +279,7 @@ ocv/
 ## Results
 
 > [!NOTE]
-> **Room for Growth:** All results below reflect compact starter prompt sets (~24–48 training prompts per behavior) on 4B–9B models without Chain-of-Thought, exhaustive behavioral coverage, optimal prompt curation, or pre-training/fine-tuning interventions (see [Intro](#intro)). Both charts below summarize 27 behavior × framing prefix combos (9 behavioral objectives × 3 framing prefixes) on Qwen3-4B and Gemma-2-9B-it. Larger models (`Qwen4-35B-A3B`) and CoT sweeps remain pending.
+> **Room for Growth:** All results below reflect compact starter prompt sets (~24–48 training prompts per behavior) on 4B–9B models without Chain-of-Thought, exhaustive behavioral coverage, optimal prompt curation, or pre-training/fine-tuning interventions (see [Room for Growth](#room-for-growth)). Both charts below summarize 27 behavior × framing prefix combos (9 behavioral objectives × 3 framing prefixes) on Qwen3-4B and Gemma-2-9B-it. Larger models (`Qwen4-35B-A3B`) and CoT sweeps remain pending.
 
 ![Cross-Model Peak OCV Performance per Behavioral Category](results/cross_model_category_peak.png)
 
