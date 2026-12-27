@@ -657,6 +657,8 @@ s_0 = \begin{cases}
 s(t_{\mathrm{dec}}) = \eta_{\mathrm{prefill}}\, s_0
 ```
 
+  - $`\eta_{\mathrm{prefill}}`$: prefill multiplier (`PREFILL_SCALE_DEFAULT = 1.0` in `ocv/config.py`; smoothly decayed at high $`\gamma \ge 2.0`$ to prevent opening-token clipping without weakening decode steering).
+
 ### 6. Exponential Decode Latching Trajectory
 
 ```math
