@@ -51,9 +51,9 @@ The overall OCV mechanism works as follows:
 1. **Prompt & Control Collection:** OCV takes a set of prompts targeting a desired behavior alongside benign control prompts and runs them through the frozen base model.
 2. **Pass/Fail Grading:** The model's outputs on the target prompts are graded pass/fail, forming contrastive (preferred, dispreferred) training pairs.
 3. **Detector & Steering Vector Training:** Across a contiguous mid-depth band of layers, a detector vector (`U_src`) and push/pull steering vectors (`U_push`, `U_pull`), are trained end-to-end while keeping detection gate activations and KL drift near zero for benign prompts.
-4. **Portable Steering Packs & Vocab Decoding:** The learned vectors are saved as a pickle-free .safetensors pack (0.2-0.8 MB), which can be decoded into a top-k vocab list for interpretability.
+4. **Portable Steering Packs & Vocab Decoding:** Each behavior's learned vectors are saved as a .safetensors pack (0.2-0.8 MB), which can be decoded into a top-k vocab list for interpretability.
 5. **Single-Pack Gated Steering:** When using one behavioral pack, the detection gate fires only when it recognizes the targeted behavior in the input context, gently rotating the model's internal activations toward the desired behavior and away from the unwanted, contrastive behavior.
-6. **Multi-Pack Stacking (`OCVStack` v2 NMC):** When stacking multiple behavioral packs together, `OCVStack` checks every pack's detection gate at the same time on the clean residual state and caps their combined steering effect via norm-matched capping so overlapping packs reinforce each other without degrading output fluency.
+6. **Multi-Pack Stacking:** When stacking multiple behavioral packs together, `OCVStack` checks every pack's detection gate at the same time on the clean residual state and caps their combined steering effect via norm-matched capping so overlapping packs reinforce each other without degrading output fluency.
 
 <a id="room-for-growth"></a>
 ### ⚠️ Room for Growth ⚠️
