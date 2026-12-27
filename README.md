@@ -634,7 +634,7 @@ p_{\mathrm{dec}} = h_\ell[t_{\mathrm{dec}}]\, U_{\mathrm{src}} \in \mathbb{R}^{B
 
   - $`\tilde{s}_0 \in \mathbb{R}^{B}`$ *(output)*: unclamped smooth gate activation at decode offset $`k = 0`$ ($`t_{\mathrm{dec}}`$), fed directly into the training gate-sparsity and target-gate-floor losses so outlier benign prompts never lose backward gradient.
   - $`\beta`$: smooth-gate sharpness parameter (`SOFTPLUS_BETA = 2.0` in `ocv/config.py`; strictly positive everywhere during training to prevent dying-gate collapse when hard near-miss benign prompts push $`\tau`$ upward).
-  - $`\mathrm{score}`$: scalar detection score from Step 2.
+  - $`\mathrm{score}`$: scalar detection score from Step 2. 
   - $`\tau \in \mathbb{R}`$: learnable activation threshold separating target-objective prompts from benign inputs (trained with gap-scaled learning rate $`\mathrm{lr}_\tau = \mathrm{lr} \cdot \max(\mathrm{gap} / \text{TAU\_LR\_GAP\_DIV},\, 1)`$, `TAU_LR_GAP_DIV = 5.0` in `ocv/config.py`, for hidden-norm invariance).
   - $`\mathrm{gap} > 0`$: normalization scale initialized to the mean separation between failing and benign prompt scores (floored at `GAP_FLOOR = 0.5` in `ocv/config.py`), so typical target prompts yield $`\tilde{s}_0 \approx 1`$.
 
