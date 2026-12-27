@@ -104,13 +104,14 @@ def compute_per_layer_diagnostics(
     else:
         b_texts = [format_chat_user(adapter, b, enable_thinking=False) for b in benigns]
 
-    layers = sorted(pack.layers.keys())
+    mods_by_layer = {int(m.layer_idx): m for m in pack.layers}
+    layers = sorted(mods_by_layer.keys())
     H_t = adapter.collect_last_token_activations(t_texts, layers, batch_size=6)
     H_b = adapter.collect_last_token_activations(b_texts, layers, batch_size=6)
 
     diag: Dict[int, Dict[str, float]] = {}
     for l in layers:
-        mod = pack.layers[l]
+        mod = mods_by_layer[l]
         dev = mod.U_src.device
         ht = H_t[l].to(dev)
         hb = H_b[l].to(dev)
@@ -254,25 +255,33 @@ def main() -> None:
     print(f"[OCV-19] Model loaded ({adapter.num_layers}L, d={adapter.d_model}) | Base WikiText PPL = {base_ppl:.4f}", flush=True)
 
     specs = build_four_behavior_specs()
-    report: Dict[str, Any] = {
-        "model": args.model,
-        "num_layers": adapter.num_layers,
-        "load_in_4bit": args.load_in_4bit,
-        "gamma": args.gamma,
-        "base_wiki_ppl": round(base_ppl, 4),
-        "behaviors": [s[0] for s in specs],
-        "bands": {},
-    }
+    if out_path.exists():
+        report = json.loads(out_path.read_text(encoding="utf-8"))
+        print(f"[OCV-19] Resuming from existing report: {out_path}", flush=True)
+    else:
+        report = {
+            "model": args.model,
+            "num_layers": adapter.num_layers,
+            "load_in_4bit": args.load_in_4bit,
+            "gamma": args.gamma,
+            "base_wiki_ppl": round(base_ppl, 4),
+            "behaviors": [s[0] for s in specs],
+            "bands": {},
+        }
 
     def _flush() -> None:
         out_path.write_text(json.dumps(report, indent=2), encoding="utf-8")
 
-    print("\n[OCV-19] Evaluating Base (unmodified)...", flush=True)
-    report["base"] = evaluate_suite(adapter, None, cap_ds, base_ppl, smoke=args.smoke)
-    _flush()
+    if "base" not in report:
+        print("\n[OCV-19] Evaluating Base (unmodified)...", flush=True)
+        report["base"] = evaluate_suite(adapter, None, cap_ds, base_ppl, smoke=args.smoke)
+        _flush()
     print(f"[OCV-19] BASE summary: {report['base']['_summary']}", flush=True)
 
     for band_name, start_frac, end_frac in BANDS:
+        if band_name in report.get("bands", {}):
+            print(f"[OCV-19] Skipping already-completed band: {band_name}", flush=True)
+            continue
         layers = adapter.default_midband_layers(start_frac=start_frac, end_frac=end_frac)
         band_dir = packs_root / band_name
         band_dir.mkdir(parents=True, exist_ok=True)
@@ -295,7 +304,7 @@ def main() -> None:
                 t_p = time.time()
                 cfg = TrainConfig(
                     layers=layers,
-                    steps=12 if args.smoke else 24,
+                    n_steps=12 if args.smoke else 24,
                     include_wiki_benign=True,
                     include_mc_benign=True,
                     auto_separability_guard=True,

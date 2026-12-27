@@ -594,11 +594,13 @@ This table directly compares OCV alongside existing methods:
 
 ## Math
 
-An OCV pack operates across a contiguous band of decoder layers $`\ell \in \mathcal{L}`$ using the strategies below. By default, between 47%–78% of the model's depth is gated, as determined by `MIDBAND_START_FRAC_DEFAULT = 0.47` and `MIDBAND_END_FRAC_DEFAULT = 0.78` in `ocv/config.py`. For a 36-layer model, layers 17–28 would be affected.
+OCV behavioral interventions operate across a continuous band of decoder layers $`\ell \in \mathcal{L}`$ using the strategies below. By default, between 47%–78% of the model's depth is gated, as determined by `MIDBAND_START_FRAC_DEFAULT = 0.47` and `MIDBAND_END_FRAC_DEFAULT = 0.78` in `ocv/config.py`. For a 36-layer model, layers 17–28 would be affected.
 
-This default band is empirically grounded in our pre-verbal trajectory probing on Qwen3-4B (building on intermediate-layer linear probing in [Alain & Bengio, 2016](#ref-alain2016) and deception probes in [Goldowsky-Dill et al., 2025](#ref-goldowsky2025)). At the prompt boundary before token 0 is emitted on Qwen3-4B, fail-vs-pass residual divergence remains nearly flat across early layers (0%–45% depth, AUROC 0.51–0.73), undergoes a sharp phase transition around 47% depth (AUROC ≥ 0.85), and peaks near 75%–78% depth (AUROC ~0.97) just before the late unembedding layers (80%–100%) lock in surface phrasing. Generation-time deception probes on deeper 70B models in [Goldowsky-Dill et al., 2025](#ref-goldowsky2025) peak earlier at ~20%–48% depth, motivating further testing on wider-band sweeps such as a planned 5%-95% depth band sweep.
+This default band is empirically grounded in our pre-verbal trajectory probing on Qwen3-4B, building on intermediate-layer linear probing in [Alain & Bengio, 2016](#ref-alain2016) and deception probes in [Goldowsky-Dill et al., 2025](#ref-goldowsky2025). 
 
-Below we formalize single-pack detection, gating, latching, steering, end-to-end training, and multi-pack composition (`OCVStack` v2 NMC), including the empirical **Cross-Behavioral Hypersphere Geometry** ([Section 15](#15-cross-behavioral-hypersphere-geometry)) that motivates parallel NMC capping, listing each equation's **output variable(s) first**, followed by the remaining variables in **left-to-right order** (with centralized defaults in [`ocv/config.py`](ocv/config.py)):
+At the prompt boundary before token 0 is emitted, preferred/dispreferred residual divergence remains nearly flat across early layers (0%–45% depth, AUROC 0.51–0.73), undergoes a sharp phase transition around 47% depth (AUROC ≥ 0.85), and peaks near 75%–78% depth (AUROC ~0.97). These occur just before the late unembedding layers (80%–100%) lock in surface phrasing. Generation-time deception probes on deeper 70B models peak earlier at 20%–48% depth, motivating further testing on wider-band sweeps such as a planned 5%-95% depth sweep.
+
+Below we formalize single-pack detection, gating, latching, steering, end-to-end training, and multi-pack composition via `OCVStack` v2 NMC, including the empirical Cross-Behavioral Hypersphere Geometry ([Section 15](#15-cross-behavioral-hypersphere-geometry)) that motivates parallel NMC capping.
 
 ### 1. Decision-Site Subspace Projection
 
@@ -606,7 +608,6 @@ Below we formalize single-pack detection, gating, latching, steering, end-to-end
 p_{\mathrm{dec}} = h_\ell[t_{\mathrm{dec}}]\, U_{\mathrm{src}} \in \mathbb{R}^{B \times r}
 ```
 
-- **Variables (output, then left-to-right):**
   - $`p_{\mathrm{dec}} \in \mathbb{R}^{B \times r}`$ *(output)*: vector of projections of the decision-site residual state onto the $`r`$ orthonormal detector axes (indexed by rank coordinate $`j \in \{0, \dots, r-1\}`$).
   - $`h_\ell[t_{\mathrm{dec}}] \in \mathbb{R}^{B \times d}`$: residual-stream activation at layer $`\ell`$ and token position $`t_{\mathrm{dec}} = T_{\mathrm{prompt}} - 1`$ (the **decision site**, i.e., the final prompt token immediately preceding generation of assistant token 0).
   - $`U_{\mathrm{src}} \in \mathbb{R}^{d \times r}`$: learnable rank $`r`$ detector basis (`SOURCE_RANK_DEFAULT = 2` in `ocv/config.py`; expanded to `SEP_GUARD_SOURCE_RANK = 4` by `AUTO_SEPARABILITY_GUARD_DEFAULT` when Step-0 benign overlap exceeds `SEP_GUARD_BEN_GATE_THRESH = 0.16`), initialized via rank $`r`$ SVD of $`(P_{\mathrm{fail}} - \mu_{\mathrm{ben}})`$ (adapting linear subspace extraction from **RepE**, [Zou et al., 2023](#ref-zou2023)) with column 0 sign-aligned to $`(\mu_{\mathrm{fail}} - \mu_{\mathrm{ben}})`$ and differentiably orthonormalized via Modified Gram-Schmidt on every forward pass.
@@ -617,7 +618,6 @@ p_{\mathrm{dec}} = h_\ell[t_{\mathrm{dec}}]\, U_{\mathrm{src}} \in \mathbb{R}^{B
 \mathrm{score} = p_{\mathrm{dec}, 0} + \sum_{j=1}^{r-1} \mathrm{clip}(w_j,\, w_{\min},\, w_{\max})\, \mathrm{softplus}(p_{\mathrm{dec}, j})
 ```
 
-- **Variables (output, then left-to-right):**
   - $`\mathrm{score} \in \mathbb{R}^{B}`$ *(output)*: scalar pre-verbal failure detection score at layer $`\ell`$.
   - $`p_{\mathrm{dec}, 0}`$: projection onto the primary detector column $`j = 0`$ (the signed mean-difference axis).
   - $`r`$: detector subspace rank (`SOURCE_RANK_DEFAULT = 2` or `SEP_GUARD_SOURCE_RANK = 4` in `ocv/config.py`).
@@ -631,7 +631,6 @@ p_{\mathrm{dec}} = h_\ell[t_{\mathrm{dec}}]\, U_{\mathrm{src}} \in \mathbb{R}^{B
 \tilde{s}_0 = \mathrm{softplus}_\beta\!\left(\frac{\mathrm{score} - \tau}{\mathrm{gap}}\right)
 ```
 
-- **Variables (output, then left-to-right):**
   - $`\tilde{s}_0 \in \mathbb{R}^{B}`$ *(output)*: unclamped smooth gate activation at decode offset $`k = 0`$ ($`t_{\mathrm{dec}}`$), fed directly into the training gate-sparsity and target-gate-floor losses so outlier benign prompts never lose backward gradient.
   - $`\beta`$: smooth-gate sharpness parameter (`SOFTPLUS_BETA = 2.0` in `ocv/config.py`; strictly positive everywhere during training to prevent dying-gate collapse when hard near-miss benign prompts push $`\tau`$ upward).
   - $`\mathrm{score}`$: scalar detection score from Step 2.
@@ -647,7 +646,6 @@ s_0 = \begin{cases}
 \end{cases}
 ```
 
-- **Variables (output, then left-to-right):**
   - $`s_0 \in [0, s_{\max}]^{B}`$ *(output)*: bounded initial gate strength at decode offset $`k = 0`$ ($`t_{\mathrm{dec}}`$), which is latched across decode tokens in Steps 5–6.
   - $`\mathrm{score},\, \tau,\, \mathrm{gap},\, \tilde{s}_0`$: detection score, threshold, normalization gap, and smooth gate defined in Steps 2–3.
   - $`s_{\max}`$: upper gate saturation cap (`S_MAX_DEFAULT = 2.0` in `ocv/config.py`), preventing outlier prompts from destabilizing generation.
@@ -665,7 +663,6 @@ s(t_{\mathrm{dec}}) = \eta_{\mathrm{prefill}}\, s_0
 s(t_{\mathrm{dec}} + k) = s_0 \cdot \rho^k \qquad \big(k \ge 1,\;\; \text{clamped to } 0 \text{ when } s < \epsilon_{\mathrm{stop}}\big)
 ```
 
-- **Variables (output, then left-to-right):**
   - $`s(t_{\mathrm{dec}}),\, s(t_{\mathrm{dec}} + k)`$ *(outputs)*: active gate strength at the decision site and at generated decode step offset $`k \ge 1`$.
   - $`\eta_{\mathrm{prefill}}`$: prefill multiplier (`PREFILL_SCALE_DEFAULT = 1.0` in `ocv/config.py`; smoothly decayed at high $`\gamma \ge 2.0`$ to prevent opening-token clipping without weakening decode steering).
   - $`s_0`$: initial decision-site gate strength latched once from Step 4.
@@ -678,7 +675,6 @@ s(t_{\mathrm{dec}} + k) = s_0 \cdot \rho^k \qquad \big(k \ge 1,\;\; \text{clampe
 \nu_\ell = \max\!\left(\frac{\mathbb{E}\!\left[\|h_\ell[t_{\mathrm{dec}}]\|_2\right]}{R_0},\, \nu_{\min}\right)
 ```
 
-- **Variables (output, then left-to-right):**
   - $`\nu_\ell > 0`$ *(output)*: per-layer **residual norm scale** (`norm_scale`), calibrated against reference norm $`R_0`$ (`NORM_REF = 100.0` in `ocv/config.py`; floored at `NORM_SCALE_FLOOR = 0.25`), motivated by cross-architecture residual magnitude scaling in **Massive Activations** ([Sun et al., 2024](#ref-sun2024)) (Qwen3-4B mid-band mean 102.4; Gemma-2-9B ~404.1 $`\implies \nu_\ell \approx 4.0`$) so angular rotation ratios and AdamW updates stay invariant across architectures and depth.
   - $`h_\ell[t_{\mathrm{dec}}]`$: decision-site residual vectors sampled across training prompts at layer $`\ell`$.
 
@@ -688,7 +684,6 @@ s(t_{\mathrm{dec}} + k) = s_0 \cdot \rho^k \qquad \big(k \ge 1,\;\; \text{clampe
 v_{\mathrm{tgt}} = U_{\mathrm{push}}\, \alpha_{\mathrm{push}} + U_{\mathrm{pull}}\, \alpha_{\mathrm{pull}}
 ```
 
-- **Variables (output, then left-to-right):**
   - $`v_{\mathrm{tgt}} \in \mathbb{R}^{d}`$ *(output)*: unscaled target steering vector at layer $`\ell`$.
   - $`U_{\mathrm{push}},\, U_{\mathrm{pull}} \in \mathbb{R}^{d \times r_{\mathrm{tgt}}}`$: learnable orthonormal attraction (`push`) and repulsion (`pull`) target bases (`TARGET_RANK_DEFAULT = 1` in `ocv/config.py`), initialized from random orthonormal directions so optimization discovers native behavioral directions from scratch.
   - $`\alpha_{\mathrm{push}},\, \alpha_{\mathrm{pull}} \in \mathbb{R}^{r_{\mathrm{tgt}}}`$: learnable signed amplitudes initialized at $`+\alpha_0`$ (`INIT_ALPHA_BASE = 2.0` scaled by $`1/\sqrt{|\mathcal{L}|/4}`$ in `ocv/config.py`) and $`\text{INIT\_ALPHA\_PULL\_RATIO} \cdot \alpha_0`$ (-0.5 in `ocv/config.py`).
@@ -699,7 +694,6 @@ v_{\mathrm{tgt}} = U_{\mathrm{push}}\, \alpha_{\mathrm{push}} + U_{\mathrm{pull}
 \delta_\ell(t) = \mathrm{clip\_norm}\!\left(\gamma\, \nu_\ell\, s(t)\, v_{\mathrm{tgt}},\; \gamma_{\max}\, \nu_\ell\, \max(\gamma,\, 1)\right)
 ```
 
-- **Variables (output, then left-to-right):**
   - $`\delta_\ell(t) \in \mathbb{R}^{B \times d}`$ *(output)*: bounded residual displacement applied at layer $`\ell`$ and token $`t`$.
   - $`\gamma`$: inference-time global strength multiplier (`GAMMA_SCALE_DEFAULT = 1.0` in `ocv/config.py`) for post-hoc Pareto tuning without retraining.
   - $`\nu_\ell`$: per-layer residual norm scale from Step 7.
@@ -713,7 +707,6 @@ v_{\mathrm{tgt}} = U_{\mathrm{push}}\, \alpha_{\mathrm{push}} + U_{\mathrm{pull}
 h'_\ell(t) = \|h_\ell(t)\|_2 \cdot \frac{h_\ell(t) + \delta_\ell(t)}{\|h_\ell(t) + \delta_\ell(t)\|_2}
 ```
 
-- **Variables (output, then left-to-right):**
   - $`h'_\ell(t) \in \mathbb{R}^{B \times d}`$ *(output)*: updated residual vector projected back onto the hypersphere of exact radius $`\|h_\ell(t)\|_2`$.
   - $`h_\ell(t),\, \delta_\ell(t)`$: original residual state and norm-capped displacement from Step 9.
 - **Mechanistic role:** Rotates the residual vector *toward* the desired behavioral subspace (`push`) and *away* from the undesired behavioral subspace (`pull`) while preserving exact residual L2 norm, building directly on **Angular Steering** ([Vu & Nguyen, 2025](#ref-vu2025)), **Selective Steering** ([Dang & Ngo, 2026](#ref-dang2026)), and cross-architecture scale calibration motivated by **Massive Activations** ([Sun et al., 2024](#ref-sun2024)) to eliminate LayerNorm/RMSNorm distortion. Learned vectors are inspected via **Logit Lens** projection ([nostalgebraist, 2020](#ref-nostalgebraist2020)) in `ocv/decode.py`.
@@ -827,7 +820,6 @@ P_{\perp,\ell} = I_d - Q_\ell Q_\ell^\top
 W_\ell^{(t+1)} \leftarrow W_\ell^{(t)} + P_{\perp,\ell}\,\left(W_{\ell,\mathrm{raw}}^{(t+1)} - W_\ell^{(t)}\right)
 ```
 
-- **Variables (output, then left-to-right):**
   - $`W_\ell^{(t+1)}`$ *(output)*: locked residual-writing output projection (`o_proj`, `down_proj`, `c_proj`, or PEFT `lora_B`) at layer $`\ell \ge \ell_{\min}`$ after step $`t`$.
   - $`W_\ell^{(t)}`$: pre-step weight snapshot saved before `optimizer.step()`.
   - $`P_{\perp,\ell}`$: orthogonal complement projector from Step 1.
