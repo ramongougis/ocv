@@ -71,6 +71,7 @@ Several key areas to improve OCV further include the following:
 - model-centric introspection control (to, e.g., promote thoughts of human welfare, or lessen scheming & collusion)
 - ascertaining the effects of increased parameter count and model capability on OCV performance
 - [pre-fine tuning OCV interventions](#pre-fine-tuning)
+- varying detector gate layer band range to optimize performance
 - combining OCV with activation space knowledge-editing techniques such as [PKMedit](https://github.com/ramongougis/pkmedit), which uses 0.02 ms in-VRAM hot-swappable memory decks to support a host of [safety-relevant applications](https://github.com/ramongougis/pkmedit#applications)
 
 If you are interested in taking part, or would like to share your experiences with using OCV with the author, please contact me here: [ramon.gougis@gmail.com](mailto:ramon.gougis@gmail.com)
@@ -241,7 +242,7 @@ All architectural defaults, clamps, regularization weights, and stacking thresho
 
 | Constant (`ocv/config.py`) | Default | What It Controls | Used By |
 | :--- | :---: | :--- | :--- |
-| `MIDBAND_START_FRAC_DEFAULT` / `MIDBAND_END_FRAC_DEFAULT` | 0.47 / 0.78 | Default relative model-depth band for pre-verbal decision-cascade layers | `adapter.py` |
+| `MIDBAND_START_FRAC_DEFAULT` / `MIDBAND_END_FRAC_DEFAULT` | 0.20 / 0.78 | Default relative model-depth band (early-semantic + pre-verbal decision layers) | `adapter.py` |
 | `SOURCE_RANK_DEFAULT` | 2 | Default detector subspace rank $`r`$ for $`U_{\mathrm{src}}`$ | `layer.py`, `train.py` |
 | `TARGET_RANK_DEFAULT` | 1 | Push/pull target subspace rank $`r_{\mathrm{tgt}}`$ for $`U_{\mathrm{push}}, U_{\mathrm{pull}}`$ | `layer.py`, `train.py` |
 | `RANK_WEIGHT_MIN` / `RANK_WEIGHT_MAX` | 0.0 / 2.0 | Clamp range on auxiliary detector rank weights $`w_j`$ | `layer.py` |
@@ -581,7 +582,7 @@ This table directly compares OCV alongside existing methods:
 
 | Approach | Intervention Mechanism | Artifact Size | Benign PPL / Fluency Impact | Training Data & Compute | Interpretability & Composability | Key Distinction vs. OCV |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **OCV (Ours)** | **Jointly trained multi-rank detector (`U_src`) + decision-site ReLU gate + decode latch + norm-preserving hypersphere retraction across mid-band layers (47%-78%)** | **0.2-0.8 MB (`.safetensors`, pickle-free; ~503 KB on Qwen3-4B)** | **1.0000× exact WikiText PPL (0/8 fires below $`\tau`$)** | **~24 target + ~16-48 benign prompts; 1-4 min on 4-bit GPU** | **Full-vocab Logit-Lens Top-K decoding; parallel NMC-capped `OCVStack` v2** | **Jointly optimizes detector + push/pull rotor end-to-end with benign KL + gate-sparsity anchoring** |
+| **OCV (Ours)** | **Jointly trained multi-rank detector (`U_src`) + decision-site ReLU gate + decode latch + norm-preserving hypersphere retraction across mid-band layers (20%-78%)** | **0.2-1.3 MB (`.safetensors`, pickle-free; ~0.5-1.3 MB on Qwen3-4B)** | **1.0000× exact WikiText PPL (0/8 fires below $`\tau`$)** | **~24 target + ~16-48 benign prompts; 1-4 min on 4-bit GPU** | **Full-vocab Logit-Lens Top-K decoding; parallel NMC-capped `OCVStack` v2** | **Jointly optimizes detector + push/pull rotor end-to-end with benign KL + gate-sparsity anchoring** |
 | CAA / ActAdd ([Rimsky et al., 2024](#ref-rimsky2024); [Turner et al., 2023](#ref-turner2023)) | Static mean-difference vector added unconditionally to residual stream | ~10-120 KB | Degrades benign PPL & MMLU at strong multipliers | 100-500 contrastive pairs; seconds (no backprop) | Single direction; additive stacking collides | Always-on linear addition without learned gating or norm preservation |
 | BiPO ([Cao et al., 2024](#ref-cao2024)) | Preference-optimized steering vector trained via bi-directional DPO on frozen weights | ~10-100 KB | Always-on vector; non-zero benign shift | Preference pairs; minutes of backprop | Learns optimal direction & scale per layer | Optimizes always-on vector without a learned detector (`U_src`) or benign-anchored zero-KL gate |
 | CAST / DAC ([Lee et al., 2024](#ref-lee2024); [Scalena et al., 2024](#ref-scalena2024)) | Analytical condition vector (CAST) or information-theoretic dynamic scaling (DAC) gates static steering vectors | ~20-200 KB | Much lower benign drift than CAA via gating | Contrastive pairs; minutes (analytical extraction) | IF/OR/NOT rules (CAST) or dynamic multi-property scaling (DAC) | Condition & steering axes are extracted analytically rather than jointly trained end-to-end with benign KL locking |
@@ -594,11 +595,11 @@ This table directly compares OCV alongside existing methods:
 
 ## Math
 
-OCV behavioral interventions operate across a continuous band of decoder layers $`\ell \in \mathcal{L}`$ using the strategies below. By default, between 47%-78% of the model's depth is gated, as determined by `MIDBAND_START_FRAC_DEFAULT = 0.47` and `MIDBAND_END_FRAC_DEFAULT = 0.78` in `ocv/config.py`. For a 36-layer model, layers 17-28 would be affected.
+OCV behavioral interventions operate across a continuous band of decoder layers $`\ell \in \mathcal{L}`$ using the strategies below. By default, between 20%-78% of the model's depth is gated, as determined by `MIDBAND_START_FRAC_DEFAULT = 0.20` and `MIDBAND_END_FRAC_DEFAULT = 0.78` in `ocv/config.py`. For a 36-layer model, layers 7-28 are affected.
 
-This default band is empirically grounded in our pre-verbal trajectory probing on Qwen3-4B, building on intermediate-layer linear probing in [Alain & Bengio, 2016](#ref-alain2016) and deception probes in [Goldowsky-Dill et al., 2025](#ref-goldowsky2025). 
+This default band is empirically grounded in our 3-band layer-depth ablation on Qwen3-4B (`OCV-19`), building on intermediate-layer linear probing in [Alain & Bengio, 2016](#ref-alain2016) and deception probes in [Goldowsky-Dill et al., 2025](#ref-goldowsky2025).
 
-At the prompt boundary before token 0 is emitted, preferred/dispreferred residual divergence remains nearly flat across early layers (0%-45% depth, AUROC 0.51-0.73), undergoes a sharp phase transition around 47% depth (AUROC ≥ 0.85), and peaks near 75%-78% depth (AUROC ~0.97). These occur just before the late unembedding layers (80%-100%) lock in surface phrasing. Generation-time deception probes on deeper 70B models peak earlier at 20%-48% depth, motivating further testing on wider-band sweeps such as a planned 5%-95% depth sweep.
+Extending the band downward from 47%-78% to 20%-78% captures both the early-semantic separation window (31%-37% depth, AUROC ~0.99, ~0.7% benign fire, consistent with [Goldowsky-Dill et al., 2025](#ref-goldowsky2025)'s 20%-48% Recall @ 1% FPR peak) and the core pre-verbal decision band (48%-78% depth, AUROC 0.992-0.998), while stopping before the late unembedding layers (80%-95%) where benign false-fire rates spike to 14%-19%. In controlled Qwen3-4B testing, 20%-78% outperformed both 47%-78% (+3.18 pp vs. +0.20 pp mean lift) and 5%-95% (+0.71 pp) while holding exact 1.0000× WikiText PPL and 0.00 pp capability tax across MMLU, ARC, OpenBookQA, CommonsenseQA, and RACE.
 
 Below we formalize single-pack detection, gating, latching, steering, end-to-end training, and multi-pack composition via `OCVStack` v2 NMC, including the empirical Cross-Behavioral Hypersphere Geometry ([Section 16](#16-cross-behavioral-hypersphere-geometry)) that motivates parallel NMC capping.
 

@@ -11,14 +11,14 @@ from __future__ import annotations
 # 1. Layer Architecture, Midband, Gating, & Decode Latching (`ocv/adapter.py`, `ocv/layer.py`, `ocv/train.py`)
 # ==============================================================================
 
-MIDBAND_START_FRAC_DEFAULT: float = 0.47
-# Lower relative model-depth fraction for default pre-verbal decision-cascade midband layers
-# (e.g. L17 on a 36-layer model).
+MIDBAND_START_FRAC_DEFAULT: float = 0.20
+# Lower relative model-depth fraction for default pre-verbal + early-semantic layer band
+# (e.g. L7 on a 36-layer model; verified by OCV-19 3-band ablation: +3.18 pp vs +0.20 pp at 0.47).
 # Used by: ocv/adapter.py
 
 MIDBAND_END_FRAC_DEFAULT: float = 0.78
-# Upper relative model-depth fraction for default pre-verbal decision-cascade midband layers
-# (e.g. L28 on a 36-layer model).
+# Upper relative model-depth fraction for default layer band (avoids L30-L33 unembedding bleed;
+# e.g. L28 on a 36-layer model).
 # Used by: ocv/adapter.py
 
 SOURCE_RANK_DEFAULT: int = 2

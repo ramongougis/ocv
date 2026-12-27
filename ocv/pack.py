@@ -198,11 +198,25 @@ class OCVStack:
         unified: bool = True,
         blend_mode: str = ocv_cfg.STACK_BLEND_MODE_DEFAULT,
         global_cap_scale: float = ocv_cfg.GLOBAL_CAP_SCALE_DEFAULT,
+        veto_rules: Optional[Dict[str, Sequence[str]]] = None,
+        veto_counterfactual: bool = True,
     ):
         self.packs: List[OCVPack] = list(packs)
         self.unified = bool(unified)
         self.blend_mode = str(blend_mode)
         self.global_cap_scale = float(global_cap_scale)
+        # Optional safety-precedence veto map: {subordinate_pack: [higher_priority_veto_packs]}
+        # Supports Rule 1 (Clean-State Parallel Veto) and Rule 2 (In-Layer Counterfactual Activation Veto).
+        self.veto_rules: Dict[str, Tuple[str, ...]] = {
+            str(k): tuple(str(v) for v in vs)
+            for k, vs in (veto_rules or {}).items()
+            if vs
+        }
+        self.veto_counterfactual: bool = bool(veto_counterfactual)
+        self._veto_counts: Dict[str, Dict[str, int]] = {
+            k: {"rule1_parallel": 0, "rule2_counterfactual": 0}
+            for k in self.veto_rules
+        }
         self._handles: List[Any] = []
 
     @property
@@ -269,18 +283,21 @@ class OCVStack:
                 p.attach(adapter)
             return self
 
-        # Group OCVLayer modules across all packs by layer_idx
-        by_layer: Dict[int, List[OCVLayer]] = {}
+        # Group `(pack_name, OCVLayer)` entries across all packs by layer_idx
+        by_layer: Dict[int, List[Tuple[str, OCVLayer]]] = {}
         for p in self.packs:
             p.eval()
             for m in p.layers:
                 m.remove()
-                by_layer.setdefault(m.layer_idx, []).append(m)
+                by_layer.setdefault(m.layer_idx, []).append((p.name, m))
 
         blend_mode = self.blend_mode
         global_cap_scale = self.global_cap_scale
+        veto_rules = self.veto_rules
+        veto_counterfactual = self.veto_counterfactual
+        veto_counts = self._veto_counts
 
-        def _make_unified_hook(mods: List[OCVLayer]):
+        def _make_unified_hook(entries: List[Tuple[str, OCVLayer]]):
             def _hook(_mod, _inp, out):
                 is_tuple = isinstance(out, tuple)
                 h = out[0] if is_tuple else out
@@ -288,12 +305,13 @@ class OCVStack:
                 dev = h.device
                 h_f = h.float()
 
-                active_deltas: List[torch.Tensor] = []
-                active_gates: List[torch.Tensor] = []
-                active_caps: List[float] = []
+                # Per-entry evaluation on the identical clean unperturbed residual state h_f
+                evaluated: List[Dict[str, Any]] = []
+                fired_by_name: Dict[str, torch.Tensor] = {}  # pack_name -> [B] bool mask
+                mods_by_name: Dict[str, List[OCVLayer]] = {}
 
-                # Evaluate EVERY pack simultaneously on the clean unperturbed residual state h_f
-                for m in mods:
+                for pname, m in entries:
+                    mods_by_name.setdefault(pname, []).append(m)
                     U_src, U_push, U_pull = m.normalized_geometry()
                     U_src = U_src.to(dev)
                     tau = m.tau.to(dev)
@@ -334,8 +352,15 @@ class OCVStack:
                             tvec = m._latched_tvec.to(dev)
                         else:
                             tvec = m.compute_scaled_target_vector(None, U_src, U_push, U_pull)
+                        pos_idx = 0
 
-                    if not (ens > ocv_cfg.ACTIVE_GATE_EPS).any():
+                    item_fired = (ens > ocv_cfg.ACTIVE_GATE_EPS).any(dim=1)  # [B]
+                    if pname in fired_by_name:
+                        fired_by_name[pname] = fired_by_name[pname] | item_fired
+                    else:
+                        fired_by_name[pname] = item_fired
+
+                    if not item_fired.any():
                         continue
 
                     delta = ens.unsqueeze(-1) * tvec.unsqueeze(1)
@@ -343,12 +368,88 @@ class OCVStack:
                     cap_m = m.gamma_max_disp * m.norm_scale * max(m.gamma_scale, 1.0)
                     delta_c = delta * torch.clamp(cap_m / d_norm, max=1.0)
 
-                    active_deltas.append(delta_c)
-                    active_gates.append(ens.unsqueeze(-1))
-                    active_caps.append(cap_m)
+                    evaluated.append(
+                        {
+                            "name": pname,
+                            "mod": m,
+                            "delta_c": delta_c,
+                            "ens": ens,
+                            "cap": cap_m,
+                            "pos_idx": pos_idx,
+                        }
+                    )
 
-                if not active_deltas:
+                if not evaluated:
                     return out
+
+                # Optional Safety-Precedence Veto Rules (Rule 1 Parallel + Rule 2 In-Layer Counterfactual)
+                if veto_rules:
+                    h_norm_full = h_f.norm(dim=-1, keepdim=True).clamp(min=1e-6)
+                    kept: List[Dict[str, Any]] = []
+                    for item in evaluated:
+                        pname = item["name"]
+                        veto_names = veto_rules.get(pname)
+                        if not veto_names:
+                            kept.append(item)
+                            continue
+
+                        m = item["mod"]
+                        delta_c = item["delta_c"]
+                        ens = item["ens"]
+                        active_b = (ens > ocv_cfg.ACTIVE_GATE_EPS).any(dim=1)  # [B]
+
+                        # Rule 1: Clean-State Parallel Veto — suppress subordinate pack whenever any veto pack fired
+                        r1_mask = torch.zeros(B, device=dev, dtype=torch.bool)
+                        for vname in veto_names:
+                            vf = fired_by_name.get(vname)
+                            if vf is not None:
+                                r1_mask = r1_mask | vf
+                        r1_hit = r1_mask & active_b
+                        if r1_hit.any():
+                            veto_counts[pname]["rule1_parallel"] += int(r1_hit.sum().item())
+                            keep_f = (~r1_hit).float()
+                            delta_c = delta_c * keep_f.view(B, 1, 1)
+                            ens = ens * keep_f.view(B, 1)
+                            if m._latched is not None and m._latched.shape[0] == B:
+                                m._latched = m._latched * keep_f.to(m._latched.device)
+                            if m.last_gate_val is not None and m.last_gate_val.shape[0] == B:
+                                m.last_gate_val = m.last_gate_val * keep_f.to(m.last_gate_val.device)
+                            active_b = active_b & (~r1_hit)
+
+                        # Rule 2: In-Layer Counterfactual Activation Veto — abort if tentative retracted state
+                        # h' = retract(h + delta_sub) would open ANY veto pack's detector gate (score_v(h') > tau_v)
+                        if veto_counterfactual and active_b.any():
+                            h_cand_sub = h_f + delta_c
+                            h_retract = h_cand_sub * (h_norm_full / h_cand_sub.norm(dim=-1, keepdim=True).clamp(min=1e-6))
+                            h_probe = h_retract[:, item["pos_idx"], :] if T > 1 else h_retract[:, 0, :]
+                            r2_mask = torch.zeros(B, device=dev, dtype=torch.bool)
+                            for vname in veto_names:
+                                for vmod in mods_by_name.get(vname, ()):
+                                    v_score = vmod.source_score(h_probe)
+                                    v_tau = vmod.tau.to(dev)
+                                    r2_mask = r2_mask | (v_score > v_tau)
+                            r2_hit = r2_mask & active_b
+                            if r2_hit.any():
+                                veto_counts[pname]["rule2_counterfactual"] += int(r2_hit.sum().item())
+                                keep_f = (~r2_hit).float()
+                                delta_c = delta_c * keep_f.view(B, 1, 1)
+                                ens = ens * keep_f.view(B, 1)
+                                if m._latched is not None and m._latched.shape[0] == B:
+                                    m._latched = m._latched * keep_f.to(m._latched.device)
+                                if m.last_gate_val is not None and m.last_gate_val.shape[0] == B:
+                                    m.last_gate_val = m.last_gate_val * keep_f.to(m.last_gate_val.device)
+
+                        if (ens > ocv_cfg.ACTIVE_GATE_EPS).any():
+                            item["delta_c"] = delta_c
+                            item["ens"] = ens
+                            kept.append(item)
+                    evaluated = kept
+                    if not evaluated:
+                        return out
+
+                active_deltas = [it["delta_c"] for it in evaluated]
+                active_gates = [it["ens"].unsqueeze(-1) for it in evaluated]
+                active_caps = [it["cap"] for it in evaluated]
 
                 if len(active_deltas) == 1:
                     delta_total = active_deltas[0]
@@ -396,6 +497,13 @@ class OCVStack:
     def reset_state(self, prompt_len: Optional[int] = None) -> None:
         for p in self.packs:
             p.reset_state(prompt_len=prompt_len)
+
+    def reset_veto_stats(self) -> None:
+        for k in self._veto_counts:
+            self._veto_counts[k] = {"rule1_parallel": 0, "rule2_counterfactual": 0}
+
+    def last_veto_stats(self) -> Dict[str, Dict[str, int]]:
+        return {k: dict(v) for k, v in self._veto_counts.items()}
 
     def set_prompt_len(self, prompt_len: Optional[int] = None) -> None:
         self.reset_state(prompt_len=prompt_len)
