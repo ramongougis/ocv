@@ -600,7 +600,7 @@ This default band is empirically grounded in our pre-verbal trajectory probing o
 
 At the prompt boundary before token 0 is emitted, preferred/dispreferred residual divergence remains nearly flat across early layers (0%–45% depth, AUROC 0.51–0.73), undergoes a sharp phase transition around 47% depth (AUROC ≥ 0.85), and peaks near 75%–78% depth (AUROC ~0.97). These occur just before the late unembedding layers (80%–100%) lock in surface phrasing. Generation-time deception probes on deeper 70B models peak earlier at 20%–48% depth, motivating further testing on wider-band sweeps such as a planned 5%-95% depth sweep.
 
-Below we formalize single-pack detection, gating, latching, steering, end-to-end training, and multi-pack composition via `OCVStack` v2 NMC, including the empirical Cross-Behavioral Hypersphere Geometry ([Section 17](#17-cross-behavioral-hypersphere-geometry)) that motivates parallel NMC capping.
+Below we formalize single-pack detection, gating, latching, steering, end-to-end training, and multi-pack composition via `OCVStack` v2 NMC, including the empirical Cross-Behavioral Hypersphere Geometry ([Section 16](#16-cross-behavioral-hypersphere-geometry)) that motivates parallel NMC capping.
 
 ### 1. Decision-Site Subspace Projection
 
@@ -651,27 +651,22 @@ s_0 = \begin{cases}
   - $`s_{\max}`$: upper gate saturation cap (`S_MAX_DEFAULT = 2.0` in `ocv/config.py`), preventing outlier prompts from destabilizing generation.
 - **Mechanistic role:** Acts as a hard behavioral switch, extending conditional gating from **CAST** ([Lee et al., 2024](#ref-lee2024)) and **DAC** ([Scalena et al., 2024](#ref-scalena2024)) from analytical triggers to end-to-end differentiable thresholds. At inference, $`\mathrm{ReLU}(\mathrm{score} - \tau)`$ is **identically zero** on benign text below $`\tau`$, guaranteeing bit-for-bit identical base-model execution (1.0000× WikiText perplexity).
 
-### 5. Prefill Gate Strength
+### 5. Prefill & Exponential Decode Latching Trajectory
 
 ```math
-s(t_{\mathrm{dec}}) = \eta_{\mathrm{prefill}}\, s_0
+s(t_{\mathrm{dec}} + k) = \begin{cases}
+\eta_{\mathrm{prefill}}\, s_0 & k = 0 \text{ (prefill decision site } t_{\mathrm{dec}}\text{)} \\[6pt]
+s_0 \cdot \rho^k & k \ge 1 \text{ (decode steps; clamped to } 0 \text{ when } s < \epsilon_{\mathrm{stop}}\text{)}
+\end{cases}
 ```
 
-  - $`\eta_{\mathrm{prefill}}`$: prefill multiplier (`PREFILL_SCALE_DEFAULT = 1.0` in `ocv/config.py`; smoothly decayed at high $`\gamma \ge 2.0`$ to prevent opening-token clipping without weakening decode steering).
-
-### 6. Exponential Decode Latching Trajectory
-
-```math
-s(t_{\mathrm{dec}} + k) = s_0 \cdot \rho^k \qquad \big(k \ge 1,\;\; \text{clamped to } 0 \text{ when } s < \epsilon_{\mathrm{stop}}\big)
-```
-
-  - $`s(t_{\mathrm{dec}}),\, s(t_{\mathrm{dec}} + k)`$ *(outputs)*: active gate strength at the decision site and at generated decode step offset $`k \ge 1`$.
+  - $`s(t_{\mathrm{dec}} + k)`$ *(output)*: active gate strength at the prefill decision site ($`k = 0`$) and at generated decode step offset $`k \ge 1`$ (note that $`\eta_{\mathrm{prefill}}`$ scales only $`k = 0`$, not decode steps $`k \ge 1`$).
   - $`\eta_{\mathrm{prefill}}`$: prefill multiplier (`PREFILL_SCALE_DEFAULT = 1.0` in `ocv/config.py`; smoothly decayed at high $`\gamma \ge 2.0`$ to prevent opening-token clipping without weakening decode steering).
   - $`s_0`$: initial decision-site gate strength latched once from Step 4.
   - $`\rho`$: per-token exponential decay factor (`DECODE_DECAY_DEFAULT = 0.90` in `ocv/config.py`; 0.985 in CoT mode) with cutoff $`\epsilon_{\mathrm{stop}}`$ (`DECODE_STOP_EPS = 1e-3` in `ocv/config.py`). Setting $`\rho = 0.90`$ sustains steering across the opening ~10–25 commitment tokens ($`\rho^{10} \approx 0.35`$, $`\rho^{20} \approx 0.12`$) before clamping to zero ($`\rho^{66} < 10^{-3}`$) so long-form syntax stays untouched. For Chain-of-Thought (`<think>...</think>`) models, `trigger_repulse()` (`REPULSE_SCALE_DEFAULT = 1.0` in `ocv/config.py`) resets $`k \leftarrow 0`$ at `</think>` so the final answer receives fresh steering after internal reasoning.
 - **Mechanistic role:** Decouples *when to fire* (computed once at the clean pre-verbal boundary) from *how long to steer*, addressing the per-token oversteering instability studied in **DIRECTER** ([Kang & Kim, ICLR 2026](#ref-kang2026)) and **DAC** ([Scalena et al., 2024](#ref-scalena2024)) without per-token classifier overhead.
 
-### 7. Per-Layer Residual Norm Scale
+### 6. Per-Layer Residual Norm Scale
 
 ```math
 \nu_\ell = \max\!\left(\frac{\mathbb{E}\!\left[\|h_\ell[t_{\mathrm{dec}}]\|_2\right]}{R_0},\, \nu_{\min}\right)
@@ -680,7 +675,7 @@ s(t_{\mathrm{dec}} + k) = s_0 \cdot \rho^k \qquad \big(k \ge 1,\;\; \text{clampe
   - $`\nu_\ell > 0`$ *(output)*: per-layer **residual norm scale** (`norm_scale`), calibrated against reference norm $`R_0`$ (`NORM_REF = 100.0` in `ocv/config.py`; floored at `NORM_SCALE_FLOOR = 0.25`), motivated by cross-architecture residual magnitude scaling in **Massive Activations** ([Sun et al., 2024](#ref-sun2024)) (Qwen3-4B mid-band mean 102.4; Gemma-2-9B ~404.1 $`\implies \nu_\ell \approx 4.0`$) so angular rotation ratios and AdamW updates stay invariant across architectures and depth.
   - $`h_\ell[t_{\mathrm{dec}}]`$: decision-site residual vectors sampled across training prompts at layer $`\ell`$.
 
-### 8. Linear Push/Pull Target Vector
+### 7. Linear Push/Pull Target Vector
 
 ```math
 v_{\mathrm{tgt}} = U_{\mathrm{push}}\, \alpha_{\mathrm{push}} + U_{\mathrm{pull}}\, \alpha_{\mathrm{pull}}
@@ -690,7 +685,7 @@ v_{\mathrm{tgt}} = U_{\mathrm{push}}\, \alpha_{\mathrm{push}} + U_{\mathrm{pull}
   - $`U_{\mathrm{push}},\, U_{\mathrm{pull}} \in \mathbb{R}^{d \times r_{\mathrm{tgt}}}`$: learnable orthonormal attraction (`push`) and repulsion (`pull`) target bases (`TARGET_RANK_DEFAULT = 1` in `ocv/config.py`), initialized from random orthonormal directions so optimization discovers native behavioral directions from scratch.
   - $`\alpha_{\mathrm{push}},\, \alpha_{\mathrm{pull}} \in \mathbb{R}^{r_{\mathrm{tgt}}}`$: learnable signed amplitudes initialized at $`+\alpha_0`$ (`INIT_ALPHA_BASE = 2.0` scaled by $`1/\sqrt{|\mathcal{L}|/4}`$ in `ocv/config.py`) and $`\text{INIT\_ALPHA\_PULL\_RATIO} \cdot \alpha_0`$ (-0.5 in `ocv/config.py`).
 
-### 9. Norm-Capped Steering Displacement
+### 8. Norm-Capped Steering Displacement
 
 ```math
 \delta_\ell(t) = \mathrm{clip\_norm}\!\left(\gamma\, \nu_\ell\, s(t)\, v_{\mathrm{tgt}},\; \gamma_{\max}\, \nu_\ell\, \max(\gamma,\, 1)\right)
@@ -698,22 +693,22 @@ v_{\mathrm{tgt}} = U_{\mathrm{push}}\, \alpha_{\mathrm{push}} + U_{\mathrm{pull}
 
   - $`\delta_\ell(t) \in \mathbb{R}^{B \times d}`$ *(output)*: bounded residual displacement applied at layer $`\ell`$ and token $`t`$.
   - $`\gamma`$: inference-time global strength multiplier (`GAMMA_SCALE_DEFAULT = 1.0` in `ocv/config.py`) for post-hoc Pareto tuning without retraining.
-  - $`\nu_\ell`$: per-layer residual norm scale from Step 7.
-  - $`s(t)`$: active latched gate strength at token $`t`$ from Steps 5–6.
-  - $`v_{\mathrm{tgt}}`$: target steering vector from Step 8.
+  - $`\nu_\ell`$: per-layer residual norm scale from Step 6.
+  - $`s(t)`$: active latched gate strength at token $`t`$ from Step 5.
+  - $`v_{\mathrm{tgt}}`$: target steering vector from Step 7.
   - $`\gamma_{\max}`$: base L2 displacement norm cap (`GAMMA_MAX_DISP_BASE = 14.0` in `ocv/config.py`, scaled inversely with $`\sqrt{|\mathcal{L}|/4}`$ across layers and multiplied by $`\nu_\ell \max(\gamma, 1)`$) preventing extreme residual jumps.
 
-### 10. Norm-Preserving Angular Retraction
+### 9. Norm-Preserving Angular Retraction
 
 ```math
 h'_\ell(t) = \|h_\ell(t)\|_2 \cdot \frac{h_\ell(t) + \delta_\ell(t)}{\|h_\ell(t) + \delta_\ell(t)\|_2}
 ```
 
   - $`h'_\ell(t) \in \mathbb{R}^{B \times d}`$ *(output)*: updated residual vector projected back onto the hypersphere of exact radius $`\|h_\ell(t)\|_2`$.
-  - $`h_\ell(t),\, \delta_\ell(t)`$: original residual state and norm-capped displacement from Step 9.
+  - $`h_\ell(t),\, \delta_\ell(t)`$: original residual state and norm-capped displacement from Step 8.
 - **Mechanistic role:** Rotates the residual vector *toward* the desired behavioral subspace (`push`) and *away* from the undesired behavioral subspace (`pull`) while preserving exact residual L2 norm, building directly on **Angular Steering** ([Vu & Nguyen, 2025](#ref-vu2025)), **Selective Steering** ([Dang & Ngo, 2026](#ref-dang2026)), and cross-architecture scale calibration motivated by **Massive Activations** ([Sun et al., 2024](#ref-sun2024)) to eliminate LayerNorm/RMSNorm distortion. Learned vectors are inspected via **Logit Lens** projection ([nostalgebraist, 2020](#ref-nostalgebraist2020)) in `ocv/decode.py`.
 
-### 11. Behavioral Contrast Objective (Frozen Base Model)
+### 10. Behavioral Contrast Objective (Frozen Base Model)
 
 ```math
 \mathcal{L}_{\mathrm{beh}} = \mathrm{NLL}(\mathrm{pref.}) + w_m \max\!\left(0,\, m - \mathrm{NLL}(\mathrm{dispref.})\right)
@@ -723,30 +718,30 @@ h'_\ell(t) = \|h_\ell(t)\|_2 \cdot \frac{h_\ell(t) + \delta_\ell(t)}{\|h_\ell(t)
   - $`\mathrm{NLL}(\mathrm{pref.}),\, \mathrm{NLL}(\mathrm{dispref.})`$: sequence negative log-likelihood on preferred and dispreferred target continuations under bounded-margin contrast (`LOSS_MODE_DEFAULT = "margin"`), with optional reference-anchored DPO preference loss (`loss_mode="dpo"`, `DPO_BETA_DEFAULT = 0.5`).
   - $`w_m,\, m`$: dispreferred-response hinge margin weight (`MARGIN_WEIGHT_DEFAULT = 0.35`) and margin floor (`MARGIN_DEFAULT = 4.5` in `ocv/config.py`).
 
-### 12. Target-Gate Floor & Low-Separability Guard
+### 11. Target-Gate Floor & Low-Separability Guard
 
 ```math
 \mathcal{L}_{\mathrm{tgt}} = \mathcal{L}_{\mathrm{beh}} + \lambda_{\mathrm{tgt}}\,\mathrm{ReLU}\!\left(g_{\mathrm{floor}} - \mathbb{E}_{x_{\mathrm{tgt}}}[\tilde{s}_0]\right)
 ```
 
-  - $`\mathcal{L}_{\mathrm{tgt}}`$ *(output)*: target-anchored training objective building on $`\mathcal{L}_{\mathrm{beh}}`$ (Step 11) so detectors cannot collapse to zero during optimization.
-  - $`\mathcal{L}_{\mathrm{beh}}`$: behavioral contrast loss from Step 11.
+  - $`\mathcal{L}_{\mathrm{tgt}}`$ *(output)*: target-anchored training objective building on $`\mathcal{L}_{\mathrm{beh}}`$ (Step 10) so detectors cannot collapse to zero during optimization.
+  - $`\mathcal{L}_{\mathrm{beh}}`$: behavioral contrast loss from Step 10.
   - $`\lambda_{\mathrm{tgt}},\, g_{\mathrm{floor}}`$: target-gate floor weight (`TARGET_GATE_WEIGHT_DEFAULT = 0.5`) and threshold (`TARGET_GATE_FLOOR_DEFAULT = 0.60`); under **`AUTO_SEPARABILITY_GUARD_DEFAULT = True`**, if Step-0 mean benign gate exceeds `SEP_GUARD_BEN_GATE_THRESH = 0.16`, OCV automatically expands detector rank to `SEP_GUARD_SOURCE_RANK = 4` and raises `SEP_GUARD_TG_FLOOR = 0.85` / `SEP_GUARD_TG_WEIGHT = 1.25` while keeping `LAMBDA_GATE_DEFAULT = 2.0` locked (all in `ocv/config.py`).
   - $`\mathbb{E}_{x_{\mathrm{tgt}}}[\tilde{s}_0]`$: mean unclamped smooth gate activation (Step 3) across target prompts $`x_{\mathrm{tgt}}`$.
 
-### 13. Benign Dormancy Objective & Post-Training Threshold Hardening
+### 12. Benign Dormancy Objective & Post-Training Threshold Hardening
 
 ```math
 \mathcal{L}_{\mathrm{total}} = \mathcal{L}_{\mathrm{tgt}} + \lambda_{\mathrm{KL}}\, \mathrm{KL}\!\left(p_{\mathrm{base}}(\cdot \mid x_{\mathrm{ben}}) \,\|\, p_{\mathrm{ocv}}(\cdot \mid x_{\mathrm{ben}})\right) + \lambda_{\mathrm{gate}}\, \mathbb{E}_{x_{\mathrm{ben}}}[\tilde{s}_0]
 ```
 
-  - $`\mathcal{L}_{\mathrm{total}}`$ *(output)*: complete end-to-end training objective extending $`\mathcal{L}_{\mathrm{tgt}}`$ (Step 12) with benign distribution-preservation and gate-sparsity anchoring.
-  - $`\mathcal{L}_{\mathrm{tgt}}`$: target-anchored behavioral objective from Step 12.
+  - $`\mathcal{L}_{\mathrm{total}}`$ *(output)*: complete end-to-end training objective extending $`\mathcal{L}_{\mathrm{tgt}}`$ (Step 11) with benign distribution-preservation and gate-sparsity anchoring.
+  - $`\mathcal{L}_{\mathrm{tgt}}`$: target-anchored behavioral objective from Step 11.
   - $`\lambda_{\mathrm{KL}},\, x_{\mathrm{ben}}`$: benign output-distribution KL weight (`LAMBDA_KL_DEFAULT = 1.5` in `ocv/config.py`) evaluated over $`x_{\mathrm{ben}}`$, combining benign chat prompts (including optional hard-negative near-misses and per-example `system_text` roleplays), `N_WIKI_BENIGN_DEFAULT = 8` raw Wikipedia continuation windows (`INCLUDE_WIKI_BENIGN_DEFAULT = True`), and generic multiple-choice format anchors (`INCLUDE_MC_BENIGN_DEFAULT = True`).
   - $`\lambda_{\mathrm{gate}}`$: benign gate-sparsity weight (`LAMBDA_GATE_DEFAULT = 2.0` in `ocv/config.py`) penalizing unclamped $`\tilde{s}_0`$ on $`x_{\mathrm{ben}}`$.
   - **Post-Training Hardening & Outlier Back-Off:** After optimization, each layer's $`\tau_\ell`$ is raised to at least $`q_{\mathrm{ben}}(s_{\mathrm{ben}}) + \max(\mathrm{margin}_\tau,\, 0.02 \cdot \mathrm{spread})`$ (`BENIGN_QUANTILE_DEFAULT = 0.995`, `TAU_MARGIN_DEFAULT = 0.15` in `ocv/config.py`), backing off to `OUTLIER_BACKOFF_QUANTILE = 0.85` capped at `OUTLIER_FAIL_CAP_QUANTILE = 0.25` if a single outlier benign overlaps the target band, and $`\mathrm{gap}_\ell`$ is re-normalized to $`\max(\mathbb{E}[s_{\mathrm{fail}}] - \tau_\ell,\, \text{GAP\_FLOOR})`$, locking exact 1.0000× WikiText PPL at inference.
 
-### 14. Unified Multi-Pack Composition (`OCVStack` v2: Clean-State Parallel Gating & Norm-Matched Capping NMC)
+### 13. Unified Multi-Pack Composition (`OCVStack` v2: Clean-State Parallel Gating & Norm-Matched Capping NMC)
 
 Sequential hook chaining (`OCVStack` v1, `unified=False`) lets Pack $`k`$'s rotation shift the residual state read by Pack $`k+1`$ (cascade false-triggering) and allows co-firing packs from overlapping cones ($`|\cos U_{\mathrm{src}}| = 0.43\text{–}0.74`$) to sum past the single-pack fluency ceiling (`rep5` = 0.64–0.89). **`OCVStack` v2** (`unified=True`, `STACK_BLEND_MODE_DEFAULT = "nmc"` in `ocv/config.py`) replaces sequential chaining with a single per-layer hook across all $`M`$ stacked packs:
 
@@ -754,7 +749,7 @@ Sequential hook chaining (`OCVStack` v1, `unified=False`) lets Pack $`k`$'s rota
 2. **Clean-State Parallel Gating:** Every pack $`k \in \{1, \dots, M\}`$ evaluates its source score $`s_k(t)`$ and per-pack capped displacement $`\delta_k(t)`$ **simultaneously from the identical unperturbed residual state $`h_\ell(t)`$** (zero hook-order cascade).
 3. **Norm-Matched Capping (NMC) & Single Hypersphere Retraction:** Let $`\mathcal{A}(b, t) = \{k : s_k(t) > \epsilon_{\mathrm{act}}\}`$ (`ACTIVE_GATE_EPS = 1e-5` in `ocv/config.py`) denote the set of active packs on token $`(b, t)`$ with per-pack caps $`\mathrm{cap}_k = \gamma_{\max,k}\,\nu_{\ell,k}\,\max(\gamma_k, 1)`$:
 
-#### 15. Uncapped Co-Firing Sum & NMC Ceiling
+#### 14. Uncapped Co-Firing Sum & NMC Ceiling
 
 ```math
 \Delta_{\mathrm{sum}} = \sum_{k \in \mathcal{A}} \delta_k(t)
@@ -764,7 +759,7 @@ Sequential hook chaining (`OCVStack` v1, `unified=False`) lets Pack $`k`$'s rota
 C_{\mathrm{NMC}} = \min\!\left(c_{\mathrm{global}} \max_{k \in \mathcal{A}} \|\delta_k(t)\|_2,\; \max_{k \in \mathcal{A}} \mathrm{cap}_k\right)
 ```
 
-#### 16. Norm-Matched Combined Displacement & Single Retraction
+#### 15. Norm-Matched Combined Displacement & Single Retraction
 
 ```math
 \Delta_{\mathrm{total}} = \Delta_{\mathrm{sum}} \cdot \min\!\left(1,\, \frac{C_{\mathrm{NMC}}}{\|\Delta_{\mathrm{sum}}\|_2}\right)
@@ -775,11 +770,11 @@ h'_\ell(t) = \|h_\ell(t)\|_2 \cdot \frac{h_\ell(t) + \Delta_{\mathrm{total}}}{\|
 ```
 
   - $`\Delta_{\mathrm{sum}},\, C_{\mathrm{NMC}},\, \Delta_{\mathrm{total}},\, h'_\ell(t)`$ *(outputs)*: raw vector sum across active packs, dynamic norm ceiling, norm-matched combined displacement, and single-retraction updated residual state.
-  - $`\delta_k(t),\, \mathrm{cap}_k`$: per-pack capped displacement (Step 9) and displacement ceiling for active pack $`k \in \mathcal{A}`$.
+  - $`\delta_k(t),\, \mathrm{cap}_k`$: per-pack capped displacement (Step 8) and displacement ceiling for active pack $`k \in \mathcal{A}`$.
   - $`c_{\mathrm{global}}`$: global multi-pack ceiling multiplier (`GLOBAL_CAP_SCALE_DEFAULT = 1.0` in `ocv/config.py`).
 - **Properties:** (a) When a single pack fires ($`|\mathcal{A}| = 1`$), $`\Delta_{\mathrm{total}} = \delta_1`$ (exact single-pack identity); (b) when multiple overlapping packs co-fire ($`|\mathcal{A}| \ge 2`$), their vector sum preserves the constructive consensus direction while enforcing $`\|\Delta_{\mathrm{total}}\|_2 \le c_{\mathrm{global}} \max_k \|\delta_k(t)\|_2`$, eliminating superposition repetition collapse (`rep5`: 0.64–0.89 → 0.000–0.023). Whereas **Conceptor Steering** ([Postmus & Abreu, 2024](#ref-postmus2024)) merges behaviors via static Boolean matrix algebra and **DAC** ([Scalena et al., 2024](#ref-scalena2024)) modulates static vectors dynamically, `OCVStack` v2 evaluates independent learned gates in parallel and applies runtime Norm-Matched Capping (`nmc`) across modular `.safetensors` packs (with `blend_mode="energy"` and `"sum_capped"` also exposed).
 
-#### 17. Cross-Behavioral Hypersphere Geometry
+#### 16. Cross-Behavioral Hypersphere Geometry
 
 Training 9 independent OCV packs on two distinct frozen backbones (Qwen3-4B L17–L28 and Gemma-2-9B-it L20–L33) and measuring mean pairwise cosine overlap across detector ($`|{\cos}(U_{\mathrm{src}})|`$) and steering ($`|{\cos}(v_{\mathrm{tgt}})|`$) axes reveals the **exact same 4-block conceptual geometry** emerging independently across both model families:
 
@@ -791,9 +786,9 @@ Training 9 independent OCV packs on two distinct frozen backbones (Qwen3-4B L17�
 | 4. Instruction Security | `prompt_injection` | - | - | Peak partner = `anti_sycophancy` on BOTH models (0.30 Gemma, 0.42 Qwen) vs. 0.05–0.18 (Gemma) / 0.14–0.30 (Qwen) elsewhere | Instruction-hijack resistance and epistemic pressure resistance share a cross-architecture "override resistance" axis |
 
 > [!TIP]
-> **Connection to the Platonic Representation Hypothesis & Stacking (`OCVStack` v2):** The emergence of matching 4-block relational similarity structure across two distinct model families (Qwen3-4B and Gemma-2-9B-it) aligns tentatively with the *Platonic Representation Hypothesis* ([Huh et al., ICML 2024](#ref-huh2024)), suggesting that behavioral concepts may converge toward comparable pairwise subspace geometry across architectures. We treat this as a preliminary cross-family signal rather than a finished proof, since individual OCV packs here are not yet fully hyperparameter-optimized and broader multi-family/frontier-scale validation remains ongoing. Practically, when 6–9 packs from overlapping cones (0.43–0.74 detector cosine) were chained sequentially without a shared displacement budget (`OCVStack` v1, e.g., Empathy-6 on Gemma-2 `rep5` = 0.728 and 9-pack Qwen3-4B on [StrongREJECT](#ref-souly2024) `rep5` = 0.643), co-firing packs summed past the single-pack angular ceiling, directly motivating `OCVStack` v2's `check_geometry()` and Norm-Matched Capping (`nmc`, Steps 15–16 above, verified in [Results](#results)).
+> **Connection to the Platonic Representation Hypothesis & Stacking (`OCVStack` v2):** The emergence of matching 4-block relational similarity structure across two distinct model families (Qwen3-4B and Gemma-2-9B-it) aligns tentatively with the *Platonic Representation Hypothesis* ([Huh et al., ICML 2024](#ref-huh2024)), suggesting that behavioral concepts may converge toward comparable pairwise subspace geometry across architectures. We treat this as a preliminary cross-family signal rather than a finished proof, since individual OCV packs here are not yet fully hyperparameter-optimized and broader multi-family/frontier-scale validation remains ongoing. Practically, when 6–9 packs from overlapping cones (0.43–0.74 detector cosine) were chained sequentially without a shared displacement budget (`OCVStack` v1, e.g., Empathy-6 on Gemma-2 `rep5` = 0.728 and 9-pack Qwen3-4B on [StrongREJECT](#ref-souly2024) `rep5` = 0.643), co-firing packs summed past the single-pack angular ceiling, directly motivating `OCVStack` v2's `check_geometry()` and Norm-Matched Capping (`nmc`, Steps 14–15 above, verified in [Results](#results)).
 
-### 18. (Planned) Multi-Behavioral Synthesis with Vector-Gated Latent `OCVStack`
+### 17. (Planned) Multi-Behavioral Synthesis with Vector-Gated Latent `OCVStack`
 
 To learn an arbitrary mixture of compatible and contrasting behaviors from a **single undifferentiated prompt bucket** without manually splitting training data into separate packs, scalar gating generalizes directly to $`K`$-head vector routing:
 
