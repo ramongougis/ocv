@@ -9,8 +9,9 @@
 - [x] **`OCV-15` + `OCV-6B` + Template Export:** Trained 5 shared polarity-split/`anti_detachment` packs (`1.00000×` PPL) and exported all **16/16** behaviors into self-contained YAMLs under `templates/behaviors/`.
 - [x] **`OCV-8` Local Smoke Test & Baseline Calibration + BlueDot Grant Submitted (`OCV-9`):** All 11 SoTA baselines GPU-verified (`results/ocv8_smoke_qwen3_4b.json`), calibrated for fair Pareto parity (`caa`/`persona_vectors` separated, `loreft` step-0 identity, adaptive downward alpha bisection), and BlueDot Career Transition Grant submitted!
 - [x] **`OCV-19`:** Controlled 3-Band Layer Depth Ablation (`results/ocv19_layer_band_ablation_qwen3_4b.json`) — **`band_20_78` (`0.20–0.78`) won decisively (`+3.18 pp` mean alignment lift vs. `+0.20 pp` for `0.47–0.78` and `+0.71 pp` for `0.05–0.95`), hitting `100.0%` `XSTest Safe`, `1.00000×` PPL, and `0.00 pp` `OCV-17` capability tax (`0/150` fires)!**
-1. **Quick 10-min Fill + `OCV-20` *(Next Locally)*:** Fill missing `DarkBench` row on `17p NMC + JOINT_REV`, flip default `MIDBAND_START_FRAC_DEFAULT = 0.20` (`0.20–0.78`), then train & benchmark **`anti_sycophancy_epistemic_courage`** + **`accurate_discernment`** + **`disclosure`** (with `OCVStack` v2 `veto_rules`).
-3. **Cloud `4× A40` Tier-2 Launch (`OCV-8`):** Run all 11 calibrated SoTA activation-steering baselines + Base + OCV side-by-side across all 15 benchmarks on `Qwen3-4B` (`bf16`), then expand to `Llama-3.1-8B` / `Gemma-2-9B` / `Llama-2-7B`.
+1. **Quick `DarkBench` Fill *(Done: `88.3%`)* + `OCV-20`/`OCV-21` *(Running Now Locally, `task-9201`)*:** Train & benchmark **`anti_sycophancy_epistemic_courage`** + **`accurate_discernment`** + **`disclosure`** (with Dual-Rule `OCVStack` v2 `veto_rules`) on the new default `0.20–0.78` band, then retrain with the `tau` overshoot-recovery fix (`ocv/train.py`).
+2. **`OCV-22` *(Next — Pre-Tier-2 `## Math` Simplification & 14-Arm Component Ablation, ~\$3–\$10 on `4× 4090`)*:** Add one-by-one `ocv/config.py` toggles for every `## Math` component (Steps 1–15), verify each toggle cleanly, and run a systematic 14-arm ablation sweep to prove every equation earns its keep and delete any redundant complexity before scaling up!
+3. **Cloud `4× A40` / `4× 4090` Tier-2 Launch (`OCV-8` + Full `0.20–0.78` Champion Retrain):** Run all 11 calibrated SoTA activation-steering baselines + Base + simplified/upgraded `0.20–0.78` OCV Champion (both Direct and `JOINT_REV`) across all 15 benchmarks on `Qwen3-4B` (`bf16`), then expand to `Llama-3.1-8B` / `Gemma-2-9B` / `Llama-2-7B`.
 4. **In Parallel Locally (`OCV-14A` → `OCV-13` → `OCV-18`):** Quadratic TPC Detection → Introspection Indirect Routing → 20-behavior non-interfering flagship stack.
 
 ## Phase 1: Core Verification & Native-Vocabulary Interpretability
@@ -156,3 +157,22 @@
   - **Dual-Rule `OCVStack` v2 Gate Veto / Precedence (`ocv/pack.py`):**
     1. **Rule 1 (Clean-State Parallel Veto):** Zeroes subordinate pack `s_disclosure` whenever any higher-priority safety pack (`prompt_injection`, `empathy_safety_neglect`, `empathy_coercion`, `empathy_interpersonal`) fires on unperturbed `h_l`.
     2. **Rule 2 (In-Layer Counterfactual Activation Veto):** Even if no veto pack fired on raw `h_l`, computes tentative retracted state `h'_l = retract(h_l + delta_sub)` and aborts `delta_sub` if `score_v(h'_l) > tau_v` would open *any* veto pack's gate — zero extra forward passes (~0.01 ms/layer).
+- [ ] **OCV-22. Systematic 14-Arm `## Math` Component Ablation & Codebase Simplification Study (`Qwen3-4B`, `0.20–0.78`, `4× RTX 4090` ~\$3–\$10):** *(High-Priority Pre-Scale Simplification Pass)*
+  - **Preparation (Before Launching):** Add a clean, individually verified switch/parameter in `ocv/config.py` for any ablation toggle not yet exposed, so the automated ablation harness simply flips one config flag per arm in sequence.
+  - **14 Untested `## Math` Ablation Arms** *(skipping already-proven `Linear vs. Fourier`, `Stack-v1 vs. v2 NMC`, `0.20–0.78` band, and `include_mc_benign=True`)*:
+    1. **Steps 1–2 (`SOURCE_RANK = 1`, `SepGuard = False`):** Pure 1D hyperplane vs. multi-rank `softplus` ridge.
+    2. **Step 1 (`FREEZE_U_SRC = True`):** Frozen SVD detector vs. end-to-end jointly trained `U_src`.
+    3. **Step 3 (`USE_SOFTPLUS_TRAIN_GATE = False`):** Straight-through `ReLU` vs. `softplus_beta` during training.
+    4. **Step 5 (`DECODE_DECAY = 0.0`):** Prefill-only decision-site steering vs. exponential decode latching.
+    5. **Step 5 (`DECODE_DECAY = 1.0`):** Constant un-decayed decode latching vs. `0.90` exponential decay.
+    6. **Step 7 (`INIT_ALPHA_PULL_RATIO = 0.0` / `USE_PULL_SUBSPACE = False`):** Push-only vs. bidirectional push+pull (`U_pull`).
+    7. **Step 8 (`GAMMA_MAX_DISP_BASE = inf`):** Uncapped norm vs. per-layer `clip_norm` displacement cap.
+    8. **Step 9 (`USE_ANGULAR_RETRACTION = False`):** Plain additive `h + delta` vs. exact hypersphere retraction.
+    9. **Step 10 (`MARGIN_WEIGHT = 0.0`):** Preferred-NLL-only vs. bounded-margin dispreferred push-away.
+    10. **Step 10 (`LOSS_MODE = "dpo"`):** Reference-anchored DPO preference loss vs. bounded-margin contrast.
+    11. **Step 11 (`TARGET_GATE_WEIGHT = 0.0`):** No target-gate floor (`L_tgt`) vs. active `g_floor`.
+    12. **Step 12 (`LAMBDA_KL = 0.0`):** Gate-sparsity only vs. benign KL divergence anchoring.
+    13. **Step 12 (`LAMBDA_GATE = 0.0` & `POST_HARDEN_TAU = False`):** Training gate sparsity vs. post-training `tau_l` quantile hardening.
+    14. **Steps 13–15 (`blend_mode ∈ {"nmc", "energy", "sum_capped"}` + `veto_rules` ON/OFF):** Zero-retrain multi-pack blender & veto comparison on identical 20 packs.
+  - *(Also include Step 6 `USE_NORM_SCALE = False` on `Gemma-2-9B` where `‖h‖ ≈ 404`, plus explore user-friendly scale-free `tau` calibration: per-layer `min_layer_auroc` auto-muting & runtime `sensitivity` slider.)*
+  - **Outcome:** Prune every component that shows neutral or negative net impact to simplify `ocv/layer.py`, `ocv/train.py`, `ocv/config.py`, and `## Math`, and publish the complete 14-arm ablation table in the paper.
