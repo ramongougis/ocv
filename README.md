@@ -35,8 +35,8 @@ It builds upon the following representation engineering techniques:
 - norm-preserving rotational geometry & residual scale calibration ([Angular Steering](#ref-vu2025), [Selective Steering](#ref-dang2026), [Massive Activations](#ref-sun2024))
 - multi-behavior composition ([Conceptor Steering](#ref-postmus2024))
 - unembedding interpretability ([Logit Lens](#ref-nostalgebraist2020))
-- task-based gradient projection to mitigate forgetting ([GPM](#ref-saha2021)
-- null space projection for enhanced knowledge updates [AlphaEdit](#ref-fang2025))
+- task-based gradient projection to mitigate forgetting ([GPM](#ref-saha2021))
+- null space projection for enhanced knowledge updates ([AlphaEdit](#ref-fang2025))
 
 OCV unifies the above foundations into a single framework powered by four core advances that extend behavioral control further:
 - **jointly trained, multi-rank detector–rotor triplets** ($`U_{\mathrm{src}}, U_{\mathrm{push}}, U_{\mathrm{pull}}`$) with automated separability guards,
