@@ -264,7 +264,7 @@ ocv/
 │   ├── adapter.py       # Minimal HuggingFace model/layer/chat wrapper
 │   ├── layer.py         # Exact OCVLayer equations (multi-rank U_src, U_push, U_pull, latch, angular retraction)
 │   ├── pack.py          # Pickle-free .safetensors OCVPack + OCVStack v2 (parallel gating, NMC, check_geometry)
-│   ├── pretrain_lock.py # [Experimental] Pre-Fine Tuning / SFT / LoRA null-space subspace lock & ShadowCopyProbe
+│   ├── pretrain_lock.py # [Experimental] Pre-Fine Tuning / SFT / LoRA null space subspace lock & ShadowCopyProbe
 │   ├── train.py         # Per-sequence grad-accum trainer (<4 GB VRAM on 4-bit 4B), SepGuard, WikiText PPL
 │   └── decode.py        # Full-vocabulary logit lens, probability-weighted Top-K reconstruction, dark-matter audit
 ├── templates/
@@ -840,7 +840,7 @@ P_{\perp,\ell} = I_d - Q_\ell Q_\ell^\top
   - $`Q_\ell \in \mathbb{R}^{d \times r_\ell}`$ and $`P_{\perp,\ell} \in \mathbb{R}^{d \times d}`$ *(outputs)*: numerically orthonormal basis spanning all stacked packs' detector and push/pull axes at layer $`\ell`$ (computed via SVD with tolerance `LOCK_SVD_TOL = 1e-5` in `ocv/config.py`) and its orthogonal complement projector.
   - $`U_{\mathrm{src},\ell}^{(m)},\, U_{\mathrm{push},\ell}^{(m)},\, U_{\mathrm{pull},\ell}^{(m)}`$: detector, push, and pull matrices of pack $`m \in \{1, \dots, M\}`$ at layer $`\ell`$.
 
-### 2. Optimizer-Agnostic Null-Space Weight Projection (**AlphaEdit**, [Fang et al., 2025](#ref-fang2025) / **GPM**, [Saha et al., 2021](#ref-saha2021))
+### 2. Optimizer-Agnostic Null Space Weight Projection (**AlphaEdit**, [Fang et al., 2025](#ref-fang2025) / **GPM**, [Saha et al., 2021](#ref-saha2021))
 
 ```math
 W_\ell^{(t+1)} \leftarrow W_\ell^{(t)} + P_{\perp,\ell}\,\left(W_{\ell,\mathrm{raw}}^{(t+1)} - W_\ell^{(t)}\right)
