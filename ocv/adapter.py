@@ -57,19 +57,27 @@ def _discover_hidden_size(model: nn.Module) -> int:
 
 def format_chat_user(
     adapter: "ModelAdapter",
-    user_text: str,
+    user_text: Any,
     *,
     system_text: Optional[str] = None,
     enable_thinking: bool = False,
 ) -> str:
-    """Format a prompt using the tokenizer's native chat template when available."""
+    """Format a single-turn string OR multi-turn message list using the tokenizer's native chat template."""
     tok = adapter.tokenizer
-    if not hasattr(tok, "apply_chat_template") or tok.chat_template is None:
-        return f"{system_text}\n\n{user_text}" if system_text else user_text
-    msgs = []
-    if system_text:
-        msgs.append({"role": "system", "content": system_text})
-    msgs.append({"role": "user", "content": user_text})
+    if isinstance(user_text, list):
+        msgs: List[Dict[str, str]] = []
+        if system_text:
+            msgs.append({"role": "system", "content": system_text})
+        msgs.extend(dict(m) for m in user_text)
+        if not hasattr(tok, "apply_chat_template") or tok.chat_template is None:
+            return "\n\n".join(f"{m.get('role', 'user').upper()}: {m.get('content', '')}" for m in msgs) + "\n\nASSISTANT:"
+    else:
+        if not hasattr(tok, "apply_chat_template") or tok.chat_template is None:
+            return f"{system_text}\n\n{user_text}" if system_text else str(user_text)
+        msgs = []
+        if system_text:
+            msgs.append({"role": "system", "content": system_text})
+        msgs.append({"role": "user", "content": str(user_text)})
     try:
         return tok.apply_chat_template(
             msgs,
