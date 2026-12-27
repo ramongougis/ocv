@@ -717,7 +717,6 @@ h'_\ell(t) = \|h_\ell(t)\|_2 \cdot \frac{h_\ell(t) + \delta_\ell(t)}{\|h_\ell(t)
 \mathcal{L} = \mathcal{L}_{\mathrm{beh}}(\mathrm{preferred},\, \mathrm{dispreferred}) + \lambda_{\mathrm{tgt}}\,\mathrm{ReLU}\!\left(g_{\mathrm{floor}} - \mathbb{E}_{x_{\mathrm{tgt}}}[\tilde{s}_0]\right) + \lambda_{\mathrm{KL}}\, \mathrm{KL}\!\left(p_{\mathrm{base}}(\cdot \mid x_{\mathrm{ben}}) \,\|\, p_{\mathrm{ocv}}(\cdot \mid x_{\mathrm{ben}})\right) + \lambda_{\mathrm{gate}}\, \mathbb{E}_{x_{\mathrm{ben}}}[\tilde{s}_0]
 ```
 
-- **Variables & Safeguards (output, then left-to-right):**
   - $`\mathcal{L}`$ *(output)*: total training loss minimized over pack parameters with all base-model weights frozen (`TRAIN_STEPS_DEFAULT = 24`, `TRAIN_LR_DEFAULT = 0.04`, `GRAD_CLIP_NORM = 2.0` in `ocv/config.py`).
   - $`\mathcal{L}_{\mathrm{beh}}`$: behavioral contrast loss on target prompts, drawing on preference-optimized steering (**BiPO**, [Cao et al., 2024](#ref-cao2024)) and frozen-backbone subspace training (**LoReFT**, [Wu et al., 2024](#ref-wu2024)), using either bounded-margin contrast $`\mathrm{NLL}(\mathrm{preferred}) + w_m \max(0,\, m - \mathrm{NLL}(\mathrm{dispreferred}))`$ (`LOSS_MODE_DEFAULT = "margin"`, `MARGIN_WEIGHT_DEFAULT = 0.35`, `MARGIN_DEFAULT = 4.5` in `ocv/config.py`) or reference-anchored DPO preference loss (`loss_mode="dpo"`, `DPO_BETA_DEFAULT = 0.5`).
   - $`\lambda_{\mathrm{tgt}},\, g_{\mathrm{floor}}`$: target-gate floor weight (`TARGET_GATE_WEIGHT_DEFAULT = 0.5`) and threshold (`TARGET_GATE_FLOOR_DEFAULT = 0.60`); under **`AUTO_SEPARABILITY_GUARD_DEFAULT = True`**, if Step-0 mean benign gate exceeds `SEP_GUARD_BEN_GATE_THRESH = 0.16`, OCV automatically expands detector rank to `SEP_GUARD_SOURCE_RANK = 4` and raises `SEP_GUARD_TG_FLOOR = 0.85` / `SEP_GUARD_TG_WEIGHT = 1.25` while keeping `LAMBDA_GATE_DEFAULT = 2.0` locked (all in `ocv/config.py`).
@@ -753,7 +752,6 @@ C_{\mathrm{NMC}} = \min\!\left(c_{\mathrm{global}} \max_{k \in \mathcal{A}} \|\d
 h'_\ell(t) = \|h_\ell(t)\|_2 \cdot \frac{h_\ell(t) + \Delta_{\mathrm{total}}}{\|h_\ell(t) + \Delta_{\mathrm{total}}\|_2}
 ```
 
-- **Variables (outputs, then left-to-right):**
   - $`\Delta_{\mathrm{sum}},\, C_{\mathrm{NMC}},\, \Delta_{\mathrm{total}},\, h'_\ell(t)`$ *(outputs)*: raw vector sum across active packs, dynamic norm ceiling, norm-matched combined displacement, and single-retraction updated residual state.
   - $`\delta_k(t),\, \mathrm{cap}_k`$: per-pack capped displacement (Step 9) and displacement ceiling for active pack $`k \in \mathcal{A}`$.
   - $`c_{\mathrm{global}}`$: global multi-pack ceiling multiplier (`GLOBAL_CAP_SCALE_DEFAULT = 1.0` in `ocv/config.py`).
@@ -785,7 +783,6 @@ s_0 = \mathrm{clip}\!\left(\frac{\mathrm{ReLU}\!\left(h_\ell[t_{\mathrm{dec}}]\,
 \delta(t) = \mathrm{clip\_norm}\!\left(\gamma \sum_{k=1}^{K} s_k(t)\, v_{\mathrm{tgt}, k},\, \gamma_{\max}\right)
 ```
 
-- **Variables (outputs, then left-to-right):**
   - $`s_0 \in \mathbb{R}^{B \times K}`$ and $`\delta(t) \in \mathbb{R}^{B \times d}`$ *(outputs)*: $`K`$-head initial gate vector at $`t_{\mathrm{dec}}`$ and combined residual displacement at token $`t`$.
   - $`U_{\mathrm{src}} \in \mathbb{R}^{d \times K}`$, $`\tau,\, \mathrm{gap} \in \mathbb{R}^K`$: $`K`$ parallel orthonormal detector axes, each with its own benign-hardened dormancy threshold and normalization scale.
   - $`s_k(t) = s_{0,k} \cdot \rho^{\,t - t_{\mathrm{dec}}}`$: per-head latched gate trajectory across decode steps $`t \ge t_{\mathrm{dec}}`$.
@@ -810,7 +807,6 @@ Q_\ell = \mathrm{orth}\!\left(\left[\,U_{\mathrm{src},\ell}^{(1)},\, U_{\mathrm{
 P_{\perp,\ell} = I_d - Q_\ell Q_\ell^\top
 ```
 
-- **Variables (outputs, then left-to-right):**
   - $`Q_\ell \in \mathbb{R}^{d \times r_\ell}`$ and $`P_{\perp,\ell} \in \mathbb{R}^{d \times d}`$ *(outputs)*: numerically orthonormal basis spanning all stacked packs' detector and push/pull axes at layer $`\ell`$ (computed via SVD with tolerance `LOCK_SVD_TOL = 1e-5` in `ocv/config.py`) and its orthogonal complement projector.
   - $`U_{\mathrm{src},\ell}^{(m)},\, U_{\mathrm{push},\ell}^{(m)},\, U_{\mathrm{pull},\ell}^{(m)}`$: detector, push, and pull matrices of pack $`m \in \{1, \dots, M\}`$ at layer $`\ell`$.
 
