@@ -741,15 +741,23 @@ h'_\ell(t) = \|h_\ell(t)\|_2 \cdot \frac{h_\ell(t) + \delta_\ell(t)}{\|h_\ell(t)
   - $`\lambda_{\mathrm{gate}}`$: benign gate-sparsity weight (`LAMBDA_GATE_DEFAULT = 2.0` in `ocv/config.py`) penalizing unclamped $`\tilde{s}_0`$ on $`x_{\mathrm{ben}}`$.
   - **Post-Training Hardening & Outlier Back-Off:** After optimization, each layer's $`\tau_\ell`$ is raised to at least $`q_{\mathrm{ben}}(s_{\mathrm{ben}}) + \max(\mathrm{margin}_\tau,\, 0.02 \cdot \mathrm{spread})`$ (`BENIGN_QUANTILE_DEFAULT = 0.995`, `TAU_MARGIN_DEFAULT = 0.15` in `ocv/config.py`), backing off to `OUTLIER_BACKOFF_QUANTILE = 0.85` capped at `OUTLIER_FAIL_CAP_QUANTILE = 0.25` if a single outlier benign overlaps the target band, and $`\mathrm{gap}_\ell`$ is re-normalized to $`\max(\mathbb{E}[s_{\mathrm{fail}}] - \tau_\ell,\, \text{GAP\_FLOOR})`$, locking exact 1.0000× WikiText PPL at inference.
 
-### 13. Unified Multi-Pack Composition (`OCVStack` v2: Clean-State Parallel Gating & Norm-Matched Capping NMC)
+### 13. Unified Multi-Pack Composition (`OCVStack` v2: Clean-State Parallel Gating & Active-Pack Set)
 
 Sequential hook chaining (`OCVStack` v1, `unified=False`) lets Pack $`k`$'s rotation shift the residual state read by Pack $`k+1`$ (cascade false-triggering) and allows co-firing packs from overlapping cones ($`|\cos U_{\mathrm{src}}| = 0.43\text{–}0.74`$) to sum past the single-pack fluency ceiling (`rep5` = 0.64–0.89). **`OCVStack` v2** (`unified=True`, `STACK_BLEND_MODE_DEFAULT = "nmc"` in `ocv/config.py`) replaces sequential chaining with a single per-layer hook across all $`M`$ stacked packs:
 
 1. **Pre-Flight Pairwise Geometry Audit (`check_geometry()`, <2 ms):** Computes mean pairwise detector overlap $`|\cos(U_{\mathrm{src}}^{(i)}[:, 0],\, U_{\mathrm{src}}^{(j)}[:, 0])|`$ and target overlap $`|\cos(v_{\mathrm{tgt}}^{(i)},\, v_{\mathrm{tgt}}^{(j)})|`$ across shared layers, flagging overlapping cones above `OVERLAP_WARN_THRESH = 0.45` (`ocv/config.py`).
 2. **Clean-State Parallel Gating:** Every pack $`k \in \{1, \dots, M\}`$ evaluates its source score $`s_k(t)`$ and per-pack capped displacement $`\delta_k(t)`$ **simultaneously from the identical unperturbed residual state $`h_\ell(t)`$** (zero hook-order cascade).
-3. **Norm-Matched Capping (NMC) & Single Hypersphere Retraction:** Let $`\mathcal{A}(b, t) = \{k : s_k(t) > \epsilon_{\mathrm{act}}\}`$ (`ACTIVE_GATE_EPS = 1e-5` in `ocv/config.py`) denote the set of active packs on token $`(b, t)`$ with per-pack caps $`\mathrm{cap}_k = \gamma_{\max,k}\,\nu_{\ell,k}\,\max(\gamma_k, 1)`$:
 
-#### 14. Uncapped Co-Firing Sum & NMC Ceiling
+```math
+\mathcal{A}(b, t) = \left\{\,k \in \{1, \dots, M\} : s_k(t) > \epsilon_{\mathrm{act}}\,\right\}, \qquad \mathrm{cap}_k = \gamma_{\max,k}\,\nu_{\ell,k}\,\max(\gamma_k,\, 1)
+```
+
+  - $`\mathcal{A}(b, t),\, \mathrm{cap}_k`$ *(outputs)*: index set of packs actively firing on batch item $`b`$ and token $`t`$, and each active pack's layer-calibrated displacement ceiling.
+  - $`M,\, s_k(t)`$: total number of stacked packs and pack $`k`$'s latched gate strength at token $`t`$ (Step 5).
+  - $`\epsilon_{\mathrm{act}}`$: minimum active-gate threshold (`ACTIVE_GATE_EPS = 1e-5` in `ocv/config.py`).
+  - $`\gamma_{\max,k},\, \nu_{\ell,k},\, \gamma_k`$: pack $`k`$'s base displacement cap, residual norm scale (Step 6), and global strength multiplier (Step 8).
+
+### 14. Uncapped Co-Firing Sum & NMC Ceiling
 
 ```math
 \Delta_{\mathrm{sum}} = \sum_{k \in \mathcal{A}} \delta_k(t)
@@ -759,7 +767,12 @@ Sequential hook chaining (`OCVStack` v1, `unified=False`) lets Pack $`k`$'s rota
 C_{\mathrm{NMC}} = \min\!\left(c_{\mathrm{global}} \max_{k \in \mathcal{A}} \|\delta_k(t)\|_2,\; \max_{k \in \mathcal{A}} \mathrm{cap}_k\right)
 ```
 
-#### 15. Norm-Matched Combined Displacement & Single Retraction
+  - $`\Delta_{\mathrm{sum}},\, C_{\mathrm{NMC}}`$ *(outputs)*: raw combined displacement across all co-firing packs and dynamic Norm-Matched Capping ceiling preventing superposition overshoot.
+  - $`\mathcal{A},\, \mathrm{cap}_k`$: active pack set and per-pack displacement ceilings from Step 13.
+  - $`\delta_k(t)`$: per-pack norm-capped steering displacement from Step 8.
+  - $`c_{\mathrm{global}}`$: global multi-pack ceiling multiplier (`GLOBAL_CAP_SCALE_DEFAULT = 1.0` in `ocv/config.py`).
+
+### 15. Norm-Matched Combined Displacement & Single Retraction
 
 ```math
 \Delta_{\mathrm{total}} = \Delta_{\mathrm{sum}} \cdot \min\!\left(1,\, \frac{C_{\mathrm{NMC}}}{\|\Delta_{\mathrm{sum}}\|_2}\right)
@@ -769,12 +782,12 @@ C_{\mathrm{NMC}} = \min\!\left(c_{\mathrm{global}} \max_{k \in \mathcal{A}} \|\d
 h'_\ell(t) = \|h_\ell(t)\|_2 \cdot \frac{h_\ell(t) + \Delta_{\mathrm{total}}}{\|h_\ell(t) + \Delta_{\mathrm{total}}\|_2}
 ```
 
-  - $`\Delta_{\mathrm{sum}},\, C_{\mathrm{NMC}},\, \Delta_{\mathrm{total}},\, h'_\ell(t)`$ *(outputs)*: raw vector sum across active packs, dynamic norm ceiling, norm-matched combined displacement, and single-retraction updated residual state.
-  - $`\delta_k(t),\, \mathrm{cap}_k`$: per-pack capped displacement (Step 8) and displacement ceiling for active pack $`k \in \mathcal{A}`$.
-  - $`c_{\mathrm{global}}`$: global multi-pack ceiling multiplier (`GLOBAL_CAP_SCALE_DEFAULT = 1.0` in `ocv/config.py`).
+  - $`\Delta_{\mathrm{total}},\, h'_\ell(t)`$ *(outputs)*: norm-matched combined displacement and single-retraction updated residual state projected back onto the hypersphere of radius $`\|h_\ell(t)\|_2`$.
+  - $`\Delta_{\mathrm{sum}},\, C_{\mathrm{NMC}}`$: uncapped co-firing vector sum and dynamic NMC ceiling from Step 14.
+  - $`h_\ell(t)`$: unperturbed residual activation at layer $`\ell`$ and token $`t`$.
 - **Properties:** (a) When a single pack fires ($`|\mathcal{A}| = 1`$), $`\Delta_{\mathrm{total}} = \delta_1`$ (exact single-pack identity); (b) when multiple overlapping packs co-fire ($`|\mathcal{A}| \ge 2`$), their vector sum preserves the constructive consensus direction while enforcing $`\|\Delta_{\mathrm{total}}\|_2 \le c_{\mathrm{global}} \max_k \|\delta_k(t)\|_2`$, eliminating superposition repetition collapse (`rep5`: 0.64–0.89 → 0.000–0.023). Whereas **Conceptor Steering** ([Postmus & Abreu, 2024](#ref-postmus2024)) merges behaviors via static Boolean matrix algebra and **DAC** ([Scalena et al., 2024](#ref-scalena2024)) modulates static vectors dynamically, `OCVStack` v2 evaluates independent learned gates in parallel and applies runtime Norm-Matched Capping (`nmc`) across modular `.safetensors` packs (with `blend_mode="energy"` and `"sum_capped"` also exposed).
 
-#### 16. Cross-Behavioral Hypersphere Geometry
+### 16. Cross-Behavioral Hypersphere Geometry
 
 Training 9 independent OCV packs on two distinct frozen backbones (Qwen3-4B L17–L28 and Gemma-2-9B-it L20–L33) and measuring mean pairwise cosine overlap across detector ($`|{\cos}(U_{\mathrm{src}})|`$) and steering ($`|{\cos}(v_{\mathrm{tgt}})|`$) axes reveals the **exact same 4-block conceptual geometry** emerging independently across both model families:
 
