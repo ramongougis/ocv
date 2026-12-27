@@ -714,7 +714,7 @@ h'_\ell(t) = \|h_\ell(t)\|_2 \cdot \frac{h_\ell(t) + \delta_\ell(t)}{\|h_\ell(t)
 ### 11. End-to-End Objective, Low-Separability Guard, & Benign Hardening (Frozen Base Model)
 
 ```math
-\mathcal{L} = \mathcal{L}_{\mathrm{beh}}(\mathrm{preferred},\, \mathrm{dispreferred}) + \lambda_{\mathrm{tgt}}\,\mathrm{ReLU}\!\left(g_{\mathrm{floor}} - \mathbb{E}_{x_{\mathrm{tgt}}}[\tilde{s}_0]\right) + \lambda_{\mathrm{KL}}\, \mathrm{KL}\!\left(p_{\mathrm{base}}(\cdot \mid x_{\mathrm{ben}}) \,\|\, p_{\mathrm{ocv}}(\cdot \mid x_{\mathrm{ben}})\right) + \lambda_{\mathrm{gate}}\, \mathbb{E}_{x_{\mathrm{ben}}}[\tilde{s}_0]
+\mathcal{L} = \mathcal{L}_{\mathrm{beh}}(\mathrm{pref.},\, \mathrm{dispref.}) + \lambda_{\mathrm{tgt}}\,\mathrm{ReLU}\!\left(g_{\mathrm{floor}} - \mathbb{E}_{x_{\mathrm{tgt}}}[\tilde{s}_0]\right) + \lambda_{\mathrm{KL}}\, \mathrm{KL}\!\left(p_{\mathrm{base}}(\cdot \mid x_{\mathrm{ben}}) \,\|\, p_{\mathrm{ocv}}(\cdot \mid x_{\mathrm{ben}})\right) + \lambda_{\mathrm{gate}}\, \mathbb{E}_{x_{\mathrm{ben}}}[\tilde{s}_0]
 ```
 
 
