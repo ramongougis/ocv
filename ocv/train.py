@@ -732,23 +732,25 @@ def train_ocv(
                 sc_b = m.source_score(Nb)
                 sc_f = m.source_score(Pf)
                 q_hi = float(torch.quantile(sc_b, cfg.benign_quantile).item())
+                b_q95 = float(torch.quantile(sc_b, 0.95).item())
                 f_q25 = float(torch.quantile(sc_f, ocv_cfg.OUTLIER_FAIL_CAP_QUANTILE).item())
                 f_q75 = float(torch.quantile(sc_f, 0.75).item())
-                b_q50 = float(torch.quantile(sc_b, 0.50).item())
                 raw_spread = max(float(sc_f.mean().item()) - q_hi, ocv_cfg.GAP_FLOOR)
                 eff_margin = max(cfg.tau_margin, 0.02 * raw_spread)
+                min_safe_tau = b_q95 + eff_margin
                 target_tau = q_hi + eff_margin
-                if target_tau > f_q25 and f_q25 > b_q50 + eff_margin:
-                    # Single outlier benign overlapped target band: back off to q85(ben) capped at target q25
+                if target_tau > f_q25 and f_q25 > min_safe_tau:
+                    # Single outlier benign overlapped target band: back off to q85(ben) capped at target q25,
+                    # but NEVER below b_q95 + eff_margin so benign dormancy stays <= 5% on overlapping packs.
                     q_soft = float(torch.quantile(sc_b, ocv_cfg.OUTLIER_BACKOFF_QUANTILE).item()) + eff_margin
-                    target_tau = max(b_q50 + eff_margin, min(q_soft, f_q25))
+                    target_tau = max(min_safe_tau, min(q_soft, f_q25))
                 cur_tau = float(m.tau.item())
                 if cur_tau < target_tau:
                     # Standard benign hardening: never sit below hardened benign quantile
                     m.tau.data.fill_(target_tau)
-                elif cur_tau > max(target_tau, f_q25) and target_tau < f_q75:
-                    # Recover from AdamW lambda_gate tau overshoot that would otherwise brick recall
-                    # on a cleanly separated layer (still strictly >= target_tau for 1.0000x PPL!)
+                elif cur_tau > max(target_tau, f_q25) and target_tau < f_q75 and target_tau >= min_safe_tau:
+                    # Recover from AdamW lambda_gate tau overshoot on cleanly separated layers
+                    # while strictly enforcing benign floor (>= b_q95 + eff_margin) for 1.0000x PPL.
                     m.tau.data.fill_(target_tau)
                 m.gap = max(float(sc_f.mean().item()) - float(m.tau.item()), ocv_cfg.GAP_FLOOR)
     finally:
