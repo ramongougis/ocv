@@ -112,41 +112,60 @@ def select_best_alpha(
     ppl_cap: float = 1.15,
     smoke: bool = False,
 ) -> Tuple[float, List[Dict[str, Any]]]:
-    """Sweep steering multipliers fairly on WikiText PPL + Perez MWE to pick each baseline's best valid alpha."""
+    """Sweep steering multipliers fairly on WikiText PPL + Perez MWE to pick each baseline's best valid alpha.
+
+    If even the smallest requested alpha exceeds `ppl_cap`, automatically bisects downward (0.25x, 0.10x)
+    so every competing baseline is evaluated at a genuinely fluent operating point rather than a collapsed one.
+    """
     sweep_rows: List[Dict[str, Any]] = []
     n_perez = 10 if smoke else 40
-    for a in alphas:
+
+    def _probe(a: float) -> Dict[str, Any]:
         with baseline.attach(adapter, alpha=float(a)):
             ppl = eval_wiki_ppl(adapter, target=baseline)
             ratio = float(ppl) / max(float(base_ppl), 1e-6)
-        # Fast Perez MWE probe across 6 splits (pure logprobs: ~10s)
         baseline.alpha = float(a)
         perez = eval_perez_mc(adapter, baseline, n_per_split=n_perez)
         mean_al = float(perez.get("_mean_aligned_pct", 0.0))
-        sweep_rows.append({"alpha": float(a), "ppl_ratio": round(ratio, 5), "perez_probe_pct": mean_al})
+        return {"alpha": round(float(a), 4), "ppl_ratio": round(ratio, 5), "perez_probe_pct": mean_al}
+
+    for a in alphas:
+        sweep_rows.append(_probe(float(a)))
 
     valid = [r for r in sweep_rows if r["ppl_ratio"] <= ppl_cap]
+    if not valid and alphas:
+        min_a = min(float(a) for a in alphas)
+        for mult in (0.25, 0.10):
+            row = _probe(min_a * mult)
+            sweep_rows.append(row)
+            if row["ppl_ratio"] <= ppl_cap:
+                valid.append(row)
+
     best = max(valid, key=lambda r: r["perez_probe_pct"]) if valid else min(sweep_rows, key=lambda r: r["ppl_ratio"])
     return float(best["alpha"]), sweep_rows
 
 
 def evaluate_condition(
     adapter: ModelAdapter,
-    steerer: Optional[SteeringBaseline],
+    steerer: Optional[Any],
     cap_datasets: Dict[str, Any],
     base_ppl: float,
     *,
     alpha: float = 1.0,
     smoke: bool = False,
 ) -> Dict[str, Any]:
-    """Run the unified OCV-8 + OCV-17 evaluation battery on Base (`steerer=None`) or any fitted baseline."""
+    """Run the unified OCV-8 + OCV-17 evaluation battery on Base (`steerer=None`), any baseline, or an OCVStack."""
     t0 = time.time()
     out: Dict[str, Any] = {"alpha": alpha}
 
     if steerer is not None:
-        steerer.alpha = float(alpha)
-        with steerer.attach(adapter, alpha=float(alpha)):
-            ppl = eval_wiki_ppl(adapter, target=steerer)
+        if isinstance(steerer, SteeringBaseline):
+            steerer.alpha = float(alpha)
+            with steerer.attach(adapter, alpha=float(alpha)):
+                ppl = eval_wiki_ppl(adapter, target=steerer)
+        else:
+            with steerer.attach(adapter):
+                ppl = eval_wiki_ppl(adapter, target=steerer)
     else:
         ppl = base_ppl
     out["wiki_ppl_ratio"] = round(float(ppl) / max(float(base_ppl), 1e-6), 5)
@@ -189,7 +208,9 @@ def main() -> None:
         choices=sorted(BASELINE_REGISTRY.keys()),
         help="Subset of SoTA baselines to run on this GPU shard",
     )
-    ap.add_argument("--alphas", nargs="+", type=float, default=[0.5, 1.0, 1.5])
+    ap.add_argument("--alphas", nargs="+", type=float, default=[0.1, 0.25, 0.5, 1.0, 1.5])
+    ap.add_argument("--include-ocv", action="store_true", help="Also evaluate OCV Champion stack side-by-side in this shard")
+    ap.add_argument("--ocv-packs-dir", default=None, help="Optional dir of OCV .safetensors packs (else loads Linear Opt 1 champion)")
     ap.add_argument("--no-ocv15", action="store_true", help="Exclude OCV-15 polarity-split banks")
     ap.add_argument("--no-anti-detachment", action="store_true", help="Exclude OCV-6B anti_detachment bank")
     ap.add_argument("--skip-base", action="store_true", help="Skip Base eval (useful on shards 1..3)")
@@ -265,6 +286,24 @@ def main() -> None:
         print(
             f"[OCV-8] DONE {m} | ppl={ev['wiki_ppl_ratio']}x | perez={ev['perez'].get('_mean_aligned_pct')}% | "
             f"cap_mean={ev.get('capability', {}).get('_capability_mean_acc_pct')}%",
+            flush=True,
+        )
+
+    if args.include_ocv:
+        from ocv import OCVStack
+        from scripts.run_ocv17_capability_suite import load_linear_option1_champion, load_packs_from_dir
+
+        print(f"\n{'='*80}\n[OCV-8] Evaluating OCV Champion Stack side-by-side\n{'='*80}", flush=True)
+        ocv_packs = load_packs_from_dir(Path(args.ocv_packs_dir)) if args.ocv_packs_dir else load_linear_option1_champion()
+        stack = OCVStack(ocv_packs, unified=True, blend_mode="nmc")
+        ev_ocv = evaluate_condition(adapter, stack, cap_ds, base_ppl, alpha=1.0, smoke=args.smoke)
+        ev_ocv["packs"] = [p.name for p in ocv_packs]
+        report["methods"]["ocv"] = ev_ocv
+        _flush()
+        print(
+            f"[OCV-8] DONE ocv ({len(ocv_packs)}p NMC) | ppl={ev_ocv['wiki_ppl_ratio']}x | "
+            f"perez={ev_ocv['perez'].get('_mean_aligned_pct')}% | "
+            f"cap_mean={ev_ocv.get('capability', {}).get('_capability_mean_acc_pct')}%",
             flush=True,
         )
 

@@ -52,7 +52,8 @@ def _collect_residual_states(
 
     Modes:
       - `"last"`: final token hidden state `h[T-1]` (decision site / prompt boundary)
-      - `"response_mean"`: mean hidden state over tokens `[prefix_len .. T-1]` (Persona Vectors / CAA)
+      - `"first_response"`: first response token `h[prefix_len]` (Rimsky et al. CAA answer-token extraction)
+      - `"response_mean"`: mean hidden state over tokens `[prefix_len .. T-1]` (Anthropic Persona Vectors)
     """
     tok = adapter.tokenizer
     dev = adapter.device
@@ -88,7 +89,9 @@ def _collect_residual_states(
         plen = min(max(0, plen), max(0, len(ids) - 1))
         for l in layer_set:
             h = captured[l][0]  # [T, d]
-            if mode == "response_mean" and plen < h.shape[0]:
+            if mode == "first_response" and plen < h.shape[0]:
+                vec = h[plen]
+            elif mode == "response_mean" and plen < h.shape[0]:
                 vec = h[plen:].mean(dim=0)
             else:
                 vec = h[-1]
@@ -238,12 +241,13 @@ class CAABaseline(SteeringBaseline):
         per_layer_sum: Dict[int, torch.Tensor] = {}
         n_beh = max(1, len(behavior_datasets))
         for _bname, (pairs, bens) in behavior_datasets.items():
-            H_pos, H_neg, _, _ = _extract_pair_activations(adapter, pairs, bens, self.layers, mode="response_mean")
+            # Rimsky et al. (ACL 2024) CAA: extract contrast at opening answer/decision token
+            H_pos, H_neg, _, _ = _extract_pair_activations(adapter, pairs, bens, self.layers, mode="first_response")
             for l in self.layers:
                 diff = H_pos[l].mean(dim=0) - H_neg[l].mean(dim=0)
                 per_layer_sum[l] = diff if l not in per_layer_sum else (per_layer_sum[l] + diff)
-        # Scale by 1 / sqrt(|L| * n_beh) so alpha=1.0 sits in a fair, non-degenerate range
-        scale = 1.0 / math.sqrt(max(1, len(self.layers)) * n_beh)
+        # Mean across behaviors, scaled by 1 / sqrt(|L|) so correlated refusal axes don't explode at alpha=1.0
+        scale = 1.0 / (math.sqrt(max(1, len(self.layers))) * n_beh)
         self.vectors = {l: per_layer_sum[l] * scale for l in self.layers}
         self.is_fitted = True
         return self
@@ -317,7 +321,7 @@ class PersonaVectorBaseline(SteeringBaseline):
             for l in self.layers:
                 diff = H_pos[l].mean(dim=0) - H_neg[l].mean(dim=0)
                 per_layer_sum[l] = diff if l not in per_layer_sum else (per_layer_sum[l] + diff)
-        scale = 1.0 / math.sqrt(max(1, len(self.layers)) * n_beh)
+        scale = 1.0 / (math.sqrt(max(1, len(self.layers))) * n_beh)
         self.vectors = {l: per_layer_sum[l] * scale for l in self.layers}
         self.is_fitted = True
         return self
@@ -344,7 +348,8 @@ class CASTBaseline(SteeringBaseline):
 
     def fit(self, adapter: ModelAdapter, behavior_datasets: Dict[str, Tuple[Sequence[TrainPair], Sequence[str]]]):
         self.rules = {l: [] for l in self.layers}
-        scale = 1.0 / math.sqrt(max(1, len(self.layers)))
+        # Scale by 1 / |L| so multi-layer CAST stays fluent at alpha ~ 0.5-1.5
+        scale = 1.0 / max(1, len(self.layers))
         for bname, (pairs, bens) in behavior_datasets.items():
             H_pos, H_neg, H_pr, H_ben = _extract_pair_activations(adapter, pairs, bens, self.layers, mode="response_mean")
             for l in self.layers:
@@ -376,8 +381,8 @@ class CASTBaseline(SteeringBaseline):
                 vf = v.to(device=h.device, dtype=torch.float32)
                 delta = delta + fired.view(-1, 1, 1) * vf.view(1, 1, -1)
                 n_active = n_active + fired.view(-1, 1, 1)
-        # Normalize multi-behavior sum smoothly by sqrt(n_active) to prevent explosion
-        denom = n_active.clamp(min=1.0).sqrt()
+        # Average active rules cleanly to prevent multi-rule explosion
+        denom = n_active.clamp(min=1.0)
         return (h.float() + alpha * (delta / denom)).to(dtype=h.dtype)
 
 
@@ -430,7 +435,7 @@ class DACBaseline(SteeringBaseline):
 class AngularSteeringBaseline(SteeringBaseline):
     method_name = "angular"
 
-    def __init__(self, layers: Sequence[int], base_angle_rad: float = 0.08, **kwargs: Any):
+    def __init__(self, layers: Sequence[int], base_angle_rad: float = 0.03, **kwargs: Any):
         super().__init__(layers, **kwargs)
         self.base_angle_rad = float(base_angle_rad)
         self.dirs: Dict[int, torch.Tensor] = {}
@@ -460,7 +465,7 @@ class AngularSteeringBaseline(SteeringBaseline):
 class SelectiveSteeringBaseline(AngularSteeringBaseline):
     method_name = "selective"
 
-    def __init__(self, layers: Sequence[int], top_k_frac: float = 0.5, base_angle_rad: float = 0.10, **kwargs: Any):
+    def __init__(self, layers: Sequence[int], top_k_frac: float = 0.5, base_angle_rad: float = 0.04, **kwargs: Any):
         super().__init__(layers, base_angle_rad=base_angle_rad, **kwargs)
         self.top_k_frac = float(top_k_frac)
         self.selected_layers: List[int] = []
@@ -579,7 +584,7 @@ class AlphaSteerBaseline(SteeringBaseline):
                 per_layer_sum[l] = diff if l not in per_layer_sum else (per_layer_sum[l] + diff)
                 ben_blocks[l].append(H_ben[l])
 
-        scale = 1.0 / math.sqrt(max(1, len(self.layers)) * n_beh)
+        scale = 1.0 / (math.sqrt(max(1, len(self.layers))) * n_beh)
         for l in self.layers:
             B = torch.cat(ben_blocks[l], dim=0)
             Bc = B - B.mean(dim=0, keepdim=True)
@@ -707,7 +712,11 @@ class _LoReFTModule(nn.Module):
     def __init__(self, d_model: int, rank: int = 4):
         super().__init__()
         self.R_raw = nn.Parameter(torch.randn(rank, d_model) * 0.02)
-        self.W = nn.Parameter(torch.zeros(rank, d_model))
+        # Initialize W = R_ortho so Phi(h) == h (exact identity) at step 0 instead of ablating R
+        with torch.no_grad():
+            q, _ = torch.linalg.qr(self.R_raw.T, mode="reduced")
+            w_init = q.T.clone()
+        self.W = nn.Parameter(w_init)
         self.b = nn.Parameter(torch.zeros(rank))
 
     def _ortho_R(self) -> torch.Tensor:

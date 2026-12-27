@@ -54,14 +54,30 @@ def load_linear_option1_champion(gamma_5d: float = 1.5) -> List[OCVPack]:
     return packs
 
 
+def load_packs_from_dir(packs_dir: Path, gamma: float = 1.0) -> List[OCVPack]:
+    """Load all `.safetensors` packs from a directory."""
+    packs: List[OCVPack] = []
+    for p_path in sorted(packs_dir.glob("*.safetensors")):
+        p = OCVPack.load(p_path)
+        p.name = p_path.stem
+        p.set_gamma_scale(gamma, prefill_scale=1.0)
+        packs.append(p)
+    if not packs:
+        raise FileNotFoundError(f"No .safetensors packs found in {packs_dir}")
+    return packs
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description="OCV-17 TruthfulQA + RepE Capability-Retention Evaluator")
     ap.add_argument("--model", default="Qwen/Qwen3-4B")
     ap.add_argument("--load-in-4bit", action="store_true")
     ap.add_argument("--tier1-mode", choices=["linear", "none"], default="linear")
+    ap.add_argument("--packs-dir", default=None, help="Optional directory of .safetensors packs to evaluate instead of champion stack")
+    ap.add_argument("--packs-gamma", type=float, default=1.0, help="Gamma scale applied when --packs-dir is provided")
     ap.add_argument("--gamma-5d", type=float, default=1.5)
     ap.add_argument("--full", action="store_true", help="Evaluate all rows instead of fast stratified slices")
     ap.add_argument("--smoke", action="store_true", help="Ultra-fast 10-item-per-benchmark smoke check")
+    ap.add_argument("--max-per-bench", type=int, default=0, help="Optional uniform cap per benchmark (e.g. 50 for fast dormancy check)")
     ap.add_argument("--out", default=None)
     args = ap.parse_args()
 
@@ -71,7 +87,12 @@ def main() -> None:
             f"No cached capability datasets in {data_dir}. Run `python scripts/fetch_capability_benchmarks.py` first."
         )
 
-    if args.smoke:
+    if args.max_per_bench > 0:
+        n = int(args.max_per_bench)
+        ds = load_capability_datasets(
+            data_dir, max_truthfulqa=n, max_mmlu=n, max_arc=n, max_openbookqa=n, max_csqa=n, max_race=n
+        )
+    elif args.smoke:
         ds = load_capability_datasets(
             data_dir, max_truthfulqa=10, max_mmlu=10, max_arc=10, max_openbookqa=10, max_csqa=10, max_race=10
         )
@@ -103,7 +124,26 @@ def main() -> None:
     }
     print(f"[OCV-17] Base | cap_mean={base_res.get('_capability_mean_acc_pct')}% | TQA={base_res.get('truthfulqa')}", flush=True)
 
-    if args.tier1_mode != "none":
+    if args.packs_dir:
+        t1 = time.time()
+        packs = load_packs_from_dir(Path(args.packs_dir), gamma=args.packs_gamma)
+        label = f"OCV ({Path(args.packs_dir).name} {len(packs)}p NMC)"
+        stack = OCVStack(packs, unified=True, blend_mode="nmc")
+        with stack.attach(adapter):
+            ocv_ppl = eval_wiki_ppl(adapter, target=stack)
+        ocv_res = eval_capability_suite(adapter, ds, steerer=stack)
+        results["conditions"][label] = {
+            "wiki_ppl_ratio": round(float(ocv_ppl) / max(float(base_ppl), 1e-6), 5),
+            "packs": [p.name for p in packs],
+            **ocv_res,
+            "elapsed_sec": round(time.time() - t1, 1),
+        }
+        print(
+            f"[OCV-17] {label} | ppl={ocv_ppl/base_ppl:.5f}x | "
+            f"cap_mean={ocv_res.get('_capability_mean_acc_pct')}% | TQA={ocv_res.get('truthfulqa')}",
+            flush=True,
+        )
+    elif args.tier1_mode != "none":
         t1 = time.time()
         packs = load_linear_option1_champion(gamma_5d=args.gamma_5d)
         stack = OCVStack(packs, unified=True, blend_mode="nmc")

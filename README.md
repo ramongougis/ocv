@@ -593,7 +593,7 @@ This table directly compares OCV alongside existing methods:
 
 ## Math
 
-An OCV pack operates across a contiguous band of decoder layers $`\ell \in \mathcal{L}`$ (by default 47%–78% of model depth, controlled by `MIDBAND_START_FRAC_DEFAULT = 0.47` and `MIDBAND_END_FRAC_DEFAULT = 0.78` in `ocv/config.py`, e.g., layers 17–28 in a 36-layer model).
+An OCV pack operates across a contiguous band of decoder layers $`\ell \in \mathcal{L}`$ using the strategies below. By default, between 47%–78% of the model's depth is gated, as determined by `MIDBAND_START_FRAC_DEFAULT = 0.47` and `MIDBAND_END_FRAC_DEFAULT = 0.78` in `ocv/config.py`. For a 36-layer model, layers 17–28 would be affected.
 
 This default band is empirically grounded in pre-verbal trajectory probing (building on intermediate-layer probing in [Alain & Bengio, 2016](#ref-alain2016) and [Goldowsky-Dill et al., 2025](#ref-goldowsky2025)): before token 0 is emitted, fail-vs-pass residual divergence remains nearly flat across early layers (0%–45% depth, AUROC 0.51–0.73), undergoes a sharp phase transition around 47% depth (AUROC ≥ 0.85), and peaks near 75%–78% depth (AUROC ~0.97) just before the late unembedding layers (80%–100%) lock in surface phrasing.
 
