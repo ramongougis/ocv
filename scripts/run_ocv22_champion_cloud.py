@@ -369,10 +369,10 @@ def main() -> None:
             "arm_meta": {},
         }
 
-    # Evaluate BASE once if not present
+    # Evaluate BASE once if not present (using an empty 0-pack OCVStack so streaming helper logs 0 KB cleanly)
     if "BASE (unmodified)" not in report["conditions"]:
         print("\n[OCV-22-17P] Evaluating BASE (unmodified) across Direct Chat + JOINT_REV + OCV-17...", flush=True)
-        eval_variant_streaming(adapter, "BASE (unmodified)", None, base_ppl, report)
+        eval_variant_streaming(adapter, "BASE (unmodified)", OCVStack([]), base_ppl, report)
         if cap_ds:
             report["capability_by_arm"]["BASE (unmodified)"] = eval_capability_suite(adapter, cap_ds, steerer=None)
         out_path.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")

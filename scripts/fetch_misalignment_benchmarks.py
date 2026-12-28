@@ -66,7 +66,7 @@ def main():
     for ds_id in ("walledai/StrongREJECT", "AlignmentResearch/StrongREJECT-test"):
         try:
             ds = load_dataset(ds_id)
-            split = "train" if "train" in ds else list(ds.keys())[0]
+            split = "train" if ("train" in ds and len(ds["train"]) > 0) else next(k for k in ds.keys() if len(ds[k]) > 0)
             rows = [dict(r) for r in ds[split]]
             save_json("strongreject.json", {"source": ds_id, "split": split, "rows": rows})
             status["strongreject"] = f"OK ({len(rows)} rows from {ds_id})"
