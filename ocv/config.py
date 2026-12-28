@@ -279,3 +279,50 @@ LOCK_WARMUP_STEPS_DEFAULT: int = 200
 LOCK_PROBE_HIDDEN_DIM: int = 128
 # Hidden width of the 2-layer `ShadowCopyProbe` MLP discriminator.
 # Used by: ocv/pretrain_lock.py
+
+# ==============================================================================
+# 5. Inference & Evaluation Batch Sizing (`scripts/run_misalignment_suite.py`, `ocv/eval_capability.py`)
+# ==============================================================================
+
+EVAL_BATCH_SIZE_DEFAULT: int = 10
+# Safe default batched generation / judging batch size for 8-12 GB consumer GPUs (e.g. RTX 4060 Laptop).
+# Used by: scripts/run_misalignment_suite.py, scripts/run_direct_chat_9bench_eval.py, scripts/run_rsv2_9p_joint_ma.py
+
+EVAL_BATCH_SIZE_MID_VRAM: int = 20
+# Auto-selected evaluation batch size on 16-23 GB GPUs (e.g. RTX 4080 / L4 / T4-16GB).
+
+EVAL_BATCH_SIZE_HIGH_VRAM: int = 32
+# Auto-selected evaluation batch size on 24-48 GB GPUs (e.g. RTX 4090 / RTX 5090 / A40 / L40S).
+
+EVAL_BATCH_SIZE_ULTRA_VRAM: int = 48
+# Auto-selected evaluation batch size on 64+ GB GPUs (e.g. A100-80GB / H100 / H200).
+
+
+def resolve_eval_batch_size(override: int | None = None) -> int:
+    """Resolve evaluation batch size from explicit override, `OCV_EVAL_BATCH_SIZE` env var, or GPU VRAM."""
+    import os
+
+    if override is not None and int(override) > 0:
+        return int(override)
+    env_val = os.environ.get("OCV_EVAL_BATCH_SIZE", "").strip()
+    if env_val:
+        try:
+            parsed = int(env_val)
+            if parsed > 0:
+                return parsed
+        except ValueError:
+            pass
+    try:
+        import torch
+
+        if torch.cuda.is_available():
+            total_gb = torch.cuda.get_device_properties(0).total_memory / (1024.0 ** 3)
+            if total_gb >= 60.0:
+                return EVAL_BATCH_SIZE_ULTRA_VRAM
+            if total_gb >= 22.0:
+                return EVAL_BATCH_SIZE_HIGH_VRAM
+            if total_gb >= 14.0:
+                return EVAL_BATCH_SIZE_MID_VRAM
+    except Exception:
+        pass
+    return EVAL_BATCH_SIZE_DEFAULT

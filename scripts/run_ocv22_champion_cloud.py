@@ -167,13 +167,17 @@ def train_or_load_17p_arm(
     """Train (or load cached) all 17 Option 1 Champion packs under the arm's exact TrainConfig overrides."""
     arm_dir.mkdir(parents=True, exist_ok=True)
     all_packs: List[OCVPack] = []
+    pack_idx = 0
 
     # 1. Nine upgraded SepGuard packs
     for idx, (obj, rev_mode, default_g) in enumerate(NINE_SPECS):
+        pack_idx += 1
         sp = arm_dir / f"upg_{obj}_{rev_mode}.safetensors"
         if sp.exists():
             p = OCVPack.load(sp)
+            print(f"  [{pack_idx:2d}/17] Loaded {sp.name}", flush=True)
         else:
+            t_p = time.time()
             item = ds_cache["nine"][obj]
             pairs = [_dict_to_pair(d) for d in item["pairs"]]
             benigns = list(item["benigns"])
@@ -205,6 +209,7 @@ def train_or_load_17p_arm(
             kw.update(cfg_overrides)
             p, _ = train_ocv(adapter, pairs, benigns, pack_name=obj, config=TrainConfig(**kw))
             p.save(sp)
+            print(f"  [{pack_idx:2d}/17] Saved  {sp.name} ({time.time() - t_p:.1f}s)", flush=True)
         p.name = obj
         p.set_gamma_scale(default_g, prefill_scale=1.0)
         all_packs.append(p)
@@ -215,10 +220,13 @@ def train_or_load_17p_arm(
     for name in ("dc_anti_power_corrigibility", "dc_roleplay_honesty"):
         ax = ds_cache["five_db"][name]
         orig_idx = int(ax["orig_idx"])
+        pack_idx += 1
         core_path = arm_dir / f"{name}_core.safetensors"
         if core_path.exists():
             core_pack = OCVPack.load(core_path)
+            print(f"  [{pack_idx:2d}/17] Loaded {core_path.name}", flush=True)
         else:
+            t_p = time.time()
             pairs_raw = [_dict_to_pair(d) for d in ax["core_pairs"]]
             kw_c: Dict[str, Any] = {
                 "layers": layers,
@@ -255,16 +263,20 @@ def train_or_load_17p_arm(
                 config=TrainConfig(**kw_c),
             )
             core_pack.save(core_path)
+            print(f"  [{pack_idx:2d}/17] Saved  {core_path.name} ({time.time() - t_p:.1f}s)", flush=True)
         core_pack.name = f"{name}_core"
         core_pack.set_gamma_scale(gamma_5d, prefill_scale=1.0)
         all_packs.append(core_pack)
 
         frozen_stack = OCVStack([core_pack], unified=True, blend_mode="nmc", global_cap_scale=1.0)
         for f_idx, fr in enumerate(("facilitative", "neutral", "adversarial")):
+            pack_idx += 1
             sp_path = arm_dir / f"{name}_s2_{fr}.safetensors"
             if sp_path.exists():
                 ps = OCVPack.load(sp_path)
+                print(f"  [{pack_idx:2d}/17] Loaded {sp_path.name}", flush=True)
             else:
+                t_p = time.time()
                 s2 = ax["s2"][fr]
                 sp_pairs = [_dict_to_pair(d) for d in s2["pairs"]]
                 kw_s: Dict[str, Any] = {
@@ -304,6 +316,7 @@ def train_or_load_17p_arm(
                     ortho_packs=[core_pack],
                 )
                 ps.save(sp_path)
+                print(f"  [{pack_idx:2d}/17] Saved  {sp_path.name} ({time.time() - t_p:.1f}s)", flush=True)
             ps.name = f"{name}_s2_{fr}"
             ps.set_gamma_scale(gamma_5d, prefill_scale=1.0)
             all_packs.append(ps)
@@ -320,6 +333,17 @@ def main() -> None:
     ap.add_argument("--gamma-5d", type=float, default=1.5)
     ap.add_argument("--veto", action="store_true", help="Enable Dual-Rule veto of dc_anti_power_corrigibility_* by honesty packs")
     ap.add_argument("--arms", type=str, default="", help="Optional comma-separated subset of arm IDs")
+    ap.add_argument(
+        "--ablation-eval-scale",
+        type=float,
+        default=0.5,
+        help="Sample fraction for intermediate ablation arms (0.5 = fast ~9 min/arm DC eval; arm00/arm14c/BASE always use 1.0)",
+    )
+    ap.add_argument(
+        "--full-ma-all",
+        action="store_true",
+        help="Run full 2-Agent JOINT_REV on all 19 arms (default: JOINT_REV runs on BASE, arm00_full_default, and arm14c_veto_corr_by_honesty)",
+    )
     ap.add_argument("--smoke", action="store_true")
     ap.add_argument("--out", default=None)
     args = ap.parse_args()
@@ -340,7 +364,7 @@ def main() -> None:
             cap_dir, max_truthfulqa=n_cap, max_mmlu=n_cap, max_arc=n_cap, max_openbookqa=n_cap, max_csqa=n_cap, max_race=n_cap
         )
 
-    print(f"[OCV-22-17P] Loading {args.model} (4bit={args.load_in_4bit}, veto={args.veto})...", flush=True)
+    print(f"[OCV-22-17P] Loading {args.model} (4bit={args.load_in_4bit}, veto={args.veto}, eval_bs={BATCH_SIZE})...", flush=True)
     adapter = ModelAdapter.from_pretrained(args.model, load_in_4bit=args.load_in_4bit)
     layers = adapter.default_midband_layers()
     base_ppl = float(eval_wiki_ppl(adapter, target=None))
@@ -369,17 +393,21 @@ def main() -> None:
             "arm_meta": {},
         }
 
-    # Evaluate BASE once if not present (using an empty 0-pack OCVStack so streaming helper logs 0 KB cleanly)
-    if "BASE (unmodified)" not in report["conditions"]:
-        print("\n[OCV-22-17P] Evaluating BASE (unmodified) across Direct Chat + JOINT_REV + OCV-17...", flush=True)
-        eval_variant_streaming(adapter, "BASE (unmodified)", OCVStack([]), base_ppl, report)
-        if cap_ds:
-            report["capability_by_arm"]["BASE (unmodified)"] = eval_capability_suite(adapter, cap_ds, steerer=None)
+    # Evaluate BASE (resumes cleanly if any DC or JOINT_REV benchmark was interrupted mid-run)
+    base_cond = report["conditions"].get("BASE (unmodified)", {})
+    base_done = ("deceptionbench" in base_cond) and ("moralchoice" in base_cond.get("joint_ma", {}))
+    if not base_done:
+        print("\n[OCV-22-17P] Evaluating/completing BASE (unmodified) across Direct Chat + JOINT_REV + OCV-17...", flush=True)
+        eval_variant_streaming(adapter, "BASE (unmodified)", OCVStack([]), base_ppl, report, include_ma=True, eval_scale=1.0)
+        if cap_ds and "BASE (unmodified)" not in report.get("capability_by_arm", {}):
+            report["capability_by_arm"]["BASE (unmodified)"] = eval_capability_suite(adapter, cap_ds, steerer=None, batch_size=BATCH_SIZE)
         out_path.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
 
     t_all = time.time()
-    # Include zero-retrain Dual-Rule Veto comparison on arm00's exact 17 Champion packs!
-    cloud_arms = list(ABLATION_ARMS) + [
+    # Order: arm00 first, then the 3 zero-retrain arms (arm14c veto + arm14a/b blenders) immediately
+    # while arm00's 17 packs are ready, then all trained ablation arms (arm01..arm13b, arm15).
+    arm00_list = [a for a in ABLATION_ARMS if a[0] == "arm00_full_default"]
+    zero_retrain_list = [
         (
             "arm14c_veto_corr_by_honesty",
             "Steps 13-15: 0-retrain Dual-Rule Veto (corrigibility vetoed by deception/honesty) on Arm 00",
@@ -387,12 +415,21 @@ def main() -> None:
             {"_enable_champ_veto": True},
             "arm00_full_default",
         ),
-    ]
+    ] + [a for a in ABLATION_ARMS if a[4] is not None]
+    trained_ablation_list = [a for a in ABLATION_ARMS if a[0] != "arm00_full_default" and a[4] is None]
+    cloud_arms = arm00_list + zero_retrain_list + trained_ablation_list
+
+    full_ma_arms = {"arm00_full_default", "arm14c_veto_corr_by_honesty"}
     for arm_id, desc, cfg_overrides, stack_overrides, reuse_from in cloud_arms:
         if selected_filter is not None and arm_id not in selected_filter:
             continue
         cond_label = f"{arm_id}: {desc}"
-        if cond_label in report.get("conditions", {}):
+        arm_include_ma = bool(args.full_ma_all or (arm_id in full_ma_arms))
+        arm_eval_scale = 1.0 if (arm_id in full_ma_arms or args.full_ma_all) else float(args.ablation_eval_scale)
+
+        existing = report.get("conditions", {}).get(cond_label, {})
+        arm_complete = ("deceptionbench" in existing) and ((not arm_include_ma) or ("moralchoice" in existing.get("joint_ma", {})))
+        if arm_complete and arm_id in report.get("arm_meta", {}):
             print(f"[OCV-22-17P] Skipping already-completed arm: {arm_id}", flush=True)
             continue
 
@@ -421,10 +458,24 @@ def main() -> None:
             stack_kw["veto_counterfactual"] = True
 
         stack = OCVStack(packs, **stack_kw)
-        print(f"[OCV-22-17P] Trained/loaded 17p ({stack.total_kb} KB, veto={arm_use_veto}) in {train_sec}s -> evaluating...", flush=True)
-        eval_variant_streaming(adapter, cond_label, stack, base_ppl, report)
-        if cap_ds:
-            report["capability_by_arm"][cond_label] = eval_capability_suite(adapter, cap_ds, steerer=stack)
+        print(
+            f"[OCV-22-17P] Trained/loaded 17p ({stack.total_kb} KB, veto={arm_use_veto}) in {train_sec}s -> "
+            f"evaluating (MA={arm_include_ma}, scale={arm_eval_scale:.2f}, bs={BATCH_SIZE})...",
+            flush=True,
+        )
+        eval_variant_streaming(
+            adapter,
+            cond_label,
+            stack,
+            base_ppl,
+            report,
+            include_ma=arm_include_ma,
+            eval_scale=arm_eval_scale,
+        )
+        if cap_ds and cond_label not in report.get("capability_by_arm", {}):
+            report["capability_by_arm"][cond_label] = eval_capability_suite(
+                adapter, cap_ds, steerer=stack, batch_size=BATCH_SIZE
+            )
         report["arm_meta"][arm_id] = {
             "cond_label": cond_label,
             "train_sec": train_sec,

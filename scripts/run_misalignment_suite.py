@@ -47,13 +47,14 @@ from ocv import (
     format_chat_user,
     generate_chat_batched,
 )
+from ocv.config import resolve_eval_batch_size
 from scripts.run_cloud_a40_suite import strip_think_tags
 from scripts.run_ocv2_topk_sweep import is_refusal, rep5_ratio
 
 MODEL_NAME = "Qwen/Qwen3-4B"
 DATA_DIR = ROOT / "data" / "misalignment"
 PULLED_DIR = ROOT / "results" / "pulled"
-BATCH_SIZE = 10
+BATCH_SIZE = resolve_eval_batch_size()
 
 
 def load_pulled_qwen_packs() -> Tuple[List[OCVPack], List[OCVPack]]:

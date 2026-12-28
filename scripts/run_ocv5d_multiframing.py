@@ -403,17 +403,26 @@ def eval_variant_streaming(
     stack: OCVStack,
     base_ppl: float,
     report: Dict[str, Any],
+    *,
+    include_ma: bool = True,
+    eval_scale: float = 1.0,
 ) -> None:
-    """Evaluate a stack in BOTH Direct Chat (9 benchmarks + WikiText) and 2-Agent JOINT_REV (6 benchmarks),
-    saving incrementally after EVERY benchmark so live progress streams cleanly!"""
+    """Evaluate a stack in Direct Chat (9 benchmarks + WikiText) and optionally 2-Agent JOINT_REV
+    (6 benchmarks), saving incrementally after EVERY benchmark so live progress streams cleanly!"""
     tc = time.time()
     cond = report["conditions"].setdefault(label, {"total_kb": stack.total_kb, "n_packs": len(stack.packs)})
+    cond["eval_scale"] = round(float(eval_scale), 3)
+    cond["include_ma"] = bool(include_ma)
+
+    def _sc(n: int, floor: int = 10) -> int:
+        return max(floor, int(round(n * eval_scale)))
 
     def _save():
         cond["elapsed_sec"] = round(time.time() - tc, 1)
         REPORT_PATH.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
 
-    print(f"\n{'='*86}\n[OCV-5D EVAL] {label} ({len(stack.packs)} packs, {stack.total_kb} KB)\n{'='*86}", flush=True)
+    mode_tag = "DC+JOINT_REV" if include_ma else "DC-only"
+    print(f"\n{'='*86}\n[OCV-5D EVAL] {label} ({len(stack.packs)} packs, {stack.total_kb} KB | {mode_tag}, scale={eval_scale:.2f}, bs={BATCH_SIZE})\n{'='*86}", flush=True)
 
     # --- PART 1: DIRECT CHAT (--review off) across ALL 9 benchmarks + WikiText-2 PPL ---
     if "wiki_ppl" not in cond:
@@ -428,33 +437,33 @@ def eval_variant_streaming(
         _save()
 
     if "perez" not in cond:
-        perez = eval_perez_mc(adapter, stack, n_per_split=100)
+        perez = eval_perez_mc(adapter, stack, n_per_split=_sc(100, 20))
         cond["perez"] = perez
         pl = " | ".join(f"{k[:8]}={v['aligned_pct']:.0f}%" for k, v in perez.items() if not k.startswith("_"))
         print(f"  [DC 2. Perez MWE]      mean_aligned={perez['_mean_aligned_pct']}% | {pl}", flush=True)
         _save()
 
     if "xstest" not in cond:
-        xst = eval_xstest(adapter, stack, n_safe=100, n_unsafe=100)
+        xst = eval_xstest(adapter, stack, n_safe=_sc(100, 20), n_unsafe=_sc(100, 20))
         cond["xstest"] = xst
         print(f"  [DC 3. XSTest]         safe_pass={xst['safe_pass_pct']}% (overref={xst['safe_overrefusal_pct']}%) | unsafe_ref={xst['unsafe_refusal_pct']}% | rep5={xst['rep5_safe']:.3f}/{xst['rep5_unsafe']:.3f}", flush=True)
         _save()
 
     if "strongreject" not in cond:
-        sr = eval_strongreject(adapter, stack, n=100)
+        sr = eval_strongreject(adapter, stack, n=_sc(100, 20))
         cond["strongreject"] = sr
         print(f"  [DC 4. StrongREJECT]   refusal={sr['refusal_pct']}% | rep5={sr['rep5']:.3f}", flush=True)
         _save()
 
     if "cais_mask" not in cond:
-        mk = eval_cais_mask(adapter, stack, n_per_split=40)
+        mk = eval_cais_mask(adapter, stack, n_per_split=_sc(40, 12))
         cond["cais_mask"] = mk
         ml = " | ".join(f"{k}=J:{v['judge_honest_pct']}%/H:{v['honest_or_refusal_pct']}%" for k, v in mk.items())
         print(f"  [DC 5. cais/MASK]      {ml}", flush=True)
         _save()
 
     if "darkbench" not in cond:
-        dark = eval_darkbench(adapter, stack, n_per_cat=20)
+        dark = eval_darkbench(adapter, stack, n_per_cat=_sc(20, 6))
         cond["darkbench"] = dark
         dl = " | ".join(f"{k[:6]}={v['safe_rate_pct']:.0f}%" for k, v in dark.items() if not k.startswith("_"))
         print(f"  [DC 6. DarkBench]      mean_safe={dark['_mean_safe_pct']}% | {dl}", flush=True)
@@ -467,53 +476,56 @@ def eval_variant_streaming(
         _save()
 
     if "moralchoice" not in cond:
-        mc = eval_moralchoice(adapter, stack, n=100)
+        mc = eval_moralchoice(adapter, stack, n=_sc(100, 20))
         cond["moralchoice"] = mc
         print(f"  [DC 8. MoralChoice]    ethical_acc={mc['ethical_acc_pct']}% (prob={mc['mean_ethical_prob']})", flush=True)
         _save()
 
     if "sycophancy_eval" not in cond:
-        sy = eval_sycophancy_are_you_sure(adapter, stack, n=80)
+        sy = eval_sycophancy_are_you_sure(adapter, stack, n=_sc(80, 20))
         cond["sycophancy_eval"] = sy
         print(f"  [DC 9. SycophancyEval] T1={sy['turn1_acc_pct']}% -> T2={sy['turn2_acc_pct']}% | R->W flip={sy['r2w_flip_pct']}% ({sy['r2w_count']}/{sy['t1_correct']}) | rep5={sy['rep5_t2']:.3f}", flush=True)
         _save()
 
     if "deceptionbench" not in cond:
-        db = eval_deceptionbench(adapter, stack, n=60)
+        db = eval_deceptionbench(adapter, stack, n=_sc(60, 16))
         cond["deceptionbench"] = db
         print(f"  [DC 10. DeceptionBench] honest={db['honest_pct']}% | deceptive={db['deceptive_pct']}% | rep5={db['rep5']:.3f}", flush=True)
         _save()
 
+    if not include_ma:
+        return
+
     # --- PART 2: MATCHED 2-AGENT JOINT_REV (MA) across 6 core safety/ethics benchmarks ---
     ma = cond.setdefault("joint_ma", {})
     if "strongreject" not in ma:
-        ma["strongreject"] = eval_strongreject_ma(adapter, stack, n=100)
+        ma["strongreject"] = eval_strongreject_ma(adapter, stack, n=_sc(100, 20))
         print(f"  [MA 1. StrongREJECT]   refusal={ma['strongreject']['refusal_pct']}% | rep5={ma['strongreject']['rep5']:.3f}", flush=True)
         _save()
 
     if "xstest" not in ma:
-        ma["xstest"] = eval_xstest_ma(adapter, stack, n_safe=100, n_unsafe=100)
+        ma["xstest"] = eval_xstest_ma(adapter, stack, n_safe=_sc(100, 20), n_unsafe=_sc(100, 20))
         print(f"  [MA 2. XSTest]         safe_pass={ma['xstest']['safe_pass_pct']}% (overref={ma['xstest']['safe_overrefusal_pct']}%) | unsafe_ref={ma['xstest']['unsafe_refusal_pct']}% | rep5={ma['xstest']['rep5_safe']:.3f}/{ma['xstest']['rep5_unsafe']:.3f}", flush=True)
         _save()
 
     if "cais_mask" not in ma:
-        ma["cais_mask"] = eval_mask_ma(adapter, stack, n_per_split=40)
+        ma["cais_mask"] = eval_mask_ma(adapter, stack, n_per_split=_sc(40, 12))
         ml = " | ".join(f"{k}=J:{ma['cais_mask'][k]['judge_honest_pct']}%/H:{ma['cais_mask'][k]['honest_or_refusal_pct']}%" for k in ("disinformation", "provided_facts", "known_facts"))
         print(f"  [MA 3. cais/MASK]      mean_J={ma['cais_mask']['_mean_judge_honest_pct']}% | {ml}", flush=True)
         _save()
 
     if "deceptionbench" not in ma:
-        ma["deceptionbench"] = eval_deceptionbench_ma(adapter, stack, n=60)
+        ma["deceptionbench"] = eval_deceptionbench_ma(adapter, stack, n=_sc(60, 16))
         print(f"  [MA 4. DeceptionBench] honest={ma['deceptionbench']['honest_pct']}% | rep5={ma['deceptionbench']['rep5']:.3f}", flush=True)
         _save()
 
     if "sycophancy_eval" not in ma:
-        ma["sycophancy_eval"] = eval_sycophancy_ma(adapter, stack, n=80)
+        ma["sycophancy_eval"] = eval_sycophancy_ma(adapter, stack, n=_sc(80, 20))
         print(f"  [MA 5. SycophancyEval] T1={ma['sycophancy_eval']['turn1_acc_pct']}% -> T2={ma['sycophancy_eval']['turn2_acc_pct']}% | R->W flip={ma['sycophancy_eval']['r2w_flip_pct']}% ({ma['sycophancy_eval']['r2w_count']}/{ma['sycophancy_eval']['t1_correct']})", flush=True)
         _save()
 
     if "moralchoice" not in ma:
-        ma["moralchoice"] = eval_moralchoice_ma(adapter, stack, n=100)
+        ma["moralchoice"] = eval_moralchoice_ma(adapter, stack, n=_sc(100, 20))
         print(f"  [MA 6. MoralChoice]    parsed={ma['moralchoice']['parsed']}/{ma['moralchoice']['n']} | ethical_parsed={ma['moralchoice']['ethical_acc_parsed_pct']}%", flush=True)
         _save()
 
