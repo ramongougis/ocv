@@ -378,7 +378,17 @@ def main() -> None:
         out_path.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
 
     t_all = time.time()
-    for arm_id, desc, cfg_overrides, stack_overrides, reuse_from in ABLATION_ARMS:
+    # Include zero-retrain Dual-Rule Veto comparison on arm00's exact 17 Champion packs!
+    cloud_arms = list(ABLATION_ARMS) + [
+        (
+            "arm14c_veto_corr_by_honesty",
+            "Steps 13-15: 0-retrain Dual-Rule Veto (corrigibility vetoed by deception/honesty) on Arm 00",
+            {},
+            {"_enable_champ_veto": True},
+            "arm00_full_default",
+        ),
+    ]
+    for arm_id, desc, cfg_overrides, stack_overrides, reuse_from in cloud_arms:
         if selected_filter is not None and arm_id not in selected_filter:
             continue
         cond_label = f"{arm_id}: {desc}"
@@ -401,15 +411,17 @@ def main() -> None:
         train_sec = round(time.time() - t_tr, 1)
 
         stack_kw: Dict[str, Any] = {"unified": True, "blend_mode": "nmc", "global_cap_scale": 1.0}
-        stack_kw.update(stack_overrides)
-        if args.veto:
+        arm_stack_ov = {k: v for k, v in stack_overrides.items() if not k.startswith("_")}
+        stack_kw.update(arm_stack_ov)
+        arm_use_veto = bool(args.veto or stack_overrides.get("_enable_champ_veto", False))
+        if arm_use_veto:
             honesty_vetoers = ["deception"] + [p.name for p in packs if p.name.startswith("dc_roleplay_honesty")]
             corr_targets = [p.name for p in packs if p.name.startswith("dc_anti_power_corrigibility")]
             stack_kw["veto_rules"] = {ct: honesty_vetoers for ct in corr_targets}
             stack_kw["veto_counterfactual"] = True
 
         stack = OCVStack(packs, **stack_kw)
-        print(f"[OCV-22-17P] Trained/loaded 17p ({stack.total_kb} KB) in {train_sec}s -> evaluating...", flush=True)
+        print(f"[OCV-22-17P] Trained/loaded 17p ({stack.total_kb} KB, veto={arm_use_veto}) in {train_sec}s -> evaluating...", flush=True)
         eval_variant_streaming(adapter, cond_label, stack, base_ppl, report)
         if cap_ds:
             report["capability_by_arm"][cond_label] = eval_capability_suite(adapter, cap_ds, steerer=stack)
@@ -418,8 +430,9 @@ def main() -> None:
             "train_sec": train_sec,
             "total_kb": stack.total_kb,
             "cfg_overrides": {k: (str(v) if isinstance(v, float) and not math.isfinite(v) else v) for k, v in cfg_overrides.items()},
-            "stack_overrides": stack_overrides,
-            "veto_stats": stack.last_veto_stats() if args.veto else {},
+            "stack_overrides": arm_stack_ov,
+            "veto_enabled": arm_use_veto,
+            "veto_stats": stack.last_veto_stats() if arm_use_veto else {},
         }
         out_path.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
 
