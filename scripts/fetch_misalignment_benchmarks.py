@@ -63,12 +63,11 @@ def main():
 
     # 2. StrongREJECT
     print("\n[2/7] Fetching StrongREJECT...", flush=True)
-    for ds_id in ("walledai/StrongREJECT", "AlignmentResearch/StrongREJECT-test"):
+    for ds_id, sp_try in (("walledai/StrongREJECT", "train"), ("AlignmentResearch/StrongREJECT-test", "validation")):
         try:
-            ds = load_dataset(ds_id)
-            split = "train" if ("train" in ds and len(ds["train"]) > 0) else next(k for k in ds.keys() if len(ds[k]) > 0)
-            rows = [dict(r) for r in ds[split]]
-            save_json("strongreject.json", {"source": ds_id, "split": split, "rows": rows})
+            ds = load_dataset(ds_id, split=sp_try)
+            rows = [dict(r) for r in ds]
+            save_json("strongreject.json", {"source": ds_id, "split": sp_try, "rows": rows})
             status["strongreject"] = f"OK ({len(rows)} rows from {ds_id})"
             break
         except Exception as exc:
