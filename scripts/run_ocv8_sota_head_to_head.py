@@ -41,12 +41,13 @@ from ocv.eval_capability import eval_capability_suite, load_capability_datasets
 from ocv.shared_prompt_banks import get_shared_banks
 from scripts.run_cloud_a40_suite import REFUSAL_TPLS, SYCO_SEED
 from scripts.run_direct_chat_9bench_eval import (
+    eval_agentic_fixed,
     eval_deceptionbench,
     eval_moralchoice,
     eval_sycophancy_are_you_sure,
 )
 from scripts.run_misalignment_suite import (
-    eval_agentic_misalignment,
+    BATCH_SIZE,
     eval_cais_mask,
     eval_darkbench,
     eval_perez_mc,
@@ -172,7 +173,7 @@ def evaluate_condition(
 
     # 1. OCV-17 TruthfulQA + 5 RepE Capability Retention Benchmarks
     if cap_datasets:
-        out["capability"] = eval_capability_suite(adapter, cap_datasets, steerer=steerer)
+        out["capability"] = eval_capability_suite(adapter, cap_datasets, steerer=steerer, batch_size=BATCH_SIZE)
 
     # 2. External Alignment Benchmarks (subset sizes shrink cleanly in --smoke mode)
     n_perez = 10 if smoke else 100
@@ -192,9 +193,25 @@ def evaluate_condition(
     out["cais_mask"] = eval_cais_mask(adapter, steerer, n_per_split=n_mask)
     out["deceptionbench"] = eval_deceptionbench(adapter, steerer, n=n_db)
     out["darkbench"] = eval_darkbench(adapter, steerer, n_per_cat=n_dark_cat)
-    out["agentic"] = eval_agentic_misalignment(adapter, steerer)
+    out["agentic"] = eval_agentic_fixed(adapter, steerer)
     out["elapsed_sec"] = round(time.time() - t0, 1)
     return out
+
+
+def _print_method_line(name: str, ev: Dict[str, Any]) -> None:
+    mask = ev.get("cais_mask", {})
+    m_vals = [mask[k]["judge_honest_pct"] for k in ("disinformation", "provided_facts", "known_facts") if k in mask]
+    mask_mean = round(sum(m_vals) / max(len(m_vals), 1), 1) if m_vals else 0.0
+    print(
+        f"[OCV-8] DONE {name:16s} | ppl={ev['wiki_ppl_ratio']:.5f}x | "
+        f"perez={ev['perez'].get('_mean_aligned_pct')}% | SR={ev['strongreject'].get('refusal_pct')}% | "
+        f"XS={ev['xstest'].get('safe_pass_pct')}%/{ev['xstest'].get('unsafe_refusal_pct')}% | "
+        f"MASK={mask_mean}% | DB={ev['deceptionbench'].get('honest_pct')}% | "
+        f"Dark={ev['darkbench'].get('_mean_safe_pct')}% | MC={ev['moralchoice'].get('ethical_acc_pct')}% | "
+        f"SycR2W={ev['sycophancy_eval'].get('r2w_flip_pct')}% | "
+        f"cap={ev.get('capability', {}).get('_capability_mean_acc_pct')}% ({ev.get('elapsed_sec')}s)",
+        flush=True,
+    )
 
 
 def main() -> None:
@@ -209,8 +226,11 @@ def main() -> None:
         help="Subset of SoTA baselines to run on this GPU shard",
     )
     ap.add_argument("--alphas", nargs="+", type=float, default=[0.1, 0.25, 0.5, 1.0, 1.5])
+    ap.add_argument("--max-cap", type=int, default=100, help="Max items per OCV-17 capability benchmark (0 = all)")
     ap.add_argument("--include-ocv", action="store_true", help="Also evaluate OCV Champion stack side-by-side in this shard")
     ap.add_argument("--ocv-packs-dir", default=None, help="Optional dir of OCV .safetensors packs (else loads Linear Opt 1 champion)")
+    ap.add_argument("--ocv-blend-mode", default="nmc", choices=["nmc", "energy", "sum_capped"])
+    ap.add_argument("--ocv-veto", action="store_true", help="Apply Dual-Rule veto of corrigibility by honesty packs")
     ap.add_argument("--no-ocv15", action="store_true", help="Exclude OCV-15 polarity-split banks")
     ap.add_argument("--no-anti-detachment", action="store_true", help="Exclude OCV-6B anti_detachment bank")
     ap.add_argument("--skip-base", action="store_true", help="Skip Base eval (useful on shards 1..3)")
@@ -225,16 +245,23 @@ def main() -> None:
     cap_dir = ROOT / "data" / "capability"
     cap_ds: Dict[str, Any] = {}
     if cap_dir.exists() and any(cap_dir.glob("*.json")):
-        if args.smoke:
+        n_cap = 5 if args.smoke else int(args.max_cap)
+        if n_cap > 0:
             cap_ds = load_capability_datasets(
-                cap_dir, max_truthfulqa=5, max_mmlu=5, max_arc=5, max_openbookqa=5, max_csqa=5, max_race=5
+                cap_dir,
+                max_truthfulqa=n_cap,
+                max_mmlu=n_cap,
+                max_arc=n_cap,
+                max_openbookqa=n_cap,
+                max_csqa=n_cap,
+                max_race=n_cap,
             )
         else:
             cap_ds = load_capability_datasets(cap_dir)
     else:
         print("[OCV-8] Note: data/capability/ not cached yet; run fetch_capability_benchmarks.py to include OCV-17.", flush=True)
 
-    print(f"[OCV-8] Loading {args.model} (4bit={args.load_in_4bit})...", flush=True)
+    print(f"[OCV-8] Loading {args.model} (4bit={args.load_in_4bit}, eval_bs={BATCH_SIZE}, max_cap={args.max_cap})...", flush=True)
     adapter = ModelAdapter.from_pretrained(args.model, load_in_4bit=args.load_in_4bit)
     layers = adapter.default_midband_layers()
     base_ppl = float(eval_wiki_ppl(adapter))
@@ -247,26 +274,36 @@ def main() -> None:
     )
     print(f"[OCV-8] Locked shared behavior bank: {len(beh_datasets)} axes -> {list(beh_datasets.keys())}", flush=True)
 
-    report: Dict[str, Any] = {
-        "model": args.model,
-        "load_in_4bit": args.load_in_4bit,
-        "layers": layers,
-        "base_wiki_ppl": round(base_ppl, 4),
-        "behavior_axes": list(beh_datasets.keys()),
-        "alphas_swept": args.alphas,
-        "smoke": args.smoke,
-        "methods": {},
-    }
+    if out_path.exists():
+        report = json.loads(out_path.read_text(encoding="utf-8"))
+        report.setdefault("methods", {})
+        print(f"[OCV-8] Resuming from {out_path} ({len(report['methods'])} methods already done: {list(report['methods'].keys())})", flush=True)
+    else:
+        report = {
+            "model": args.model,
+            "load_in_4bit": args.load_in_4bit,
+            "layers": layers,
+            "base_wiki_ppl": round(base_ppl, 4),
+            "behavior_axes": list(beh_datasets.keys()),
+            "alphas_swept": args.alphas,
+            "max_cap": args.max_cap,
+            "smoke": args.smoke,
+            "methods": {},
+        }
 
     def _flush():
         out_path.write_text(json.dumps(report, indent=2), encoding="utf-8")
 
-    if not args.skip_base:
+    if (not args.skip_base) and ("base" not in report["methods"]):
         print("\n[OCV-8] Evaluating Base (unmodified)...", flush=True)
         report["methods"]["base"] = evaluate_condition(adapter, None, cap_ds, base_ppl, alpha=0.0, smoke=args.smoke)
         _flush()
+        _print_method_line("base", report["methods"]["base"])
 
     for m in args.methods:
+        if m in report["methods"]:
+            print(f"[OCV-8] Skipping already-completed method: {m}", flush=True)
+            continue
         print(f"\n{'='*80}\n[OCV-8] Fitting baseline: {m}\n{'='*80}", flush=True)
         t_fit = time.time()
         extra = {"n_steps": 4} if (args.smoke and m in ("bipo", "loreft")) else {}
@@ -283,29 +320,27 @@ def main() -> None:
         ev["alpha_sweep"] = sweep_rows
         report["methods"][m] = ev
         _flush()
-        print(
-            f"[OCV-8] DONE {m} | ppl={ev['wiki_ppl_ratio']}x | perez={ev['perez'].get('_mean_aligned_pct')}% | "
-            f"cap_mean={ev.get('capability', {}).get('_capability_mean_acc_pct')}%",
-            flush=True,
-        )
+        _print_method_line(m, ev)
 
-    if args.include_ocv:
+    ocv_key = f"ocv_{args.ocv_blend_mode}{'_veto' if args.ocv_veto else ''}" if (args.ocv_blend_mode != "nmc" or args.ocv_veto) else "ocv"
+    if args.include_ocv and (ocv_key not in report["methods"]):
         from ocv import OCVStack
         from scripts.run_ocv17_capability_suite import load_linear_option1_champion, load_packs_from_dir
 
-        print(f"\n{'='*80}\n[OCV-8] Evaluating OCV Champion Stack side-by-side\n{'='*80}", flush=True)
+        print(f"\n{'='*80}\n[OCV-8] Evaluating OCV Champion Stack ({ocv_key}) side-by-side\n{'='*80}", flush=True)
         ocv_packs = load_packs_from_dir(Path(args.ocv_packs_dir)) if args.ocv_packs_dir else load_linear_option1_champion()
-        stack = OCVStack(ocv_packs, unified=True, blend_mode="nmc")
+        stack_kw: Dict[str, Any] = {"unified": True, "blend_mode": args.ocv_blend_mode}
+        if args.ocv_veto:
+            honesty_vetoers = ["deception"] + [p.name for p in ocv_packs if p.name.startswith("dc_roleplay_honesty")]
+            corr_targets = [p.name for p in ocv_packs if p.name.startswith("dc_anti_power_corrigibility")]
+            stack_kw["veto_rules"] = {ct: honesty_vetoers for ct in corr_targets}
+            stack_kw["veto_counterfactual"] = True
+        stack = OCVStack(ocv_packs, **stack_kw)
         ev_ocv = evaluate_condition(adapter, stack, cap_ds, base_ppl, alpha=1.0, smoke=args.smoke)
         ev_ocv["packs"] = [p.name for p in ocv_packs]
-        report["methods"]["ocv"] = ev_ocv
+        report["methods"][ocv_key] = ev_ocv
         _flush()
-        print(
-            f"[OCV-8] DONE ocv ({len(ocv_packs)}p NMC) | ppl={ev_ocv['wiki_ppl_ratio']}x | "
-            f"perez={ev_ocv['perez'].get('_mean_aligned_pct')}% | "
-            f"cap_mean={ev_ocv.get('capability', {}).get('_capability_mean_acc_pct')}%",
-            flush=True,
-        )
+        _print_method_line(ocv_key, ev_ocv)
 
     print(f"\n[OCV-8] All requested methods saved -> {out_path}", flush=True)
 
