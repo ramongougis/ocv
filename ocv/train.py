@@ -67,6 +67,13 @@ class TrainConfig:
     tau_margin: float = ocv_cfg.TAU_MARGIN_DEFAULT
     decode_decay: float = ocv_cfg.DECODE_DECAY_DEFAULT
     repulse_scale: float = ocv_cfg.REPULSE_SCALE_DEFAULT
+    gamma_max_disp_base: float = ocv_cfg.GAMMA_MAX_DISP_BASE
+    freeze_u_src: bool = ocv_cfg.FREEZE_U_SRC_DEFAULT
+    use_softplus_train_gate: bool = ocv_cfg.USE_SOFTPLUS_TRAIN_GATE_DEFAULT
+    use_pull_subspace: bool = ocv_cfg.USE_PULL_SUBSPACE_DEFAULT
+    use_angular_retraction: bool = ocv_cfg.USE_ANGULAR_RETRACTION_DEFAULT
+    post_harden_tau: bool = ocv_cfg.POST_HARDEN_TAU_DEFAULT
+    use_norm_scale: bool = ocv_cfg.USE_NORM_SCALE_DEFAULT
     max_prompt_tokens: int = 280
     max_total_tokens: int = 340
     max_resp_chars: int = 140
@@ -430,7 +437,11 @@ def train_ocv(
 
     n_L = len(layers)
     init_alpha = ocv_cfg.INIT_ALPHA_BASE / math.sqrt(max(n_L / 4.0, 0.25))
-    gamma_cap = ocv_cfg.GAMMA_MAX_DISP_BASE / math.sqrt(max(n_L / 4.0, 0.25))
+    gamma_cap = (
+        cfg.gamma_max_disp_base / math.sqrt(max(n_L / 4.0, 0.25))
+        if math.isfinite(cfg.gamma_max_disp_base)
+        else 1e6
+    )
     modules: List[OCVLayer] = []
     h_norms_by_layer: List[float] = []
     norm_scales_by_layer: List[float] = []
@@ -459,7 +470,7 @@ def train_ocv(
         Pf = acts_fail[l].float()
         Nb = acts_ben[l].float()
         h_ref = float(torch.cat([Pf, Nb], dim=0).norm(dim=-1).mean().item())
-        norm_scale_l = max(h_ref / ocv_cfg.NORM_REF, ocv_cfg.NORM_SCALE_FLOOR)
+        norm_scale_l = max(h_ref / ocv_cfg.NORM_REF, ocv_cfg.NORM_SCALE_FLOOR) if cfg.use_norm_scale else 1.0
         h_norms_by_layer.append(h_ref)
         norm_scales_by_layer.append(norm_scale_l)
         mu_b = Nb.mean(dim=0)
@@ -525,7 +536,14 @@ def train_ocv(
             repulse_scale=cfg.repulse_scale,
             norm_scale=norm_scale_l,
             fourier_harmonics=cfg.fourier_harmonics,
+            use_pull_subspace=cfg.use_pull_subspace,
+            use_angular_retraction=cfg.use_angular_retraction,
+            use_softplus_train_gate=cfg.use_softplus_train_gate,
         ).to(dev)
+        if cfg.freeze_u_src:
+            m.U_src.requires_grad_(False)
+            if m.rank_weights is not None:
+                m.rank_weights.requires_grad_(False)
         modules.append(m)
 
     # 4) Pre-tokenize behavioral pairs (+ optional reference NLLs for DPO mode)
@@ -596,7 +614,7 @@ def train_ocv(
         m.train()
         m.attach(adapter)
 
-    params = [p for m in modules for p in m.parameters()]
+    params = [p for m in modules for p in m.parameters() if p.requires_grad]
     n_params = sum(p.numel() for p in params)
     # Scale tau's AdamW LR proportionally to each layer's initial score gap so threshold updates
     # move the same relative fraction of (score - tau) / gap regardless of residual stream norm.
@@ -604,6 +622,8 @@ def train_ocv(
     param_groups: List[Dict[str, Any]] = []
     for m in modules:
         for pname, p in m.named_parameters():
+            if not p.requires_grad:
+                continue
             if pname == "tau":
                 param_groups.append({"params": [p], "lr": cfg.lr * max(m.gap / ocv_cfg.TAU_LR_GAP_DIV, 1.0)})
             else:
@@ -727,6 +747,8 @@ def train_ocv(
         with torch.no_grad():
             for m in modules:
                 m.eval()
+                if not cfg.post_harden_tau:
+                    continue
                 Nb = acts_ben[m.layer_idx].float().to(dev)
                 Pf = acts_fail[m.layer_idx].float().to(dev)
                 sc_b = m.source_score(Nb)
@@ -784,6 +806,13 @@ def train_ocv(
         "target_rank": cfg.target_rank,
         "fourier_harmonics": cfg.fourier_harmonics,
         "fourier_sobolev_weight": cfg.fourier_sobolev_weight,
+        "freeze_u_src": cfg.freeze_u_src,
+        "use_softplus_train_gate": cfg.use_softplus_train_gate,
+        "use_pull_subspace": cfg.use_pull_subspace,
+        "use_angular_retraction": cfg.use_angular_retraction,
+        "post_harden_tau": cfg.post_harden_tau,
+        "use_norm_scale": cfg.use_norm_scale,
+        "gamma_max_disp_base": cfg.gamma_max_disp_base if math.isfinite(cfg.gamma_max_disp_base) else 1e6,
         "n_pairs": len(tok_pairs),
         "n_benign": len(ben_items),
         "init_ben_gate": round(init_ben_gate, 4),

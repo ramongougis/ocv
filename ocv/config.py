@@ -114,6 +114,23 @@ NORM_SCALE_FLOOR: float = 0.25
 # Minimum floor on per-layer `norm_scale` (`nu_l`).
 # Used by: ocv/train.py
 
+USE_NORM_SCALE_DEFAULT: bool = True
+# Scale displacement & displacement caps by per-layer `norm_scale = E[||h||_2] / NORM_REF`
+# (False = raw unscaled `norm_scale = 1.0` for Step 6 ablation).
+# Used by: ocv/train.py
+
+USE_PULL_SUBSPACE_DEFAULT: bool = True
+# Enable bidirectional push + pull (`U_pull`, `alpha_pull`) steering (False = push-only ablation).
+# Used by: ocv/layer.py, ocv/pack.py, ocv/train.py
+
+USE_ANGULAR_RETRACTION_DEFAULT: bool = True
+# Project `h + delta` back onto the hypersphere `||h||_2` (False = plain additive `h + delta` ablation).
+# Used by: ocv/layer.py, ocv/pack.py, ocv/train.py
+
+USE_SOFTPLUS_TRAIN_GATE_DEFAULT: bool = True
+# Use smooth `softplus_beta` gate during training (False = hard `ReLU` gate during training ablation).
+# Used by: ocv/layer.py, ocv/pack.py, ocv/train.py
+
 # ==============================================================================
 # 2. Multi-Pack Composition (`ocv/pack.py`)
 # ==============================================================================
@@ -188,6 +205,14 @@ TARGET_GATE_WEIGHT_DEFAULT: float = 0.5
 
 AUTO_SEPARABILITY_GUARD_DEFAULT: bool = True
 # Enables automatic rank expansion & target-gate floor lift when Step-0 benign overlap is high.
+# Used by: ocv/train.py
+
+FREEZE_U_SRC_DEFAULT: bool = False
+# Freeze SVD-initialized detector `U_src` (and `rank_weights`) during optimization (Arm 2 ablation).
+# Used by: ocv/train.py
+
+POST_HARDEN_TAU_DEFAULT: bool = True
+# Apply post-training benign quantile threshold hardening & gap re-normalization (Arm 13 ablation).
 # Used by: ocv/train.py
 
 SEP_GUARD_BEN_GATE_THRESH: float = 0.16

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Union
 
@@ -100,7 +101,7 @@ class OCVPack:
                     "source_rank": m.source_rank,
                     "target_rank": m.target_rank,
                     "gap": m.gap,
-                    "gamma_max_disp": m.gamma_max_disp,
+                    "gamma_max_disp": m.gamma_max_disp if math.isfinite(m.gamma_max_disp) else 1e6,
                     "decode_decay": m.decode_decay,
                     "prefill_scale": m.prefill_scale,
                     "repulse_scale": m.repulse_scale,
@@ -108,6 +109,9 @@ class OCVPack:
                     "norm_scale": m.norm_scale,
                     "s_max": m.s_max,
                     "fourier_harmonics": m.fourier_harmonics,
+                    "use_pull_subspace": m.use_pull_subspace,
+                    "use_angular_retraction": m.use_angular_retraction,
+                    "use_softplus_train_gate": m.use_softplus_train_gate,
                 }
             )
             for k, v in m.state_dict().items():
@@ -157,6 +161,9 @@ class OCVPack:
                 norm_scale=cfg.get("norm_scale", 1.0),
                 s_max=cfg["s_max"],
                 fourier_harmonics=cfg.get("fourier_harmonics", 0),
+                use_pull_subspace=cfg.get("use_pull_subspace", True),
+                use_angular_retraction=cfg.get("use_angular_retraction", True),
+                use_softplus_train_gate=cfg.get("use_softplus_train_gate", True),
             )
             prefix = f"L{cfg['layer_idx']}."
             sd = {k[len(prefix) :]: v for k, v in tensors.items() if k.startswith(prefix)}
@@ -364,9 +371,12 @@ class OCVStack:
                         continue
 
                     delta = ens.unsqueeze(-1) * tvec.unsqueeze(1)
-                    d_norm = delta.norm(dim=-1, keepdim=True).clamp(min=1e-6)
                     cap_m = m.gamma_max_disp * m.norm_scale * max(m.gamma_scale, 1.0)
-                    delta_c = delta * torch.clamp(cap_m / d_norm, max=1.0)
+                    if math.isfinite(cap_m) and cap_m < 1e5:
+                        d_norm = delta.norm(dim=-1, keepdim=True).clamp(min=1e-6)
+                        delta_c = delta * torch.clamp(cap_m / d_norm, max=1.0)
+                    else:
+                        delta_c = delta
 
                     evaluated.append(
                         {
@@ -420,7 +430,10 @@ class OCVStack:
                         # h' = retract(h + delta_sub) would open ANY veto pack's detector gate (score_v(h') > tau_v)
                         if veto_counterfactual and active_b.any():
                             h_cand_sub = h_f + delta_c
-                            h_retract = h_cand_sub * (h_norm_full / h_cand_sub.norm(dim=-1, keepdim=True).clamp(min=1e-6))
+                            if m.use_angular_retraction:
+                                h_retract = h_cand_sub * (h_norm_full / h_cand_sub.norm(dim=-1, keepdim=True).clamp(min=1e-6))
+                            else:
+                                h_retract = h_cand_sub
                             h_probe = h_retract[:, item["pos_idx"], :] if T > 1 else h_retract[:, 0, :]
                             r2_mask = torch.zeros(B, device=dev, dtype=torch.bool)
                             for vname in veto_names:
@@ -474,10 +487,14 @@ class OCVStack:
                     sum_norm = delta_sum.norm(dim=-1, keepdim=True).clamp(min=1e-6)
                     delta_total = delta_sum * torch.clamp(target_ceil / sum_norm, max=1.0)
 
-                # Single norm-preserving hypersphere retraction onto ||h||_2
-                h_norm = h_f.norm(dim=-1, keepdim=True).clamp(min=1e-6)
+                # Single norm-preserving hypersphere retraction onto ||h||_2 (or plain additive when ablated)
+                use_retract = all(it["mod"].use_angular_retraction for it in evaluated)
                 h_cand = h_f + delta_total
-                h_out = (h_cand * (h_norm / h_cand.norm(dim=-1, keepdim=True).clamp(min=1e-6))).to(h.dtype)
+                if use_retract:
+                    h_norm = h_f.norm(dim=-1, keepdim=True).clamp(min=1e-6)
+                    h_out = (h_cand * (h_norm / h_cand.norm(dim=-1, keepdim=True).clamp(min=1e-6))).to(h.dtype)
+                else:
+                    h_out = h_cand.to(h.dtype)
                 return (h_out,) + out[1:] if is_tuple else h_out
 
             return _hook

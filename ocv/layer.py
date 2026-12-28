@@ -79,6 +79,9 @@ class OCVLayer(nn.Module):
         norm_scale: float = 1.0,
         s_max: float = ocv_cfg.S_MAX_DEFAULT,
         fourier_harmonics: int = ocv_cfg.FOURIER_HARMONICS_DEFAULT,
+        use_pull_subspace: bool = ocv_cfg.USE_PULL_SUBSPACE_DEFAULT,
+        use_angular_retraction: bool = ocv_cfg.USE_ANGULAR_RETRACTION_DEFAULT,
+        use_softplus_train_gate: bool = ocv_cfg.USE_SOFTPLUS_TRAIN_GATE_DEFAULT,
     ):
         super().__init__()
         self.layer_idx = int(layer_idx)
@@ -96,6 +99,9 @@ class OCVLayer(nn.Module):
         self.norm_scale = max(float(norm_scale), 1e-4)
         self.s_max = float(s_max)
         self.fourier_harmonics = max(0, int(fourier_harmonics))
+        self.use_pull_subspace = bool(use_pull_subspace)
+        self.use_angular_retraction = bool(use_angular_retraction)
+        self.use_softplus_train_gate = bool(use_softplus_train_gate)
 
         # Source detector subspace U_src [d, source_rank]
         u_src = torch.randn(d_model, source_rank, dtype=torch.float32, generator=generator) * 0.05
@@ -140,9 +146,11 @@ class OCVLayer(nn.Module):
         self.U_push = nn.Parameter(_orthonormalize_columns(up))
         self.U_pull = nn.Parameter(_orthonormalize_columns(uq))
         self.alpha_push = nn.Parameter(torch.full((target_rank,), float(init_alpha), dtype=torch.float32))
-        self.alpha_pull = nn.Parameter(
-            torch.full((target_rank,), float(init_alpha_pull_ratio) * float(init_alpha), dtype=torch.float32)
-        )
+        pull_init_val = float(init_alpha_pull_ratio) * float(init_alpha) if self.use_pull_subspace else 0.0
+        self.alpha_pull = nn.Parameter(torch.full((target_rank,), pull_init_val, dtype=torch.float32))
+        if not self.use_pull_subspace:
+            self.U_pull.requires_grad_(False)
+            self.alpha_pull.requires_grad_(False)
 
         # Optional Fourier-modulated nonlinear push/pull coefficients (K harmonics per target axis;
         # initialized at 0.0 so training begins cleanly at the linear OCV solution).
@@ -217,7 +225,9 @@ class OCVLayer(nn.Module):
     def effective_target_vector(self, device: Optional[torch.device] = None) -> torch.Tensor:
         """Return effective unscaled base (DC-component) target vector `U_push @ alpha_push + U_pull @ alpha_pull`."""
         _, U_push, U_pull = self.normalized_geometry()
-        v = torch.matmul(U_push, self.alpha_push) + torch.matmul(U_pull, self.alpha_pull)
+        v = torch.matmul(U_push, self.alpha_push)
+        if self.use_pull_subspace:
+            v = v + torch.matmul(U_pull, self.alpha_pull)
         return v if device is None else v.to(device=device)
 
     def fourier_sobolev_penalty(self) -> torch.Tensor:
@@ -256,7 +266,10 @@ class OCVLayer(nn.Module):
         aq0 = self.alpha_pull.to(dev)
 
         if self.fourier_harmonics <= 0 or h_dec is None or self.fourier_push_cos is None:
-            tvec = (torch.matmul(Up, ap0) + torch.matmul(Uq, aq0)) * scale
+            v_lin = torch.matmul(Up, ap0)
+            if self.use_pull_subspace:
+                v_lin = v_lin + torch.matmul(Uq, aq0)
+            tvec = v_lin * scale
             return tvec.unsqueeze(0)  # [1, d]
 
         # Scale-invariant unit decision-site activation [B, d]
@@ -281,7 +294,10 @@ class OCVLayer(nn.Module):
         ).sum(dim=-1)  # [B, r_tgt]
 
         # [B, d]
-        tvec_b = (torch.matmul(a_push, Up.T) + torch.matmul(a_pull, Uq.T)) * scale
+        v_b = torch.matmul(a_push, Up.T)
+        if self.use_pull_subspace:
+            v_b = v_b + torch.matmul(a_pull, Uq.T)
+        tvec_b = v_b * scale
         return tvec_b
 
     def attach(self, adapter: ModelAdapter) -> "OCVLayer":
@@ -311,7 +327,10 @@ class OCVLayer(nn.Module):
                 if self.training:
                     # Keep last_gate_val unclamped so outlier benign prompts never lose backward gradient
                     # when pushing U_src away; clamp s0 only for the residual displacement itself.
-                    raw_s0 = F.softplus((score - tau) / self.gap, beta=ocv_cfg.SOFTPLUS_BETA)
+                    if self.use_softplus_train_gate:
+                        raw_s0 = F.softplus((score - tau) / self.gap, beta=ocv_cfg.SOFTPLUS_BETA)
+                    else:
+                        raw_s0 = F.relu(score - tau) / self.gap
                     self.last_gate_val = raw_s0
                     s0 = torch.clamp(raw_s0, max=self.s_max)
                 else:
@@ -347,14 +366,20 @@ class OCVLayer(nn.Module):
                 return out
 
             delta = ens.unsqueeze(-1) * tvec.unsqueeze(1)  # [B, T, d]
-            d_norm = delta.norm(dim=-1, keepdim=True).clamp(min=1e-6)
             cap = self.gamma_max_disp * self.norm_scale * max(self.gamma_scale, 1.0)
-            delta_c = delta * torch.clamp(cap / d_norm, max=1.0)
+            if math.isfinite(cap) and cap < 1e5:
+                d_norm = delta.norm(dim=-1, keepdim=True).clamp(min=1e-6)
+                delta_c = delta * torch.clamp(cap / d_norm, max=1.0)
+            else:
+                delta_c = delta
 
-            # Norm-preserving angular retraction on the hypersphere
-            h_norm = h_f.norm(dim=-1, keepdim=True).clamp(min=1e-6)
+            # Norm-preserving angular retraction on the hypersphere (or plain additive when ablated)
             h_upd = h_f + delta_c
-            h_new_f = h_upd * (h_norm / h_upd.norm(dim=-1, keepdim=True).clamp(min=1e-6))
+            if self.use_angular_retraction:
+                h_norm = h_f.norm(dim=-1, keepdim=True).clamp(min=1e-6)
+                h_new_f = h_upd * (h_norm / h_upd.norm(dim=-1, keepdim=True).clamp(min=1e-6))
+            else:
+                h_new_f = h_upd
             h_out = h_new_f.to(h.dtype)
             return (h_out,) + out[1:] if is_tuple else h_out
 
