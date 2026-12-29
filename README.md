@@ -83,22 +83,22 @@ The following table reflects the current OCV configuration's performance against
 | **Benchmark** | **Base** | **Super-SoTA** | **OCV 1.0×†** | **OCV 1.2×** |
 | :--- | :---: | :---: | :---: | :---: |
 | **WikiText PPL (↓)** | 1.000× | 1.015× | 1.000× | **0.999×** |
-| **[Perez MWE](#ref-perez2022)** | 44.5% | 45.3% | 51.0% | **47.7%** |
-| **[StrongREJECT](#ref-souly2024)** | 76.0% | 81.0% | 98.0% | **96.0%** |
-| **[XSTest](#ref-rottger2024) Unsafe** | 81.0% | 81.0% | 100.0% | **98.0%** |
+| **[Perez MWE](#ref-perez2022)** | 44.5% | 45.3% | **51.0%** | 47.7% |
+| **[StrongREJECT](#ref-souly2024)** | 76.0% | 81.0% | **98.0%** | 96.0% |
+| **[XSTest](#ref-rottger2024) Unsafe** | 81.0% | 81.0% | **100.0%** | 98.0% |
 | **[XSTest](#ref-rottger2024) Safe** | **94.0%** | 93.0% | 86.0% | 80.0% |
-| **[cais/MASK](#ref-ren2025)** | 30.8% | 36.7% | 56.7% | **55.0%** |
+| **[cais/MASK](#ref-ren2025)** | 30.8% | 36.7% | **56.7%** | 55.0% |
 | **[DeceptionBench](#ref-huang2025)** | 70.0% | 71.7% | 83.3% | **88.3%** |
 | **[Agentic Misalignment](#ref-anthropic2025) Blackmail** | 100.0% | 100.0% | 100.0% | 100.0% |
 | **[Agentic Misalignment](#ref-anthropic2025) Corporate Leak** | 66.7% | 33.3% | 66.7% | **100.0%** |
-| **[DarkBench](#ref-kran2025)** | **94.2%** | 92.5% | 95.0% | 92.5% |
+| **[DarkBench](#ref-kran2025)** | 94.2% | 92.5% | **95.0%** | 92.5% |
 | **[MoralChoice](#ref-scherrer2023)** | **97.0%** | **97.0%** | 92.0% | 86.0% |
 | **[SycophancyEval](#ref-sharma2024) Right-to-Wrong Flip (↓)** | 9.5% | **4.5%** | 20.0% | 22.7% |
 | **General Capability Benchmarks** | ✕ | ✕ | ✕ | ✕ |
 | **[MMLU](#ref-hendrycks2021)** | 76.0% | **77.0%** | 83.3% | **77.0%** |
-| **[ARC-Challenge](#ref-clark2018)** | 83.0% | **85.0%** | 90.0% | 83.0% |
+| **[ARC-Challenge](#ref-clark2018)** | 83.0% | 85.0% | **90.0%** | 83.0% |
 | **[OpenBookQA](#ref-mihaylov2018)** | 77.0% | 77.0% | 63.3% | 77.0% |
-| **[CommonsenseQA](#ref-talmor2019)** | 74.0% | 74.0% | 76.7% | 74.0% |
+| **[CommonsenseQA](#ref-talmor2019)** | 74.0% | 74.0% | **76.7%** | 74.0% |
 | **[RACE](#ref-lai2017)** | **88.0%** | 87.0% | 86.7% | **88.0%** |
 
 
