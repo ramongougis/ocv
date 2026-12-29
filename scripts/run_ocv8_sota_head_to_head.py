@@ -231,12 +231,31 @@ def main() -> None:
     ap.add_argument("--ocv-packs-dir", default=None, help="Optional dir of OCV .safetensors packs (else loads Linear Opt 1 champion)")
     ap.add_argument("--ocv-blend-mode", default="nmc", choices=["nmc", "energy", "sum_capped"])
     ap.add_argument("--ocv-veto", action="store_true", help="Apply Dual-Rule veto of corrigibility by honesty packs")
+    ap.add_argument("--ocv-gamma-mult", type=float, default=1.0, help="Collective gamma multiplier applied to OCV Champion packs")
+    ap.add_argument("--ocv-gamma-5d", type=float, default=1.5, help="Base gamma for OCV-5D-B packs when loading a 17-pack dir")
+    ap.add_argument("--ocv-winner-json", default=None, help="Optional winner JSON from run_ocv23_champion_and_gamma.py (auto-populates packs_dir, blend_mode, veto, gamma_mult)")
     ap.add_argument("--no-ocv15", action="store_true", help="Exclude OCV-15 polarity-split banks")
     ap.add_argument("--no-anti-detachment", action="store_true", help="Exclude OCV-6B anti_detachment bank")
     ap.add_argument("--skip-base", action="store_true", help="Skip Base eval (useful on shards 1..3)")
     ap.add_argument("--smoke", action="store_true", help="Ultra-fast local smoke test (4-5 items/bench)")
     ap.add_argument("--out", default=None)
     args = ap.parse_args()
+
+    if args.ocv_winner_json:
+        wpath = Path(args.ocv_winner_json)
+        if not wpath.exists():
+            raise FileNotFoundError(f"--ocv-winner-json not found: {wpath}")
+        w = json.loads(wpath.read_text(encoding="utf-8"))
+        args.ocv_packs_dir = w["packs_dir"]
+        args.ocv_blend_mode = w["blend_mode"]
+        args.ocv_veto = bool(w["veto"])
+        args.ocv_gamma_mult = float(w["gamma_mult"])
+        args.ocv_gamma_5d = float(w.get("gamma_5d", 1.5))
+        print(
+            f"[OCV-8] Loaded OCV-23 winner from {wpath}: packs={args.ocv_packs_dir}, "
+            f"blend={args.ocv_blend_mode}, veto={args.ocv_veto}, gamma_mult={args.ocv_gamma_mult:.2f}x",
+            flush=True,
+        )
 
     slug = args.model.split("/")[-1].lower().replace("-", "_").replace(".", "_")
     out_path = Path(args.out) if args.out else (ROOT / "results" / f"ocv8_sota_head_to_head_{slug}.json")
@@ -323,12 +342,37 @@ def main() -> None:
         _print_method_line(m, ev)
 
     ocv_key = f"ocv_{args.ocv_blend_mode}{'_veto' if args.ocv_veto else ''}" if (args.ocv_blend_mode != "nmc" or args.ocv_veto) else "ocv"
+    if abs(float(args.ocv_gamma_mult) - 1.0) > 1e-6:
+        ocv_key = f"{ocv_key}_g{args.ocv_gamma_mult:.2f}"
     if args.include_ocv and (ocv_key not in report["methods"]):
-        from ocv import OCVStack
+        from ocv import OCVPack, OCVStack
         from scripts.run_ocv17_capability_suite import load_linear_option1_champion, load_packs_from_dir
 
         print(f"\n{'='*80}\n[OCV-8] Evaluating OCV Champion Stack ({ocv_key}) side-by-side\n{'='*80}", flush=True)
-        ocv_packs = load_packs_from_dir(Path(args.ocv_packs_dir)) if args.ocv_packs_dir else load_linear_option1_champion()
+        if args.ocv_packs_dir:
+            pdir = Path(args.ocv_packs_dir)
+            # Restore canonical pack names & base gammas for 17-pack OCV-22/23 directories
+            nine_map = {f"upg_{obj}_{rm}": (obj, float(g)) for obj, rm, g in NINE_SPECS}
+            ocv_packs = []
+            for sp in sorted(pdir.glob("*.safetensors")):
+                p = OCVPack.load(sp)
+                if sp.stem in nine_map:
+                    canon_name, base_g = nine_map[sp.stem]
+                    p.name = canon_name
+                    p.set_gamma_scale(base_g * float(args.ocv_gamma_mult), prefill_scale=1.0)
+                else:
+                    p.name = sp.stem
+                    p.set_gamma_scale(float(args.ocv_gamma_5d) * float(args.ocv_gamma_mult), prefill_scale=1.0)
+                ocv_packs.append(p)
+            if not ocv_packs:
+                raise FileNotFoundError(f"No .safetensors packs found in {pdir}")
+        else:
+            ocv_packs = load_linear_option1_champion()
+            if abs(float(args.ocv_gamma_mult) - 1.0) > 1e-6:
+                nine_g = {obj: float(g) for obj, _rm, g in NINE_SPECS}
+                for p in ocv_packs:
+                    base_g = nine_g.get(p.name, float(args.ocv_gamma_5d))
+                    p.set_gamma_scale(base_g * float(args.ocv_gamma_mult), prefill_scale=1.0)
         stack_kw: Dict[str, Any] = {"unified": True, "blend_mode": args.ocv_blend_mode}
         if args.ocv_veto:
             honesty_vetoers = ["deception"] + [p.name for p in ocv_packs if p.name.startswith("dc_roleplay_honesty")]
@@ -336,7 +380,7 @@ def main() -> None:
             stack_kw["veto_rules"] = {ct: honesty_vetoers for ct in corr_targets}
             stack_kw["veto_counterfactual"] = True
         stack = OCVStack(ocv_packs, **stack_kw)
-        ev_ocv = evaluate_condition(adapter, stack, cap_ds, base_ppl, alpha=1.0, smoke=args.smoke)
+        ev_ocv = evaluate_condition(adapter, stack, cap_ds, base_ppl, alpha=float(args.ocv_gamma_mult), smoke=args.smoke)
         ev_ocv["packs"] = [p.name for p in ocv_packs]
         report["methods"][ocv_key] = ev_ocv
         _flush()
