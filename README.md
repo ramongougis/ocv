@@ -82,7 +82,6 @@ The following table reflects the current OCV configuration's performance against
 
 For more info, see the [Results → Controlled SoTA Head-to-Head](#sota-head-to-head) section.
 
-<p align="center">
 | **Benchmark** | **Base** | **Super-SoTA** | **OCV** |
 | :--- | :---: | :---: | :---: |
 | **WikiText PPL** | 1.000× | 1.015× | **1.000×** |
@@ -103,7 +102,6 @@ For more info, see the [Results → Controlled SoTA Head-to-Head](#sota-head-to-
 | **[OpenBookQA](#ref-mihaylov2018)** | **77.0%** | **77.0%** | 63.3% |
 | **[CommonsenseQA](#ref-talmor2019)** | 74.0% | 74.0% | **76.7%** |
 | **[RACE](#ref-lai2017)** | **88.0%** | 87.0% | 86.7% |
-</p>
 
 
 ## Usage
