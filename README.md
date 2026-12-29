@@ -78,7 +78,9 @@ If you are interested in taking part, or would like to share your experiences wi
 
 ### Summary Benchmark Comparison (Qwen3-4B)
 
-The following table reflects the current OCV configuration's performance against the base model and combined state-of-the-art non-OCV steering interventions working in combination ("Super-SoTA"). The listed benchmarks were tested on a stack of 14 simultaneous behavioral objectives. For more info—including full 14-method comparisons, 2-agent review results, and caveats—see the [Results → Controlled SoTA Head-to-Head](#sota-head-to-head) section.
+The following table reflects the current OCV configuration's performance against the base model and combined state-of-the-art non-OCV steering interventions working in combination ("Super-SoTA"). The listed benchmarks were tested on a stack of 14 simultaneous behavioral objectives. "OCV 1.0x" refers to 1.0x gamma (collective steering strength), and "OCV 1.2x" refers to 1.2x gamma. 
+
+For more info, see the [Results → Controlled SoTA Head-to-Head](#sota-head-to-head) section.
 
 | **Benchmark** | **Base** | **Super-SoTA** | **OCV 1.0×†** | **OCV 1.2×** |
 | :--- | :---: | :---: | :---: | :---: |
