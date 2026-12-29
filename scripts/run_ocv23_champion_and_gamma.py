@@ -150,7 +150,7 @@ def main() -> None:
     adapter = ModelAdapter.from_pretrained(args.model, load_in_4bit=args.load_in_4bit)
     layers = adapter.default_midband_layers()
     base_ppl = float(eval_wiki_ppl(adapter))
-    print(f"[OCV-23] Loaded ({adapter.num_layers}L, d={adapter.hidden_size}) | Band L{layers[0]}..L{layers[-1]} | Base PPL={base_ppl:.4f}", flush=True)
+    print(f"[OCV-23] Loaded ({adapter.num_layers}L, d={adapter.d_model}) | Band L{layers[0]}..L{layers[-1]} | Base PPL={base_ppl:.4f}", flush=True)
 
     ds_cache = build_or_load_cached_datasets(adapter, cache_path)
 
