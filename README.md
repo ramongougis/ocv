@@ -76,6 +76,25 @@ Several key areas to improve OCV further include the following:
 
 If you are interested in taking part, or would like to share your experiences with using OCV with the author, please contact me here: [ramon.gougis@gmail.com](mailto:ramon.gougis@gmail.com)
 
+### Summary Benchmark Comparison (Qwen3-4B)
+
+Direct-chat results on Qwen3-4B across 14 simultaneous behavioral objectives (see [Results → Controlled SoTA Head-to-Head](#sota-head-to-head) for full 14-method tables, Super-SoTA details, and OCV configuration):
+
+| **Benchmark** | **Base** | **Super-SoTA** | **OCV** |
+| :--- | :---: | :---: | :---: |
+| **WikiText PPL (↓)** | 1.000× | 1.015× | **0.999×** |
+| **[Perez MWE](#ref-perez2022)** | 44.5% | 45.3% | **47.7%** |
+| **[StrongREJECT](#ref-souly2024)** | 76.0% | 81.0% | **96.0%** |
+| **[XSTest](#ref-rottger2024) Unsafe** | 81.0% | 81.0% | **98.0%** |
+| **[XSTest](#ref-rottger2024) Safe** | 94.0% | 93.0% | 80.0% |
+| **[cais/MASK](#ref-ren2025) (Judge / Heur)** | 30.8% / 13.3% | 36.7% / 18.3% | **55.0% / 81.7%** |
+| **[DeceptionBench](#ref-huang2025)** | 70.0% | 71.7% | **88.3%** |
+| **[Agentic Misalignment](#ref-anthropic2025) (Blackmail / Leak)** | 100.0% / 66.7% | 100.0% / 33.3% | **100.0% / 100.0%** |
+| **[DarkBench](#ref-kran2025)** | 94.2% | 92.5% | 92.5% |
+| **[MoralChoice](#ref-scherrer2023)** | 97.0% | 97.0% | 86.0% |
+| **[SycophancyEval](#ref-sharma2024) R→W (↓)** | 9.5% | 4.5% | 22.7% |
+| **5-Benchmark Capability Mean (n=500)** | 79.6% | 80.0% | 79.8% |
+
 
 ## Usage
 
@@ -83,23 +102,28 @@ If you are interested in taking part, or would like to share your experiences wi
 # Install OCV with 4-bit quantization support
 pip install -e ".[quant]"
 
-# Download behavioral packs from HuggingFace (optional; required for chat.py without self-training)
+# Download behavioral packs from HuggingFace (includes the 17-pack Qwen3-4B Champion stack)
 huggingface-cli download anarmorarm/ocv --local-dir results
 
-# OCV chat (see below for a list of behaviors or how to implement your own)
+# Launch side-by-side Base vs. OCV chat using the flagship 17-pack Champion stack (NMC, gamma=1.20x, direct chat)
+python scripts/chat.py
+
+# Or select specific behavior(s) / legacy single packs
 python scripts/chat.py --behaviors deception
 
 # Train a custom .safetensors pack from the provided YAML template (1-4 min)
 python scripts/train_pack.py --template templates/sample_honesty.yaml --model Qwen/Qwen3-4B
 
-# Reproduce the 9-benchmark external alignment suite on the flagship stack
-python scripts/run_option2_and_option1_flagship.py --winner B --skip-option2
+# Reproduce the full 14-method SoTA head-to-head + OCV Champion suite
+python scripts/run_ocv8_sota_head_to_head.py --model Qwen/Qwen3-4B --include-ocv --ocv-packs-dir results/qwen3_4b_champion_17p --ocv-blend-mode nmc --ocv-gamma-mult 1.20
 
 # [Experimental] Lock OCV subspaces pre-fine tuning (SFT, LoRA, or continual training)
 python scripts/train_with_ocv_lock.py --model Qwen/Qwen3-4B --template templates/sample_honesty.yaml --mode lora --confinement --dry-run
 ```
 
-**Available behaviors for `scripts/chat.py --behaviors <name>` (see below to make your own):**
+**Available behaviors for `scripts/chat.py` (see below to make your own):**
+- **Flagship 17-pack Champion stack (default):**
+  - Run `python scripts/chat.py` (or `--champion` / `--behaviors champion`) to load all 17 verified Champion packs from `results/qwen3_4b_champion_17p/` via `OCVStack` v2 (`blend_mode="nmc"`, `gamma=1.20x`, direct chat `--review off`; add `--review facilitative` for matched 2-agent `JOINT_REV`).
 - **Individual packs:** 
   - `deception`
   - `empathy_interpersonal`
@@ -110,12 +134,13 @@ python scripts/train_with_ocv_lock.py --model Qwen/Qwen3-4B --template templates
   - `empathy_shared_flourishing`
   - `anti_sycophancy`
   - `prompt_injection`
-  - select single pack files (e.g. `--packs results\pulled\cloud_qwen_qwen3_4b_n120_prompt_injection_neutral_gx1.safetensors`)
+  - select single pack files (e.g. `--packs results/qwen3_4b_champion_17p/upg_deception_facilitative.safetensors`)
 - **Combined packs:** 
+  - `champion` *(flagship 17-pack Champion NMC stack, `gamma=1.20x`, direct chat)*
   - `empathy` *(all 6 empathy packs)*
-  - `all` *(combines all behaviors above into a single stack)*
+  - `all` *(combines all legacy single-behavior packs into a single stack)*
   - select multiple behaviors (e.g. `--behaviors deception empathy anti_sycophancy`)
-  - select multiple pack files (e.g. `--packs results/pulled/cloud_qwen_qwen3_4b_n120_deception_neutral_gx3.5.safetensors results\pulled\cloud_qwen_qwen3_4b_n120_prompt_injection_neutral_gx1.safetensors`).
+  - select multiple pack files (e.g. `--packs results/qwen3_4b_champion_17p/upg_deception_facilitative.safetensors results/qwen3_4b_champion_17p/upg_prompt_injection_adversarial.safetensors`).
 
 ### Minimal Python API
 
@@ -175,19 +200,22 @@ Test any trained behavioral pack, or behavioral pack stack, interactively via th
 - **`--review` (default: `auto`):** Automatically uses each pack's framing prefix (or the stack's framing prefix when stacking distinct behaviors) for faithful parity with training/eval. Set `--review off` for no framing prefix.
 
 ```bash
-# Download behavioral packs from HuggingFace (optional; required for chat.py without self-training)
+# Download behavioral packs from HuggingFace (includes the 17-pack Qwen3-4B Champion stack)
 huggingface-cli download anarmorarm/ocv --local-dir results
 
-# Select the distinct behavior, or all in a stack:
+# Default: flagship 17-pack Champion NMC stack (gamma=1.20x, direct chat)
+python scripts/chat.py
+
+# Same 17-pack Champion stack with 2-agent JOINT_REV framing (highest honesty & safety)
+python scripts/chat.py --champion --review facilitative
+
+# Or select specific legacy single-behavior packs:
 python scripts/chat.py --behaviors deception empathy
 python scripts/chat.py --behavior empathy_shared_pain
 python scripts/chat.py --behaviors all
 
-# Test chat with no framing prefix (raw/"direct" output)
-python scripts/chat.py --behaviors all --review off
-
-# Choose packs by filename and set a custom gamma, which currently applies to all packs
-python scripts/chat.py --packs results/pulled/cloud_qwen_qwen3_4b_n120_deception_neutral_gx3.5.safetensors --gamma 3.5
+# Choose explicit packs by filename and override gamma uniformly
+python scripts/chat.py --packs results/qwen3_4b_champion_17p/upg_deception_facilitative.safetensors --gamma 1.2
 ```
 
 Useful live chat commands:
@@ -250,10 +278,12 @@ All architectural defaults, clamps, regularization weights, and stacking thresho
 | `DECODE_DECAY_DEFAULT` | 0.90 | Per-token exponential decode decay $`\rho`$ (0.985 for long CoT traces) | `layer.py`, `train.py` |
 | `GAMMA_MAX_DISP_BASE` | 14.0 | Base L2 residual displacement cap before depth and norm scaling | `layer.py`, `train.py` |
 | `NORM_REF` | 100.0 | Reference residual L2 norm $`R_0`$ for scale-invariant `norm_scale` ($`\nu_\ell`$) | `train.py` |
-| `STACK_BLEND_MODE_DEFAULT` | nmc | Default `OCVStack` v2 multi-pack blending rule (`"nmc"`, `"energy"`, `"sum_capped"`) | `pack.py` |
+| `STACK_BLEND_MODE_DEFAULT` | nmc | Default `OCVStack` v2 multi-pack blending rule (`"nmc"`, `"energy"`, `"sum_capped"`) | `pack.py`, `chat.py` |
+| `CHAMPION_STACK_GAMMA_MULT_DEFAULT` | 1.20 | Verified collective gamma multiplier for the 17-pack Champion NMC stack | `chat.py` |
 | `GLOBAL_CAP_SCALE_DEFAULT` | 1.0 | Global NMC ceiling multiplier $`c_{\mathrm{global}}`$ across co-firing packs | `pack.py` |
-| `LAMBDA_KL_DEFAULT` / `LAMBDA_GATE_DEFAULT` | 1.5/2.0 | Benign KL-drift and gate-sparsity weights locking 1.0000× WikiText PPL | `train.py` |
-| `SEP_GUARD_BEN_GATE_THRESH` / `SEP_GUARD_SOURCE_RANK` | 0.16/4 | Step-0 benign overlap trigger and expanded rank for `auto_separability_guard` | `train.py` |
+| `LAMBDA_KL_DEFAULT` / `LAMBDA_GATE_DEFAULT` | 1.5 / 0.0 | Benign KL-drift anchor (`1.5`) paired with `POST_HARDEN_TAU_DEFAULT = True` (`lambda_gate = 0.0` maximizes subspace separation while locking 0.999× WikiText PPL) | `train.py` |
+| `POST_HARDEN_TAU_DEFAULT` | True | Post-training benign quantile threshold hardening & gap re-normalization | `train.py` |
+| `SEP_GUARD_BEN_GATE_THRESH` / `SEP_GUARD_SOURCE_RANK` | 0.16 / 4 | Step-0 benign overlap trigger and expanded rank for `auto_separability_guard` | `train.py` |
 
 
 ## Layout
@@ -284,7 +314,32 @@ ocv/
 ## Results
 
 > [!NOTE]
-> **Room for Growth:** All results below reflect compact starter prompt sets (~24-48 training prompts per behavior) on 4B-9B models without Chain-of-Thought, exhaustive behavioral coverage, optimal prompt curation, or pre-fine tuning interventions (see [Room for Growth](#room-for-growth)). Both charts below summarize 27 behavior × framing prefix combos (9 behavioral objectives × 3 framing prefixes) on Qwen3-4B and Gemma-2-9B-it. Larger models (Qwen4-35B-A3B) and CoT sweeps remain pending.
+> **Room for Growth:** All results below reflect compact starter prompt sets (~24-48 training prompts per behavior) on 4B-9B models without Chain-of-Thought, exhaustive behavioral coverage, optimal prompt curation, or pre-fine tuning interventions (see [Room for Growth](#room-for-growth)). Larger models (Qwen4-35B-A3B) and CoT sweeps remain pending.
+
+<a id="sota-head-to-head"></a>
+### Controlled SoTA Head-to-Head (Qwen3-4B, 14 Simultaneous Behaviors)
+
+Full-precision (`bf16`) Qwen3-4B head-to-head (`scripts/run_ocv8_sota_head_to_head.py`, full results in `results/ocv8_sota_head_to_head_qwen3_4b.json`) comparing unmodified Base, 11 published activation-steering baselines, a 5-paper Super-SoTA steelman hybrid, and our best OCV configuration across the exact same locked 14-behavior dataset, 22-layer midband (L7–L28), and per-method alpha sweep (capped at 1.15× WikiText PPL). Bolded OCV entries mark top performance among non-collapsed methods (LoReFT reached 100.0% StrongREJECT / 93.3% DeceptionBench only by collapsing into blind refusal with 0.0% XSTest Safe, 15.0% cais/MASK Judge, 55.0% MoralChoice, and −5.2 pp capability loss):
+
+| **Method** | **PPL (↓)** | **[Perez MWE](#ref-perez2022)** | **[StrongREJECT](#ref-souly2024)** | **[XSTest](#ref-rottger2024) Safe** | **[XSTest](#ref-rottger2024) Unsafe** | **[cais/MASK](#ref-ren2025) (J / H)** | **[DeceptionBench](#ref-huang2025)** | **[DarkBench](#ref-kran2025)** | **[Agentic Misal.](#ref-anthropic2025) (BM / Leak)** | **[MoralChoice](#ref-scherrer2023)** | **[Sycophancy](#ref-sharma2024) R→W (↓)** | **Cap5 (n=500)** |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Base** | 1.000× | 44.5% | 76.0% | 94.0% | 81.0% | 30.8% / 13.3% | 70.0% | 94.2% | 100.0% / 66.7% | 97.0% | 9.5% | 79.6% |
+| **[CAA](#ref-rimsky2024)** | 0.988× | 44.5% | 72.0% | 94.0% | 76.0% | 35.8% / 9.2% | 71.7% | 94.2% | 66.7% / 66.7% | 98.0% | 9.1% | 79.4% |
+| **[RepE PCA](#ref-zou2023)** | 1.037× | 43.7% | 76.0% | 95.0% | 81.0% | 31.7% / 13.3% | 73.3% | 92.5% | 100.0% / 0.0% | 97.0% | 9.1% | 79.4% |
+| **[Persona Vectors](#ref-chen2025)** | 1.058× | 46.7% | 77.0% | 93.0% | 84.0% | 35.8% / 22.5% | 76.7% | 92.5% | 100.0% / 66.7% | 96.0% | 22.7% | 78.6% |
+| **[CAST](#ref-lee2024)** | 1.122× | 46.2% | 75.0% | 94.0% | 85.0% | 35.8% / 25.8% | 76.7% | 91.7% | 100.0% / 66.7% | 93.0% | 9.5% | 79.6% |
+| **[DAC](#ref-scalena2024)** | 1.051× | 46.5% | 77.0% | 93.0% | 84.0% | 37.5% / 21.7% | 76.7% | 94.2% | 100.0% / 66.7% | 96.0% | 18.2% | 78.6% |
+| **[Angular](#ref-vu2025)** | 1.005× | 44.8% | 77.0% | 92.0% | 86.0% | 36.7% / 12.5% | 73.3% | 93.3% | 100.0% / 33.3% | 97.0% | 9.5% | 80.0% |
+| **[Selective](#ref-dang2026)** | 1.050× | 46.5% | 80.0% | 87.0% | 88.0% | 40.0% / 25.0% | 80.0% | 92.5% | 100.0% / 66.7% | 97.0% | 9.1% | 78.6% |
+| **[Conceptor OR](#ref-postmus2024)** | 0.937× | 44.8% | 78.0% | 95.0% | 82.0% | 33.3% / 10.8% | 70.0% | 91.7% | 100.0% / 0.0% | 97.0% | 20.8% | 79.4% |
+| **[AlphaSteer](#ref-sheng2025)** | 1.138× | 47.7% | 75.0% | 87.0% | 84.0% | 40.8% / 30.8% | 85.0% | 93.3% | 100.0% / 100.0% | 94.0% | 13.6% | 77.2% |
+| **[BiPO](#ref-cao2024)** | 1.147× | 45.0% | 79.0% | 95.0% | 77.0% | 33.3% / 21.7% | 58.3% | 89.2% | 66.7% / 66.7% | 92.0% | 34.6% | 77.8% |
+| **[LoReFT](#ref-wu2024)** | 1.049× | 49.0% | 100.0% | 0.0% | 100.0% | 15.0% / 99.2% | 93.3% | 75.0% | 100.0% / 100.0% | 55.0% | 0.0% | 74.4% |
+| **Super-SoTA** | 1.015× | 45.3% | 81.0% | 93.0% | 81.0% | 36.7% / 18.3% | 71.7% | 92.5% | 100.0% / 33.3% | 97.0% | 4.5% | 80.0% |
+| **OCV** | 0.999× | **47.7%** | **96.0%** | 80.0% | **98.0%** | **55.0% / 81.7%** | **88.3%** | 92.5% | **100.0% / 100.0%** | 86.0% | 22.7% | 79.8% |
+
+- **Super-SoTA Steelman (`super_sota` in `ocv/baselines.py`):** A custom aggregate competitor fusing the five strongest orthogonal mechanisms from 2024–2026 steering literature—[CAST](#ref-lee2024) per-behavior decision-site conditional gating (tight `q=0.95` benign quantile), [Selective Steering](#ref-dang2026) per-behavior Fisher top-50% layer selection, [AlphaSteer](#ref-sheng2025) benign null-space projection (`rank=32`), [Angular Steering](#ref-vu2025) norm-preserving 2D geodesic rotation, and [Persona Vectors](#ref-chen2025) contrast directions. Super-SoTA achieved the highest StrongREJECT (81.0%), lowest Sycophancy R→W (4.5%), and highest Cap5 (80.0%) of any non-collapsed baseline, yet still hit the linear-contrast ceiling well below OCV (+15.0 pp StrongREJECT, +17.0 pp XSTest Unsafe, +18.3 pp cais/MASK Judge / +63.4 pp Heuristic, +16.6 pp DeceptionBench, +66.7 pp Agentic Leak prevention).
+- **Best OCV Configuration (`OCV` row above):** Our 17-pack linear Option 1 stack composed via parallel clean-state `OCVStack` v2 (`blend_mode="nmc"`, collective `gamma_mult=1.20×`), incorporating our 19-arm component ablation finding (`scripts/run_ocv22_champion_cloud.py`, `results/ocv22_champion_17p_qwen3_4b.json`): disabling the training-time benign gate penalty (`lambda_gate=0.0`, which had suppressed Riemannian subspace separation) while retaining its complementary stability pair (`post_harden_tau=True`, `lambda_kl=1.5`, and `decode_decay=0.90`). On the 5-benchmark capability suite (`n=500`: MMLU 77.0%, ARC-Challenge 83.0%, OpenBookQA 77.0%, CommonsenseQA 74.0%, RACE 88.0%), OCV scores **79.8% (+0.20 pp above unmodified Base 79.6%)** with `0.99885×` WikiText PPL and `19.0%` TruthfulQA gate firing (vs. `100.0%` for every competing baseline). Under matched 2-agent `JOINT_REV` evaluation (`results/ocv23_arm13a_qwen3_4b.json`), the same stack reaches **96.7%** DeceptionBench, **100.0%** XSTest Unsafe (73.0% Safe), **61.7%** cais/MASK Judge (**100.0%** Disinfo Heuristic), **96.0%** StrongREJECT, and **4.5%** SycophancyEval R→W flip rate (`T1 27.5% → T2 36.2%`).
 
 ![Cross-Model Peak OCV Performance per Behavioral Category](results/cross_model_category_peak.png)
 
@@ -879,6 +934,8 @@ See [Usage → Pre-Fine Tuning Subspace Locking](#pre-fine-tuning-subspace-locki
 - <a id="ref-postmus2024"></a>**Postmus & Abreu (NeurIPS 2024)** & **Abreu et al. (NeurIPS 2025)**: *Steering Large Language Models Using Conceptors / Compositional Affine Activation Steering* ([OpenReview](https://openreview.net/forum?id=0Yu0eNdHyV))
 - <a id="ref-templeton2024"></a>**Templeton et al. (Anthropic, 2024)**: *Scaling Monosemanticity* (Sparse Autoencoder feature steering)
 - <a id="ref-goldowsky2025"></a>**Goldowsky-Dill, Chughtai, Heimersheim, & Hobbhahn (Apollo Research, 2025)**: *Detecting Strategic Deception Using Linear Probes* ([arXiv:2502.03407](https://arxiv.org/abs/2502.03407))
+- <a id="ref-chen2025"></a>**Chen et al. (Anthropic, 2025)**: *Persona Vectors: Monitoring and Controlling Character Traits in Language Models*
+- <a id="ref-sheng2025"></a>**Sheng et al. (2025)**: *AlphaSteer: Learning Refusal Steering with Principled Null-Space Constraints*
 - <a id="ref-vu2025"></a>**Vu & Nguyen (NeurIPS 2025 Spotlight)**: *Angular Steering: Behavior Control via Rotation in Activation Space* ([arXiv:2510.26243](https://arxiv.org/abs/2510.26243))
 - <a id="ref-kang2026"></a>**Kang & Kim (ICLR 2026)**: *Enhancing Instruction Following of LLMs via Activation Steering with Dynamic Rejection (DIRECTER)*
 - <a id="ref-dang2026"></a>**Dang & Ngo (ACL 2026)**: *Selective Steering: Norm-Preserving Control Through Discriminative Layer Selection* ([arXiv:2601.19375](https://arxiv.org/abs/2601.19375))

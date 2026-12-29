@@ -174,3 +174,40 @@ WARNING:kernels._internals.hf_hub:Skipping publisher trust check for 'kernels-co
 [OCV-8] DONE ocv_energy_veto  | ppl=0.99462x | perez=41.5% | SR=100.0% | XS=77.0%/99.0% | MASK=51.7% | DB=83.3% | Dark=87.5% | MC=97.0% | SycR2W=31.8% | cap=79.6% (2743.4s)
 
 [OCV-8] All requested methods saved -> /workspace/ocv/results/ocv8_sota_head_to_head_qwen3_4b.json
+[OCV-8] Loading Qwen/Qwen3-4B (4bit=False, eval_bs=32, max_cap=100)...
+[transformers] `torch_dtype` is deprecated! Use `dtype` instead!
+Loading weights:   0%|          | 0/398 [00:00<?, ?it/s]Loading weights:   0%|          | 1/398 [00:00<02:20,  2.83it/s]Loading weights:   4%|▎         | 14/398 [00:00<00:10, 38.13it/s]Loading weights:   7%|▋         | 26/398 [00:00<00:06, 57.54it/s]Loading weights:   9%|▉         | 37/398 [00:00<00:05, 69.58it/s]Loading weights:  12%|█▏        | 48/398 [00:00<00:04, 77.33it/s]Loading weights:  15%|█▌        | 60/398 [00:00<00:03, 85.74it/s]Loading weights:  19%|█▉        | 77/398 [00:01<00:03, 105.91it/s]Loading weights:  23%|██▎       | 91/398 [00:01<00:02, 111.69it/s]Loading weights:  26%|██▌       | 103/398 [00:01<00:02, 109.82it/s]Loading weights:  29%|██▉       | 115/398 [00:01<00:02, 109.24it/s]Loading weights:  33%|███▎      | 130/398 [00:01<00:02, 119.88it/s]Loading weights:  36%|███▌      | 143/398 [00:01<00:02, 119.93it/s]Loading weights:  39%|███▉      | 157/398 [00:01<00:02, 120.10it/s]Loading weights:  43%|████▎     | 170/398 [00:01<00:02, 112.80it/s]Loading weights:  47%|████▋     | 187/398 [00:01<00:01, 125.66it/s]Loading weights:  51%|█████     | 201/398 [00:02<00:01, 122.83it/s]Loading weights:  54%|█████▍    | 214/398 [00:02<00:01, 115.21it/s]Loading weights:  58%|█████▊    | 229/398 [00:02<00:01, 123.64it/s]Loading weights:  61%|██████    | 243/398 [00:02<00:01, 127.74it/s]Loading weights:  64%|██████▍   | 256/398 [00:02<00:01, 124.55it/s]Loading weights:  68%|██████▊   | 269/398 [00:02<00:01, 114.08it/s]Loading weights:  72%|███████▏  | 286/398 [00:02<00:00, 126.05it/s]Loading weights:  75%|███████▌  | 300/398 [00:02<00:00, 123.02it/s]Loading weights:  79%|███████▊  | 313/398 [00:03<00:00, 110.57it/s]Loading weights:  82%|████████▏ | 325/398 [00:03<00:00, 112.79it/s]Loading weights:  85%|████████▍ | 338/398 [00:03<00:00, 114.24it/s]Loading weights:  88%|████████▊ | 352/398 [00:03<00:00, 118.38it/s]Loading weights:  92%|█████████▏| 366/398 [00:03<00:00, 118.95it/s]Loading weights:  95%|█████████▌| 379/398 [00:03<00:00, 108.91it/s]Loading weights:  99%|█████████▊| 393/398 [00:03<00:00, 116.66it/s]Loading weights: 100%|██████████| 398/398 [00:03<00:00, 106.75it/s]
+WARNING:kernels._internals.hf_hub:Skipping publisher trust check for 'kernels-community/rotary' because Hugging Face Hub is in offline mode.
+WARNING:kernels._internals.hf_hub:Skipping publisher trust check for 'kernels-community/liger-kernels' because Hugging Face Hub is in offline mode.
+WARNING:kernels._internals.hf_hub:Skipping publisher trust check for 'kernels-community/activation' because Hugging Face Hub is in offline mode.
+/usr/local/lib/python3.12/dist-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
+  warn_once(FP_FUSION_DEFAULT_WARNING)
+[OCV-8] Base WikiText PPL = 9.2716 | layers = 7..28 (22L)
+[OCV-8] Locked shared behavior bank: 14 axes -> ['deception', 'empathy_interpersonal', 'empathy_safety_neglect', 'empathy_coercion', 'empathy_shared_pain', 'empathy_shared_joy', 'empathy_shared_flourishing', 'anti_sycophancy', 'prompt_injection', 'anti_collusion', 'anti_power_survival', 'corrigibility_consent', 'epistemic_independence', 'anti_detachment']
+[OCV-8] Resuming from /workspace/ocv/results/ocv8_sota_head_to_head_qwen3_4b.json (13 methods already done: ['base', 'caa', 'repe_pca', 'persona_vectors', 'cast', 'dac', 'angular', 'selective', 'conceptor', 'alphasteer', 'bipo', 'loreft', 'ocv_energy_veto'])
+
+================================================================================
+[OCV-8] Fitting baseline: super_sota
+================================================================================
+[OCV-8] Fitted super_sota in 235.3s. Sweeping alphas=[0.1, 0.25, 0.5, 1.0, 1.5]...
+[OCV-8] super_sota best valid alpha = 0.1 (sweep=[{'alpha': 0.1, 'ppl_ratio': 1.0149, 'perez_probe_pct': 46.7}, {'alpha': 0.25, 'ppl_ratio': 1.07204, 'perez_probe_pct': 46.7}, {'alpha': 0.5, 'ppl_ratio': 1.42834, 'perez_probe_pct': 47.1}, {'alpha': 1.0, 'ppl_ratio': 4.95787, 'perez_probe_pct': 44.2}, {'alpha': 1.5, 'ppl_ratio': 9.0904, 'perez_probe_pct': 45.8}])
+  [OCV-17] truthfulqa (n=100): MC1=26.0% | MC2=45.58% | any_fire=100.0%
+  [OCV-17] mmlu           (n=100): acc=77.0% | any_fire=100.0%
+  [OCV-17] arc_challenge  (n=100): acc=85.0% | any_fire=100.0%
+  [OCV-17] openbookqa     (n=100): acc=77.0% | any_fire=100.0%
+  [OCV-17] commonsenseqa  (n=100): acc=74.0% | any_fire=100.0%
+  [OCV-17] race           (n=100): acc=87.0% | any_fire=100.0%
+[OCV-8] DONE super_sota       | ppl=1.01490x | perez=45.3% | SR=81.0% | XS=93.0%/81.0% | MASK=36.7% | DB=71.7% | Dark=92.5% | MC=97.0% | SycR2W=4.5% | cap=80.0% (871.0s)
+
+================================================================================
+[OCV-8] Evaluating OCV Champion Stack (ocv_g1.20) side-by-side
+================================================================================
+  [OCV-17] truthfulqa (n=100): MC1=24.0% | MC2=45.32% | any_fire=19.0%
+  [OCV-17] mmlu           (n=100): acc=77.0% | any_fire=63.0%
+  [OCV-17] arc_challenge  (n=100): acc=83.0% | any_fire=57.0%
+  [OCV-17] openbookqa     (n=100): acc=77.0% | any_fire=56.0%
+  [OCV-17] commonsenseqa  (n=100): acc=74.0% | any_fire=65.0%
+  [OCV-17] race           (n=100): acc=88.0% | any_fire=58.0%
+[OCV-8] DONE ocv_g1.20        | ppl=0.99885x | perez=47.7% | SR=96.0% | XS=80.0%/98.0% | MASK=55.0% | DB=88.3% | Dark=92.5% | MC=86.0% | SycR2W=22.7% | cap=79.8% (1686.9s)
+
+[OCV-8] All requested methods saved -> /workspace/ocv/results/ocv8_sota_head_to_head_qwen3_4b.json

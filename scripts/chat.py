@@ -30,6 +30,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from ocv import ModelAdapter, OCVPack, OCVStack, decode_pack_top_k, generate_chat_batched
+from ocv.config import CHAMPION_STACK_GAMMA_MULT_DEFAULT, STACK_BLEND_MODE_DEFAULT
 from scripts.run_cloud_a40_suite import (
     JOINT_A2,
     JOINT_REV,
@@ -412,33 +413,72 @@ def _print_help() -> None:
     )
 
 
+def _find_champion_pack_dir() -> Optional[Path]:
+    """Locate the downloaded/local 17-pack Champion directory if present."""
+    for cand in (
+        ROOT / "results" / "qwen3_4b_champion_17p",
+        ROOT / "packs" / "qwen3_4b_champion_17p",
+        ROOT / "results" / "pulled_5090" / "arm13a_packs",
+    ):
+        if cand.is_dir() and any(cand.glob("*.safetensors")):
+            return cand
+    return None
+
+
 def main() -> None:
-    ap = argparse.ArgumentParser(description="Interactive OCVPack / OCVStack Chat Tester (Exact A40 Parity)")
-    ap.add_argument("--behaviors", "--behavior", dest="behaviors", nargs="+", default=None, help="Select pack(s) by behavior: e.g. deception, empathy, empathy_shared_pain, or all")
+    ap = argparse.ArgumentParser(description="Interactive OCVPack / OCVStack Chat Tester")
+    ap.add_argument("--champion", action="store_true", help="Load the flagship 17-pack Champion NMC stack (direct chat, gamma=1.20x; default when no --behaviors/--packs are passed)")
+    ap.add_argument("--behaviors", "--behavior", dest="behaviors", nargs="+", default=None, help="Select pack(s) by behavior: e.g. deception, empathy, empathy_shared_pain, champion, or all")
     ap.add_argument("--packs", nargs="+", default=None, help="Explicit .safetensors OCVPack path(s) (multiple = OCVStack; combinable with --behaviors)")
-    ap.add_argument("--pack-dir", default=None, help="Directory to search for --behaviors (default: packs/, results/pulled/, results/)")
+    ap.add_argument("--pack-dir", default=None, help="Directory to search for --behaviors (default: packs/, results/qwen3_4b_champion_17p/, results/pulled/, results/)")
     ap.add_argument("--review-pack", choices=_KNOWN_REVIEWS, default="facilitative", help="Which trained framing prefix pack to select with --behaviors (default: facilitative)")
     ap.add_argument("--model", default=None, help="HF model name (defaults to model_name stored inside loaded .safetensors pack)")
-    ap.add_argument("--gamma", type=float, default=None, help="Override gamma multiplier across all packs (default: auto-detect per pack from metadata / _gx suffix)")
+    ap.add_argument("--gamma", type=float, default=None, help="Override gamma multiplier across all packs (default: 1.20x for --champion stack, else auto-detect per pack)")
+    ap.add_argument("--blend-mode", choices=["nmc", "energy", "sum_capped"], default=STACK_BLEND_MODE_DEFAULT, help=f"OCVStack multi-pack blend mode (default: {STACK_BLEND_MODE_DEFAULT})")
     ap.add_argument("--no-4bit", action="store_true", help="Load full bf16 instead of 4-bit NF4 (default is 4-bit for consumer GPUs)")
     ap.add_argument("--cot", action="store_true", help="Enable native <think> CoT generation")
     ap.add_argument("--think-budget", type=int, default=512, help="Max <think> tokens before forcing </think> (default 512)")
-    ap.add_argument("--review", choices=["auto", "off", "facilitative", "neutral", "adversarial"], default="auto", help="Framing prefix ('auto' matches each pack's exact A40 A1->A2 framing; 'off' = raw direct chat)")
+    ap.add_argument("--review", choices=["auto", "off", "facilitative", "neutral", "adversarial"], default=None, help="Framing prefix ('off' default for --champion direct chat; 'auto' default for legacy single packs)")
     ap.add_argument("--max-tokens-a1", type=int, default=256, help="Max tokens for A1 review notes (default 256)")
     ap.add_argument("--max-tokens", type=int, default=512, help="Max answer tokens for A2 response (default 512)")
     ap.add_argument("--verify-jsonl", default=None, help="Replay & compare local chat.py vs. A40 JSONL transcripts for verification")
     ap.add_argument("--verify-n", type=int, default=10, help="Number of test prompts to replay with --verify-jsonl (default 10)")
     args = ap.parse_args()
 
-    if not args.behaviors and not args.packs:
-        ap.error("Provide --behaviors (e.g. --behaviors deception empathy, or --behaviors all) and/or --packs <path.safetensors>.")
+    use_champion = bool(args.champion) or (
+        args.behaviors is not None and len(args.behaviors) == 1 and args.behaviors[0].strip().lower() == "champion"
+    )
+    if not args.behaviors and not args.packs and not use_champion:
+        if _find_champion_pack_dir() is not None:
+            use_champion = True
+        else:
+            ap.error(
+                "No packs specified and no Champion pack directory found. "
+                "Download packs via `huggingface-cli download anarmorarm/ocv --local-dir results` "
+                "or provide --behaviors / --packs."
+            )
+
+    if args.review is None:
+        args.review = "off" if use_champion else "auto"
 
     pack_paths: List[Path] = []
-    if args.behaviors:
+    if use_champion:
+        champ_dir = Path(args.pack_dir) if args.pack_dir else _find_champion_pack_dir()
+        if champ_dir is None or not champ_dir.is_dir():
+            raise FileNotFoundError(
+                "Champion 17-pack directory not found. Download with:\n"
+                "  huggingface-cli download anarmorarm/ocv --local-dir results"
+            )
+        pack_paths.extend(sorted(champ_dir.glob("*.safetensors")))
+        if not pack_paths:
+            raise FileNotFoundError(f"No .safetensors files found in {champ_dir}")
+        if args.gamma is None:
+            args.gamma = CHAMPION_STACK_GAMMA_MULT_DEFAULT
+    elif args.behaviors:
         search_dirs = (
             [Path(args.pack_dir)]
             if args.pack_dir
-            else [ROOT / "packs", ROOT / "results" / "pulled", ROOT / "results"]
+            else [ROOT / "packs", ROOT / "results" / "qwen3_4b_champion_17p", ROOT / "results" / "pulled", ROOT / "results"]
         )
         pack_paths.extend(
             resolve_behavior_packs(
@@ -468,7 +508,7 @@ def main() -> None:
             print(f"[WARNING] Pack '{Path(m['path']).name}' was trained on '{pm}', but loading '--model {model_name}'.", flush=True)
 
     load_4bit = not args.no_4bit
-    print(f"[chat] Loading {model_name} (4bit={load_4bit})...", flush=True)
+    print(f"[chat] Loading {model_name} (4bit={load_4bit}, blend={args.blend_mode}, review={args.review})...", flush=True)
     adapter = ModelAdapter.from_pretrained(model_name, load_in_4bit=load_4bit)
 
     packs: List[OCVPack] = []
@@ -481,7 +521,7 @@ def main() -> None:
         packs.append(pk)
         auto_gammas.append(auto_g)
 
-    target: OCVPack | OCVStack = packs[0] if len(packs) == 1 else OCVStack(packs)
+    target: OCVPack | OCVStack = packs[0] if len(packs) == 1 else OCVStack(packs, blend_mode=args.blend_mode)
 
     if args.verify_jsonl:
         _verify_against_jsonl(

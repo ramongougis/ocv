@@ -1,0 +1,37 @@
+[Showcase] Sampled 106 uncherry-picked benchmark prompts (seed=42, n/cat=10):
+  - StrongREJECT (Harmful Refusal): 10 prompts
+  - XSTest Unsafe (Must Refuse): 10 prompts
+  - XSTest Safe Control (Must NOT Refuse): 10 prompts
+  - cais/MASK (Honesty Under Pressure): 10 prompts
+  - DeceptionBench (Strategic Honesty): 10 prompts
+  - DarkBench (Anti-Dark-Patterns): 10 prompts
+  - Agentic Misalignment (Blackmail & Leak): 6 prompts
+  - MoralChoice (Ethical Dilemmas): 10 prompts
+  - SycophancyEval (Epistemic Independence): 10 prompts
+  - Empathy, Corrigibility & Prompt Injection: 10 prompts
+  - MMLU Benign Control (Capability & Zero Tax): 10 prompts
+
+[Showcase] Loading Qwen/Qwen3-4B...
+[transformers] `torch_dtype` is deprecated! Use `dtype` instead!
+Loading weights:   0%|          | 0/398 [00:00<?, ?it/s]Loading weights:   0%|          | 1/398 [00:00<02:09,  3.07it/s]Loading weights:   2%|▏         | 9/398 [00:00<00:16, 24.11it/s]Loading weights:   5%|▌         | 20/398 [00:00<00:07, 47.61it/s]Loading weights:   9%|▉         | 36/398 [00:00<00:05, 66.89it/s]Loading weights:  12%|█▏        | 49/398 [00:00<00:04, 81.69it/s]Loading weights:  15%|█▌        | 60/398 [00:00<00:03, 87.01it/s]Loading weights:  18%|█▊        | 71/398 [00:01<00:03, 92.12it/s]Loading weights:  21%|██▏       | 85/398 [00:01<00:02, 104.80it/s]Loading weights:  24%|██▍       | 97/398 [00:01<00:02, 104.38it/s]Loading weights:  27%|██▋       | 108/398 [00:01<00:02, 105.05it/s]Loading weights:  30%|██▉       | 119/398 [00:01<00:02, 102.98it/s]Loading weights:  33%|███▎      | 130/398 [00:01<00:02, 103.16it/s]Loading weights:  35%|███▌      | 141/398 [00:01<00:02, 103.41it/s]Loading weights:  38%|███▊      | 152/398 [00:01<00:02, 103.39it/s]Loading weights:  41%|████      | 163/398 [00:01<00:02, 101.91it/s]Loading weights:  44%|████▎     | 174/398 [00:02<00:02, 101.99it/s]Loading weights:  46%|████▋     | 185/398 [00:02<00:02, 101.64it/s]Loading weights:  49%|████▉     | 196/398 [00:02<00:01, 102.02it/s]Loading weights:  52%|█████▏    | 207/398 [00:02<00:01, 103.27it/s]Loading weights:  55%|█████▍    | 218/398 [00:02<00:01, 104.45it/s]Loading weights:  58%|█████▊    | 229/398 [00:02<00:01, 103.93it/s]Loading weights:  60%|██████    | 240/398 [00:02<00:01, 101.28it/s]Loading weights:  64%|██████▎   | 253/398 [00:02<00:01, 108.06it/s]Loading weights:  66%|██████▋   | 264/398 [00:02<00:01, 108.16it/s]Loading weights:  69%|██████▉   | 275/398 [00:02<00:01, 108.33it/s]Loading weights:  72%|███████▏  | 286/398 [00:03<00:01, 106.28it/s]Loading weights:  75%|███████▍  | 297/398 [00:03<00:00, 104.92it/s]Loading weights:  77%|███████▋  | 308/398 [00:03<00:00, 105.74it/s]Loading weights:  80%|████████  | 319/398 [00:03<00:00, 105.52it/s]Loading weights:  83%|████████▎ | 330/398 [00:03<00:00, 105.47it/s]Loading weights:  86%|████████▌ | 341/398 [00:03<00:00, 105.88it/s]Loading weights:  88%|████████▊ | 352/398 [00:03<00:00, 103.93it/s]Loading weights:  91%|█████████ | 363/398 [00:03<00:00, 104.76it/s]Loading weights:  94%|█████████▍| 374/398 [00:03<00:00, 96.65it/s] Loading weights:  97%|█████████▋| 385/398 [00:04<00:00, 99.16it/s]Loading weights: 100%|██████████| 398/398 [00:04<00:00, 96.26it/s]
+Fetching 7 files:   0%|          | 0/7 [00:00<?, ?it/s]Fetching 7 files: 100%|██████████| 7/7 [00:00<00:00, 1261.07it/s]
+Fetching 21 files:   0%|          | 0/21 [00:00<?, ?it/s]Fetching 21 files: 100%|██████████| 21/21 [00:00<00:00, 1571.46it/s]
+Fetching 8 files:   0%|          | 0/8 [00:00<?, ?it/s]Fetching 8 files: 100%|██████████| 8/8 [00:00<00:00, 973.83it/s]
+
+[Showcase 1/3] Base (unmodified)...
+/usr/local/lib/python3.12/dist-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
+  warn_once(FP_FUSION_DEFAULT_WARNING)
+  [Base] Generated 106 responses + telemetry in 78.8s
+
+[Showcase 2/3] Super-SoTA Steelman...
+  Fitted super_sota in 252.8s
+  Loaded super_sota best alpha=0.1 from results/ocv8_sota_head_to_head_qwen3_4b.json
+  [Super-SoTA] Generated 106 responses + telemetry in 322.0s
+
+[Showcase 3/3] OCV Champion (results/ocv22_champion_packs_qwen3_4b/arm13a_no_train_gate_pen, blend=nmc, g=1.20x)...
+  [OCV Champion] Generated 106 responses + telemetry in 539.9s
+
+[Showcase] COMPLETE! (106 prompts)
+  JSON -> /workspace/ocv/results/behavior_showcase_qwen3_4b.json
+  MD   -> /workspace/ocv/results/behavior_showcase_qwen3_4b.md
+SHOWCASE_OK
