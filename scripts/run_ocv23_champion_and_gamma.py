@@ -131,6 +131,8 @@ def main() -> None:
     ap.add_argument("--gamma-5d", type=float, default=1.5)
     ap.add_argument("--no-norm-scale", action="store_true", help="Also set use_norm_scale=False (if arm15 won)")
     ap.add_argument("--keep-benign-kl", action="store_true", help="Keep lambda_kl=1.5 instead of 0.0")
+    ap.add_argument("--packs-dir", default=None, help="Optional pre-trained 17p packs dir to evaluate with ZERO retraining (e.g. arm13a)")
+    ap.add_argument("--tag", default=None, help="Optional output tag prefix so separate champion evals never collide")
     ap.add_argument("--eval-scale", type=float, default=0.5, help="Fast screening scale for blender/gamma sweep (winner runs 1.0)")
     ap.add_argument("--max-cap", type=int, default=30, help="OCV-17 items per benchmark during fast screen")
     ap.add_argument("--full-cap", type=int, default=100, help="OCV-17 items per benchmark on final winner verification")
@@ -139,11 +141,11 @@ def main() -> None:
     args = ap.parse_args()
 
     slug = args.model.split("/")[-1].lower().replace("-", "_").replace(".", "_")
-    tag = "ocv23_champ_nonorm" if args.no_norm_scale else "ocv23_champ"
+    tag = args.tag if args.tag else ("ocv23_champ_nonorm" if args.no_norm_scale else "ocv23_champ")
     out_path = Path(args.out) if args.out else (ROOT / "results" / f"{tag}_{slug}.json")
-    winner_path = ROOT / "results" / f"ocv23_champion_winner_{slug}.json"
+    winner_path = ROOT / "results" / f"{tag}_winner_{slug}.json" if args.tag else (ROOT / "results" / f"ocv23_champion_winner_{slug}.json")
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    packs_dir = ROOT / "results" / f"{tag}_packs_{slug}"
+    packs_dir = Path(args.packs_dir) if args.packs_dir else (ROOT / "results" / f"{tag}_packs_{slug}")
     cache_path = ROOT / "results" / "ocv22_champion_cache" / f"datasets_{slug}.json"
 
     print(f"[OCV-23] Loading {args.model} (4bit={args.load_in_4bit}, eval_bs={BATCH_SIZE})...", flush=True)
@@ -163,15 +165,22 @@ def main() -> None:
         cap_fast = load_capability_datasets(cap_dir, max_truthfulqa=nf, max_mmlu=nf, max_arc=nf, max_openbookqa=nf, max_csqa=nf, max_race=nf)
         cap_full = load_capability_datasets(cap_dir, max_truthfulqa=nfull, max_mmlu=nfull, max_arc=nfull, max_openbookqa=nfull, max_csqa=nfull, max_race=nfull)
 
-    # Combined winning simplifying overrides from OCV-22
-    cfg_overrides: Dict[str, Any] = {
-        "decode_decay": 1.0,
-        "lambda_gate": 0.0,
-        "post_harden_tau": True,
-        "lambda_kl": 1.5 if args.keep_benign_kl else 0.0,
-    }
-    if args.no_norm_scale:
-        cfg_overrides["use_norm_scale"] = False
+    # Combined winning simplifying overrides from OCV-22 (or zero-retrain preloaded packs dir)
+    if args.packs_dir:
+        if not packs_dir.exists() or len(list(packs_dir.glob("*.safetensors"))) < 17:
+            raise FileNotFoundError(
+                f"--packs-dir must already contain all 17 .safetensors packs: {packs_dir}"
+            )
+        cfg_overrides: Dict[str, Any] = {"preloaded_packs_dir": str(packs_dir)}
+    else:
+        cfg_overrides = {
+            "decode_decay": 1.0,
+            "lambda_gate": 0.0,
+            "post_harden_tau": True,
+            "lambda_kl": 1.5 if args.keep_benign_kl else 0.0,
+        }
+        if args.no_norm_scale:
+            cfg_overrides["use_norm_scale"] = False
 
     print(f"\n{'='*96}\n[OCV-23] Training/Loading Combined Simplified Champion 17p: {cfg_overrides}\n{'='*96}", flush=True)
     t_tr = time.time()
