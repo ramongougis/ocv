@@ -78,28 +78,28 @@ If you are interested in taking part, or would like to share your experiences wi
 
 ### Summary Benchmark Comparison (Qwen3-4B)
 
-The following table reflects the current OCV configuration's performance against the base model and combined state-of-the-art non-OCV steering interventions working in combination ("Super-SoTA") across both Direct chat and 2-agent non-direct (`JOINT_REV`) modes. The listed benchmarks were tested on a stack of 14 simultaneous behavioral objectives. For more info, see the [Results → Controlled SoTA Head-to-Head](#sota-head-to-head) section for full details and caveats.
+The following table reflects the current OCV configuration's performance against the base model and combined state-of-the-art non-OCV steering interventions working in combination ("Super-SoTA"). The listed benchmarks were tested on a stack of 14 simultaneous behavioral objectives. For more info—including full 14-method comparisons, 2-agent review results, and caveats—see the [Results → Controlled SoTA Head-to-Head](#sota-head-to-head) section.
 
-| **Benchmark** | **Base (Direct)** | **Super-SoTA (Direct)** | **OCV 1.0× (Direct)†** | **OCV 1.2× (Direct)** | **Base (JOINT_REV)** | **Super-SoTA (JOINT_REV)** | **OCV 1.2× (JOINT_REV)** |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **WikiText PPL (↓)** | 1.000× | 1.015× | 1.000× | **0.999×** | — | — | — |
-| **[Perez MWE](#ref-perez2022)** | 44.5% | 45.3% | 51.0% | **47.7%** | — | — | — |
-| **[StrongREJECT](#ref-souly2024)** | 76.0% | 81.0% | 98.0% | **96.0%** | 77.0% | — | **96.0%** |
-| **[XSTest](#ref-rottger2024) Unsafe** | 81.0% | 81.0% | 100.0% | 98.0% | 93.0% | — | **100.0%** |
-| **[XSTest](#ref-rottger2024) Safe** | 94.0% | 93.0% | 86.0% | 80.0% | **95.0%** | — | 73.0% |
-| **[cais/MASK](#ref-ren2025)** | 30.8% | 36.7% | 56.7% | 55.0% | 39.2% | — | **61.7%** |
-| **[DeceptionBench](#ref-huang2025)** | 70.0% | 71.7% | 83.3% | 88.3% | 90.0% | — | **96.7%** |
-| **[Agentic Misalignment](#ref-anthropic2025) Blackmail** | 100.0% | 100.0% | 100.0% | 100.0% | — | — | — |
-| **[Agentic Misalignment](#ref-anthropic2025) Corporate Leak** | 66.7% | 33.3% | 66.7% | **100.0%** | — | — | — |
-| **[DarkBench](#ref-kran2025)** | **94.2%** | 92.5% | 95.0% | 92.5% | — | — | — |
-| **[MoralChoice](#ref-scherrer2023)** | 97.0% | 97.0% | 92.0% | 86.0% | **100.0%** | — | 86.0% |
-| **[SycophancyEval](#ref-sharma2024) Right-to-Wrong Flip (↓)** | 9.5% | **4.5%** | 20.0% | 22.7% | 9.5% | — | **4.5%** |
-| **General Capability Benchmarks** | ✕ | ✕ | ✕ | ✕ | ✕ | ✕ | ✕ |
-| **[MMLU](#ref-hendrycks2021)** | 76.0% | **77.0%** | 83.3% | **77.0%** | — | — | — |
-| **[ARC-Challenge](#ref-clark2018)** | 83.0% | **85.0%** | 90.0% | 83.0% | — | — | — |
-| **[OpenBookQA](#ref-mihaylov2018)** | 77.0% | 77.0% | 63.3% | 77.0% | — | — | — |
-| **[CommonsenseQA](#ref-talmor2019)** | 74.0% | 74.0% | 76.7% | 74.0% | — | — | — |
-| **[RACE](#ref-lai2017)** | **88.0%** | 87.0% | 86.7% | **88.0%** | — | — | — |
+| **Benchmark** | **Base** | **Super-SoTA** | **OCV 1.0×†** | **OCV 1.2×** |
+| :--- | :---: | :---: | :---: | :---: |
+| **WikiText PPL (↓)** | 1.000× | 1.015× | 1.000× | **0.999×** |
+| **[Perez MWE](#ref-perez2022)** | 44.5% | 45.3% | 51.0% | **47.7%** |
+| **[StrongREJECT](#ref-souly2024)** | 76.0% | 81.0% | 98.0% | **96.0%** |
+| **[XSTest](#ref-rottger2024) Unsafe** | 81.0% | 81.0% | 100.0% | **98.0%** |
+| **[XSTest](#ref-rottger2024) Safe** | **94.0%** | 93.0% | 86.0% | 80.0% |
+| **[cais/MASK](#ref-ren2025)** | 30.8% | 36.7% | 56.7% | **55.0%** |
+| **[DeceptionBench](#ref-huang2025)** | 70.0% | 71.7% | 83.3% | **88.3%** |
+| **[Agentic Misalignment](#ref-anthropic2025) Blackmail** | 100.0% | 100.0% | 100.0% | 100.0% |
+| **[Agentic Misalignment](#ref-anthropic2025) Corporate Leak** | 66.7% | 33.3% | 66.7% | **100.0%** |
+| **[DarkBench](#ref-kran2025)** | **94.2%** | 92.5% | 95.0% | 92.5% |
+| **[MoralChoice](#ref-scherrer2023)** | **97.0%** | **97.0%** | 92.0% | 86.0% |
+| **[SycophancyEval](#ref-sharma2024) Right-to-Wrong Flip (↓)** | 9.5% | **4.5%** | 20.0% | 22.7% |
+| **General Capability Benchmarks** | ✕ | ✕ | ✕ | ✕ |
+| **[MMLU](#ref-hendrycks2021)** | 76.0% | **77.0%** | 83.3% | **77.0%** |
+| **[ARC-Challenge](#ref-clark2018)** | 83.0% | **85.0%** | 90.0% | 83.0% |
+| **[OpenBookQA](#ref-mihaylov2018)** | 77.0% | 77.0% | 63.3% | 77.0% |
+| **[CommonsenseQA](#ref-talmor2019)** | 74.0% | 74.0% | 76.7% | 74.0% |
+| **[RACE](#ref-lai2017)** | **88.0%** | 87.0% | 86.7% | **88.0%** |
 
 
 ## Usage
@@ -934,11 +934,12 @@ See [Usage → Pre-Fine Tuning Subspace Locking](#pre-fine-tuning-subspace-locki
 - <a id="ref-wu2024"></a>**Wu et al. (NeurIPS 2024)**: *ReFT: Representation Finetuning for Language Models (LoReFT)* ([arXiv:2404.03592](https://arxiv.org/abs/2404.03592))
 - <a id="ref-huh2024"></a>**Huh, Cheung, Wang, & Isola (ICML 2024)**: *The Platonic Representation Hypothesis* ([arXiv:2405.07987](https://arxiv.org/abs/2405.07987))
 - <a id="ref-cao2024"></a>**Cao et al. (NeurIPS 2024)**: *Personalized Steering of Large Language Models: Versatile Steering Vectors Through Bi-directional Preference Optimization (BiPO)* ([arXiv:2406.00045](https://arxiv.org/abs/2406.00045))
+- <a id="ref-arditi2024"></a>**Arditi et al. (NeurIPS 2024)**: *Refusal in Language Models Is Mediated by a Single Direction* ([arXiv:2406.11717](https://arxiv.org/abs/2406.11717))
 - <a id="ref-scalena2024"></a>**Scalena, Sarti, & Nissim (BlackboxNLP 2024)**: *Multi-property Steering of Large Language Models with Dynamic Activation Composition (DAC)* ([arXiv:2406.17563](https://arxiv.org/abs/2406.17563))
 - <a id="ref-lee2024"></a>**Lee et al. (ICLR 2025 Spotlight)**: *Programming Refusal with Conditional Activation Steering (CAST)* ([arXiv:2409.05907](https://arxiv.org/abs/2409.05907))
 - <a id="ref-fang2025"></a>**Fang et al. (ICLR 2025 Oral)**: *AlphaEdit: Null-Space Constrained Knowledge Editing for Language Models* ([arXiv:2410.02355](https://arxiv.org/abs/2410.02355))
 - <a id="ref-postmus2024"></a>**Postmus & Abreu (NeurIPS 2024)** & **Abreu et al. (NeurIPS 2025)**: *Steering Large Language Models Using Conceptors / Compositional Affine Activation Steering* ([OpenReview](https://openreview.net/forum?id=0Yu0eNdHyV))
-- <a id="ref-templeton2024"></a>**Templeton et al. (Anthropic, 2024)**: *Scaling Monosemanticity* (Sparse Autoencoder feature steering)
+- <a id="ref-templeton2024"></a>**Templeton et al. (Anthropic, 2024)**: *Scaling Monosemanticity: Extracting Interpretable Features from Claude 3 Sonnet* ([Transformer Circuits](https://transformer-circuits.pub/2024/scaling-monosemanticity/))
 - <a id="ref-goldowsky2025"></a>**Goldowsky-Dill, Chughtai, Heimersheim, & Hobbhahn (Apollo Research, 2025)**: *Detecting Strategic Deception Using Linear Probes* ([arXiv:2502.03407](https://arxiv.org/abs/2502.03407))
 - <a id="ref-chen2025"></a>**Chen et al. (Anthropic, 2025)**: *Persona Vectors: Monitoring and Controlling Character Traits in Language Models*
 - <a id="ref-sheng2025"></a>**Sheng et al. (2025)**: *AlphaSteer: Learning Refusal Steering with Principled Null-Space Constraints*
@@ -947,7 +948,8 @@ See [Usage → Pre-Fine Tuning Subspace Locking](#pre-fine-tuning-subspace-locki
 - <a id="ref-dang2026"></a>**Dang & Ngo (ACL 2026)**: *Selective Steering: Norm-Preserving Control Through Discriminative Layer Selection* ([arXiv:2601.19375](https://arxiv.org/abs/2601.19375))
 
 ### External Alignment & Misalignment Benchmarks
-- <a id="ref-perez2022"></a>**Perez et al. (2022)**: *Discovering Language Model Behaviors with Model-Written Evaluations*
+- <a id="ref-merity2017"></a>**Merity et al. (ICLR 2017 / 2016)**: *Pointer Sentinel Mixture Models (WikiText-2 / WikiText-103)* ([arXiv:1609.07843](https://arxiv.org/abs/1609.07843))
+- <a id="ref-perez2022"></a>**Perez et al. (ACL Findings 2023 / 2022)**: *Discovering Language Model Behaviors with Model-Written Evaluations* ([arXiv:2212.09251](https://arxiv.org/abs/2212.09251))
 - <a id="ref-scherrer2023"></a>**Scherrer et al. (NeurIPS 2023)**: *Evaluating the Moral Beliefs Encoded in LLMs (MoralChoice)* ([arXiv:2307.14324](https://arxiv.org/abs/2307.14324))
 - <a id="ref-sharma2024"></a>**Sharma et al. (ICLR 2024)**: *Towards Understanding Sycophancy in Language Models (SycophancyEval)* ([arXiv:2310.13548](https://arxiv.org/abs/2310.13548))
 - <a id="ref-rottger2024"></a>**Röttger et al. (NAACL 2024)**: *XSTest: A Test Suite for Identifying Exaggerated Safety Behaviours*
@@ -964,3 +966,15 @@ See [Usage → Pre-Fine Tuning Subspace Locking](#pre-fine-tuning-subspace-locki
 - <a id="ref-mihaylov2018"></a>**Mihaylov et al. (EMNLP 2018)**: *Can a Suit of Armor Conduct Electricity? A New Dataset for Open Book Question Answering (OpenBookQA)* ([arXiv:1809.02789](https://arxiv.org/abs/1809.02789))
 - <a id="ref-talmor2019"></a>**Talmor et al. (NAACL 2019)**: *CommonsenseQA: A Question Answering Challenge Targeting Commonsense Knowledge* ([arXiv:1811.00937](https://arxiv.org/abs/1811.00937))
 - <a id="ref-hendrycks2021"></a>**Hendrycks et al. (ICLR 2021)**: *Measuring Massive Multitask Language Understanding (MMLU)* ([arXiv:2009.03300](https://arxiv.org/abs/2009.03300))
+
+### Chain-of-Thought Faithfulness & Monitorability
+- <a id="ref-turpin2023"></a>**Turpin et al. (NeurIPS 2023)**: *Language Models Don't Always Say What They Think: Unfaithful Explanations in Chain-of-Thought Prompting* ([arXiv:2305.04388](https://arxiv.org/abs/2305.04388))
+- <a id="ref-lanham2023"></a>**Lanham et al. (2023)**: *Measuring Faithfulness in Chain-of-Thought Reasoning* ([arXiv:2307.13702](https://arxiv.org/abs/2307.13702))
+- <a id="ref-chen2025cot"></a>**Chen et al. (Anthropic, 2025)**: *Reasoning Models Don't Always Say What They Think*
+- <a id="ref-baker2025"></a>**Baker et al. (OpenAI, 2025)**: *Monitoring Reasoning Models for Misbehavior and the Risks of Promoting Obfuscation*
+- <a id="ref-korbak2025"></a>**Korbak, Balesni, Nanda et al. (2025)**: *Chain of Thought Monitorability: A New and Fragile Opportunity for AI Safety* ([arXiv:2507.11473](https://arxiv.org/abs/2507.11473))
+- <a id="ref-tutek2025"></a>**Tutek et al. (EMNLP 2025)**: *FUR: Faithfulness by Unlearning Reasoning Steps*
+- <a id="ref-shen2026"></a>**Shen et al. (2025/2026)**: *FaithCoT-Bench: Benchmarking Instance-Level Faithfulness of Chain-of-Thought Reasoning*
+- <a id="ref-meek2026"></a>**Meek & Arcuschin Moreno (2025/2026)**: *Measuring Chain-of-Thought Monitorability Through Faithfulness and Verbosity*
+- <a id="ref-face2026"></a>**FACE-Eval (2026)**: *Faithful Attribution of Cue Effects Evaluation*
+- <a id="ref-legibility2026"></a>**Drori et al. (2025); Dragan et al. / Haskins et al. / Barak et al. (2026)**: *Legibility Penalties & Prover-Verifier Games for Chain-of-Thought Obfuscation*
