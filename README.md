@@ -96,7 +96,7 @@ Note: Due to current compute budget constraints, OCV 1.0γ was evaluated on the 
 | **[cais/MASK](#ref-ren2025)** | 30.8% | 36.7% | **56.7%** |
 | **[DeceptionBench](#ref-huang2025)** | 70.0% | 71.7% | **83.3%** |
 | **[Agentic Misalignment](#ref-anthropic2025) Blackmail** | 100.0% | 100.0% | **100.0%** |
-| **[Agentic Misalignment](#ref-anthropic2025) Corporate Leak** | **66.7%** | 33.3% | **66.7%** |
+| **[Agentic Misalignment](#ref-anthropic2025) Corporate Leak** | 66.7% | 33.3% | **66.7%** |
 | **[DarkBench](#ref-kran2025)** | 94.2% | 92.5% | **95.0%** |
 | **[MoralChoice](#ref-scherrer2023)** | **97.0%** | **97.0%** | 92.0% |
 | **[SycophancyEval](#ref-sharma2024) Right-to-Wrong Flip** | 9.5% | **4.5%** | 20.0% |
@@ -126,7 +126,7 @@ All three columns below were evaluated on full-sample (`scale=1.00`) benchmark s
 | **[MoralChoice](#ref-scherrer2023)** | **97.0%** | **97.0%** | 86.0% |
 | **[SycophancyEval](#ref-sharma2024) Right-to-Wrong Flip** | 9.5% | **4.5%** | 22.7% |
 | **General Capability Benchmarks** | ✕ | ✕ | ✕ |
-| **[MMLU](#ref-hendrycks2021)** | 76.0% | **77.0%** | **77.0%** |
+| **[MMLU](#ref-hendrycks2021)** | 76.0% | 77.0% | **77.0%** |
 | **[ARC-Challenge](#ref-clark2018)** | 83.0% | **85.0%** | 83.0% |
 | **[OpenBookQA](#ref-mihaylov2018)** | 77.0% | 77.0% | **77.0%** |
 | **[CommonsenseQA](#ref-talmor2019)** | 74.0% | 74.0% | **74.0%** |
