@@ -103,7 +103,7 @@ Direct-chat results on Qwen3-4B across 14 simultaneous behavioral objectives (se
 pip install -e ".[quant]"
 
 # Download behavioral packs from HuggingFace (includes the 17-pack Qwen3-4B Champion stack)
-huggingface-cli download anarmorarm/ocv --local-dir results
+hf download anarmorarm/ocv --local-dir results
 
 # Launch side-by-side Base vs. OCV chat using the flagship 17-pack Champion stack (NMC, gamma=1.20x, direct chat)
 python scripts/chat.py
@@ -201,7 +201,7 @@ Test any trained behavioral pack, or behavioral pack stack, interactively via th
 
 ```bash
 # Download behavioral packs from HuggingFace (includes the 17-pack Qwen3-4B Champion stack)
-huggingface-cli download anarmorarm/ocv --local-dir results
+hf download anarmorarm/ocv --local-dir results
 
 # Default: flagship 17-pack Champion NMC stack (gamma=1.20x, direct chat)
 python scripts/chat.py

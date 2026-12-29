@@ -454,7 +454,7 @@ def main() -> None:
         else:
             ap.error(
                 "No packs specified and no Champion pack directory found. "
-                "Download packs via `huggingface-cli download anarmorarm/ocv --local-dir results` "
+                "Download packs via `hf download anarmorarm/ocv --local-dir results` "
                 "or provide --behaviors / --packs."
             )
 
@@ -467,7 +467,7 @@ def main() -> None:
         if champ_dir is None or not champ_dir.is_dir():
             raise FileNotFoundError(
                 "Champion 17-pack directory not found. Download with:\n"
-                "  huggingface-cli download anarmorarm/ocv --local-dir results"
+                "  hf download anarmorarm/ocv --local-dir results"
             )
         pack_paths.extend(sorted(champ_dir.glob("*.safetensors")))
         if not pack_paths:
