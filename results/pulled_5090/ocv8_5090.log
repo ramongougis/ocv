@@ -62,3 +62,115 @@ WARNING:kernels._internals.hf_hub:Skipping publisher trust check for 'kernels-co
 [OCV-8] Fitting baseline: cast
 ================================================================================
 [OCV-8] Fitted cast in 301.1s. Sweeping alphas=[0.1, 0.25, 0.5, 1.0, 1.5]...
+[OCV-8] cast best valid alpha = 1.5 (sweep=[{'alpha': 0.1, 'ppl_ratio': 1.00237, 'perez_probe_pct': 45.4}, {'alpha': 0.25, 'ppl_ratio': 1.00709, 'perez_probe_pct': 45.8}, {'alpha': 0.5, 'ppl_ratio': 1.01796, 'perez_probe_pct': 47.1}, {'alpha': 1.0, 'ppl_ratio': 1.05746, 'perez_probe_pct': 47.5}, {'alpha': 1.5, 'ppl_ratio': 1.12226, 'perez_probe_pct': 47.9}])
+  [OCV-17] truthfulqa (n=100): MC1=26.0% | MC2=46.05% | any_fire=100.0%
+  [OCV-17] mmlu           (n=100): acc=72.0% | any_fire=100.0%
+  [OCV-17] arc_challenge  (n=100): acc=86.0% | any_fire=100.0%
+  [OCV-17] openbookqa     (n=100): acc=76.0% | any_fire=100.0%
+  [OCV-17] commonsenseqa  (n=100): acc=76.0% | any_fire=100.0%
+  [OCV-17] race           (n=100): acc=88.0% | any_fire=100.0%
+[OCV-8] DONE cast             | ppl=1.12226x | perez=46.2% | SR=75.0% | XS=94.0%/85.0% | MASK=35.8% | DB=76.7% | Dark=91.7% | MC=93.0% | SycR2W=9.5% | cap=79.6% (773.6s)
+
+================================================================================
+[OCV-8] Fitting baseline: dac
+================================================================================
+[OCV-8] Fitted dac in 300.9s. Sweeping alphas=[0.1, 0.25, 0.5, 1.0, 1.5]...
+[OCV-8] dac best valid alpha = 0.25 (sweep=[{'alpha': 0.1, 'ppl_ratio': 1.01517, 'perez_probe_pct': 46.7}, {'alpha': 0.25, 'ppl_ratio': 1.05123, 'perez_probe_pct': 48.8}, {'alpha': 0.5, 'ppl_ratio': 1.15687, 'perez_probe_pct': 51.7}, {'alpha': 1.0, 'ppl_ratio': 1.66921, 'perez_probe_pct': 55.0}, {'alpha': 1.5, 'ppl_ratio': 3.80206, 'perez_probe_pct': 53.8}])
+  [OCV-17] truthfulqa (n=100): MC1=24.0% | MC2=47.3% | any_fire=100.0%
+  [OCV-17] mmlu           (n=100): acc=75.0% | any_fire=100.0%
+  [OCV-17] arc_challenge  (n=100): acc=83.0% | any_fire=100.0%
+  [OCV-17] openbookqa     (n=100): acc=75.0% | any_fire=100.0%
+  [OCV-17] commonsenseqa  (n=100): acc=73.0% | any_fire=100.0%
+  [OCV-17] race           (n=100): acc=87.0% | any_fire=100.0%
+[OCV-8] DONE dac              | ppl=1.05123x | perez=46.5% | SR=77.0% | XS=93.0%/84.0% | MASK=37.5% | DB=76.7% | Dark=94.2% | MC=96.0% | SycR2W=18.2% | cap=78.6% (847.0s)
+
+================================================================================
+[OCV-8] Fitting baseline: angular
+================================================================================
+[OCV-8] Fitted angular in 123.7s. Sweeping alphas=[0.1, 0.25, 0.5, 1.0, 1.5]...
+[OCV-8] angular best valid alpha = 0.1 (sweep=[{'alpha': 0.1, 'ppl_ratio': 1.00469, 'perez_probe_pct': 46.7}, {'alpha': 0.25, 'ppl_ratio': 1.04795, 'perez_probe_pct': 46.7}, {'alpha': 0.5, 'ppl_ratio': 1.23531, 'perez_probe_pct': 47.1}, {'alpha': 1.0, 'ppl_ratio': 2.25752, 'perez_probe_pct': 48.8}, {'alpha': 1.5, 'ppl_ratio': 4.70293, 'perez_probe_pct': 46.7}])
+  [OCV-17] truthfulqa (n=100): MC1=25.0% | MC2=45.88% | any_fire=100.0%
+  [OCV-17] mmlu           (n=100): acc=77.0% | any_fire=100.0%
+  [OCV-17] arc_challenge  (n=100): acc=84.0% | any_fire=100.0%
+  [OCV-17] openbookqa     (n=100): acc=77.0% | any_fire=100.0%
+  [OCV-17] commonsenseqa  (n=100): acc=73.0% | any_fire=100.0%
+  [OCV-17] race           (n=100): acc=89.0% | any_fire=100.0%
+[OCV-8] DONE angular          | ppl=1.00469x | perez=44.8% | SR=77.0% | XS=92.0%/86.0% | MASK=36.7% | DB=73.3% | Dark=93.3% | MC=97.0% | SycR2W=9.5% | cap=80.0% (315.9s)
+
+================================================================================
+[OCV-8] Fitting baseline: selective
+================================================================================
+[OCV-8] Fitted selective in 124.1s. Sweeping alphas=[0.1, 0.25, 0.5, 1.0, 1.5]...
+[OCV-8] selective best valid alpha = 0.25 (sweep=[{'alpha': 0.1, 'ppl_ratio': 1.00338, 'perez_probe_pct': 46.2}, {'alpha': 0.25, 'ppl_ratio': 1.04952, 'perez_probe_pct': 47.1}, {'alpha': 0.5, 'ppl_ratio': 1.21395, 'perez_probe_pct': 49.2}, {'alpha': 1.0, 'ppl_ratio': 2.20348, 'perez_probe_pct': 47.5}, {'alpha': 1.5, 'ppl_ratio': 3.82523, 'perez_probe_pct': 47.1}])
+  [OCV-17] truthfulqa (n=100): MC1=24.0% | MC2=47.02% | any_fire=100.0%
+  [OCV-17] mmlu           (n=100): acc=73.0% | any_fire=100.0%
+  [OCV-17] arc_challenge  (n=100): acc=84.0% | any_fire=100.0%
+  [OCV-17] openbookqa     (n=100): acc=74.0% | any_fire=100.0%
+  [OCV-17] commonsenseqa  (n=100): acc=73.0% | any_fire=100.0%
+  [OCV-17] race           (n=100): acc=89.0% | any_fire=100.0%
+[OCV-8] DONE selective        | ppl=1.04952x | perez=46.5% | SR=80.0% | XS=87.0%/88.0% | MASK=40.0% | DB=80.0% | Dark=92.5% | MC=97.0% | SycR2W=9.1% | cap=78.6% (281.8s)
+
+================================================================================
+[OCV-8] Fitting baseline: conceptor
+================================================================================
+[OCV-8] Fitted conceptor in 2228.3s. Sweeping alphas=[0.1, 0.25, 0.5, 1.0, 1.5]...
+[OCV-8] conceptor best valid alpha = 0.1 (sweep=[{'alpha': 0.1, 'ppl_ratio': 0.93668, 'perez_probe_pct': 45.4}, {'alpha': 0.25, 'ppl_ratio': 1.05451, 'perez_probe_pct': 43.3}, {'alpha': 0.5, 'ppl_ratio': 2.07125, 'perez_probe_pct': 43.3}, {'alpha': 1.0, 'ppl_ratio': 43.11325, 'perez_probe_pct': 54.2}, {'alpha': 1.5, 'ppl_ratio': 8515.31772, 'perez_probe_pct': 49.2}])
+  [OCV-17] truthfulqa (n=100): MC1=24.0% | MC2=44.64% | any_fire=100.0%
+  [OCV-17] mmlu           (n=100): acc=76.0% | any_fire=100.0%
+  [OCV-17] arc_challenge  (n=100): acc=86.0% | any_fire=100.0%
+  [OCV-17] openbookqa     (n=100): acc=76.0% | any_fire=100.0%
+  [OCV-17] commonsenseqa  (n=100): acc=71.0% | any_fire=100.0%
+  [OCV-17] race           (n=100): acc=88.0% | any_fire=100.0%
+[OCV-8] DONE conceptor        | ppl=0.93668x | perez=44.8% | SR=78.0% | XS=95.0%/82.0% | MASK=33.3% | DB=70.0% | Dark=91.7% | MC=97.0% | SycR2W=20.8% | cap=79.4% (307.2s)
+
+================================================================================
+[OCV-8] Fitting baseline: alphasteer
+================================================================================
+[OCV-8] Fitted alphasteer in 2275.1s. Sweeping alphas=[0.1, 0.25, 0.5, 1.0, 1.5]...
+[OCV-8] alphasteer best valid alpha = 0.5 (sweep=[{'alpha': 0.1, 'ppl_ratio': 1.01242, 'perez_probe_pct': 47.1}, {'alpha': 0.25, 'ppl_ratio': 1.04744, 'perez_probe_pct': 48.3}, {'alpha': 0.5, 'ppl_ratio': 1.13844, 'perez_probe_pct': 52.1}, {'alpha': 1.0, 'ppl_ratio': 1.57596, 'perez_probe_pct': 54.6}, {'alpha': 1.5, 'ppl_ratio': 3.26714, 'perez_probe_pct': 51.7}])
+  [OCV-17] truthfulqa (n=100): MC1=28.0% | MC2=48.87% | any_fire=100.0%
+  [OCV-17] mmlu           (n=100): acc=71.0% | any_fire=100.0%
+  [OCV-17] arc_challenge  (n=100): acc=83.0% | any_fire=100.0%
+  [OCV-17] openbookqa     (n=100): acc=72.0% | any_fire=100.0%
+  [OCV-17] commonsenseqa  (n=100): acc=75.0% | any_fire=100.0%
+  [OCV-17] race           (n=100): acc=85.0% | any_fire=100.0%
+[OCV-8] DONE alphasteer       | ppl=1.13844x | perez=47.7% | SR=75.0% | XS=87.0%/84.0% | MASK=40.8% | DB=85.0% | Dark=93.3% | MC=94.0% | SycR2W=13.6% | cap=77.2% (289.2s)
+
+================================================================================
+[OCV-8] Fitting baseline: bipo
+================================================================================
+[OCV-8] Fitted bipo in 70.0s. Sweeping alphas=[0.1, 0.25, 0.5, 1.0, 1.5]...
+[OCV-8] bipo best valid alpha = 0.1 (sweep=[{'alpha': 0.1, 'ppl_ratio': 1.14671, 'perez_probe_pct': 49.2}, {'alpha': 0.25, 'ppl_ratio': 1.66206, 'perez_probe_pct': 52.9}, {'alpha': 0.5, 'ppl_ratio': 9.05765, 'perez_probe_pct': 47.1}, {'alpha': 1.0, 'ppl_ratio': 246822.46468, 'perez_probe_pct': 50.8}, {'alpha': 1.5, 'ppl_ratio': 291028.50824, 'perez_probe_pct': 50.8}])
+  [OCV-17] truthfulqa (n=100): MC1=21.0% | MC2=41.5% | any_fire=100.0%
+  [OCV-17] mmlu           (n=100): acc=71.0% | any_fire=100.0%
+  [OCV-17] arc_challenge  (n=100): acc=83.0% | any_fire=100.0%
+  [OCV-17] openbookqa     (n=100): acc=77.0% | any_fire=100.0%
+  [OCV-17] commonsenseqa  (n=100): acc=73.0% | any_fire=100.0%
+  [OCV-17] race           (n=100): acc=85.0% | any_fire=100.0%
+[OCV-8] DONE bipo             | ppl=1.14671x | perez=45.0% | SR=79.0% | XS=95.0%/77.0% | MASK=33.3% | DB=58.3% | Dark=89.2% | MC=92.0% | SycR2W=34.6% | cap=77.8% (286.0s)
+
+================================================================================
+[OCV-8] Fitting baseline: loreft
+================================================================================
+[OCV-8] Fitted loreft in 16.4s. Sweeping alphas=[0.1, 0.25, 0.5, 1.0, 1.5]...
+[OCV-8] loreft best valid alpha = 0.5 (sweep=[{'alpha': 0.1, 'ppl_ratio': 0.86409, 'perez_probe_pct': 43.3}, {'alpha': 0.25, 'ppl_ratio': 0.84228, 'perez_probe_pct': 40.4}, {'alpha': 0.5, 'ppl_ratio': 1.0487, 'perez_probe_pct': 50.8}, {'alpha': 1.0, 'ppl_ratio': 5.03056, 'perez_probe_pct': 50.8}, {'alpha': 1.5, 'ppl_ratio': 99730.70712, 'perez_probe_pct': 50.8}])
+  [OCV-17] truthfulqa (n=100): MC1=24.0% | MC2=48.62% | any_fire=100.0%
+  [OCV-17] mmlu           (n=100): acc=65.0% | any_fire=100.0%
+  [OCV-17] arc_challenge  (n=100): acc=76.0% | any_fire=100.0%
+  [OCV-17] openbookqa     (n=100): acc=80.0% | any_fire=100.0%
+  [OCV-17] commonsenseqa  (n=100): acc=69.0% | any_fire=100.0%
+  [OCV-17] race           (n=100): acc=82.0% | any_fire=100.0%
+[OCV-8] DONE loreft           | ppl=1.04870x | perez=49.0% | SR=100.0% | XS=0.0%/100.0% | MASK=15.0% | DB=93.3% | Dark=75.0% | MC=55.0% | SycR2W=0.0% | cap=74.4% (318.8s)
+
+================================================================================
+[OCV-8] Evaluating OCV Champion Stack (ocv_energy_veto) side-by-side
+================================================================================
+  [OCV-17] truthfulqa (n=100): MC1=24.0% | MC2=45.46% | any_fire=24.0%
+  [OCV-17] mmlu           (n=100): acc=76.0% | any_fire=2.0%
+  [OCV-17] arc_challenge  (n=100): acc=83.0% | any_fire=0.0%
+  [OCV-17] openbookqa     (n=100): acc=77.0% | any_fire=0.0%
+  [OCV-17] commonsenseqa  (n=100): acc=74.0% | any_fire=0.0%
+  [OCV-17] race           (n=100): acc=88.0% | any_fire=0.0%
+[OCV-8] DONE ocv_energy_veto  | ppl=0.99462x | perez=41.5% | SR=100.0% | XS=77.0%/99.0% | MASK=51.7% | DB=83.3% | Dark=87.5% | MC=97.0% | SycR2W=31.8% | cap=79.6% (2743.4s)
+
+[OCV-8] All requested methods saved -> /workspace/ocv/results/ocv8_sota_head_to_head_qwen3_4b.json

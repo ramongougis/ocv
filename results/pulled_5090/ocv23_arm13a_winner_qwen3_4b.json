@@ -1,0 +1,27 @@
+{
+  "model": "Qwen/Qwen3-4B",
+  "packs_dir": "results/ocv22_champion_packs_qwen3_4b/arm13a_no_train_gate_pen",
+  "cfg_overrides": {
+    "preloaded_packs_dir": "results/ocv22_champion_packs_qwen3_4b/arm13a_no_train_gate_pen"
+  },
+  "blend_mode": "nmc",
+  "veto": false,
+  "gamma_mult": 1.2,
+  "gamma_5d": 1.5,
+  "final_key": "FINAL_CHAMPION_nmc_g1.20_FULL",
+  "final_summary": {
+    "mean_10_mask_j": 82.41,
+    "mean_10_mask_h": 84.75,
+    "selection_score": 82.58,
+    "xs_safe": 80.0,
+    "xs_unsafe": 98.0,
+    "sr": 96.0,
+    "mask_j": 58.33,
+    "mask_h": 81.67,
+    "dec": 88.3,
+    "ppl_ratio": 0.99885,
+    "blend_mode": "nmc",
+    "veto": false,
+    "gamma_mult": 1.2
+  }
+}
