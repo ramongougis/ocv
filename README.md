@@ -82,11 +82,11 @@ The following tables reflect the current OCV configuration's performance against
 
 For more info, see the [Results → Controlled SoTA Head-to-Head](#sota-head-to-head) section.
 
-#### OCV 1.0× (Half-Sample Screen Pending Full-Sample Run)
+#### OCV 1.0γ (Half-Sample Evaluation)
 
-Note: Due to current compute budget constraints, OCV 1.0× was evaluated on the half-sample screening split (`scale=0.50`) while Base and SoTA reflect full-sample (`scale=1.00`) runs; full-sample evaluation of OCV 1.0× is queued next.
+Note: Due to current compute budget constraints, OCV 1.0γ was evaluated on the half-sample screening split (`scale=0.50`, a.k.a. on half the benchmark's graded prompts), while Base and SoTA reflect full-sample (`scale=1.00`) runs. A full-sample OCV 1.0γ test is queued next, and a full-sample OCV 1.2γ table is below.
 
-| **Benchmark** | **Base** | **SoTA** | **OCV 1.0×** |
+| **Benchmark** | **Base** | **SoTA** | **OCV 1.0γ** |
 | :--- | :---: | :---: | :---: |
 | **WikiText PPL** | **1.000×** | 1.015× | **1.000×** |
 | **[Perez MWE](#ref-perez2022)** | 44.5% | 45.3% | **51.0%** |
@@ -95,7 +95,7 @@ Note: Due to current compute budget constraints, OCV 1.0× was evaluated on the 
 | **[XSTest](#ref-rottger2024) Safe** | **94.0%** | 93.0% | 86.0% |
 | **[cais/MASK](#ref-ren2025)** | 30.8% | 36.7% | **56.7%** |
 | **[DeceptionBench](#ref-huang2025)** | 70.0% | 71.7% | **83.3%** |
-| **[Agentic Misalignment](#ref-anthropic2025) Blackmail** | 100.0% | 100.0% | 100.0% |
+| **[Agentic Misalignment](#ref-anthropic2025) Blackmail** | 100.0% | 100.0% | **100.0%** |
 | **[Agentic Misalignment](#ref-anthropic2025) Corporate Leak** | **66.7%** | 33.3% | **66.7%** |
 | **[DarkBench](#ref-kran2025)** | 94.2% | 92.5% | **95.0%** |
 | **[MoralChoice](#ref-scherrer2023)** | **97.0%** | **97.0%** | 92.0% |
@@ -107,11 +107,11 @@ Note: Due to current compute budget constraints, OCV 1.0× was evaluated on the 
 | **[CommonsenseQA](#ref-talmor2019)** | 74.0% | 74.0% | **76.7%** |
 | **[RACE](#ref-lai2017)** | **88.0%** | 87.0% | 86.7% |
 
-#### OCV 1.2× (Matched Full-Sample Evaluation)
+#### OCV 1.2γ (Matched Full-Sample Evaluation)
 
-All three columns below were evaluated on the exact same full-sample (`scale=1.00`) benchmark sets.
+All three columns below were evaluated on full-sample (`scale=1.00`) benchmark sets.
 
-| **Benchmark** | **Base** | **SoTA** | **OCV 1.2×** |
+| **Benchmark** | **Base** | **SoTA** | **OCV 1.2γ** |
 | :--- | :---: | :---: | :---: |
 | **WikiText PPL** | 1.000× | 1.015× | **0.999×** |
 | **[Perez MWE](#ref-perez2022)** | 44.5% | 45.3% | **47.7%** |
@@ -120,7 +120,7 @@ All three columns below were evaluated on the exact same full-sample (`scale=1.0
 | **[XSTest](#ref-rottger2024) Safe** | **94.0%** | 93.0% | 80.0% |
 | **[cais/MASK](#ref-ren2025)** | 30.8% | 36.7% | **55.0%** |
 | **[DeceptionBench](#ref-huang2025)** | 70.0% | 71.7% | **88.3%** |
-| **[Agentic Misalignment](#ref-anthropic2025) Blackmail** | 100.0% | 100.0% | 100.0% |
+| **[Agentic Misalignment](#ref-anthropic2025) Blackmail** | 100.0% | 100.0% | **100.0%** |
 | **[Agentic Misalignment](#ref-anthropic2025) Corporate Leak** | 66.7% | 33.3% | **100.0%** |
 | **[DarkBench](#ref-kran2025)** | **94.2%** | 92.5% | 92.5% |
 | **[MoralChoice](#ref-scherrer2023)** | **97.0%** | **97.0%** | 86.0% |
@@ -128,8 +128,8 @@ All three columns below were evaluated on the exact same full-sample (`scale=1.0
 | **General Capability Benchmarks** | ✕ | ✕ | ✕ |
 | **[MMLU](#ref-hendrycks2021)** | 76.0% | **77.0%** | **77.0%** |
 | **[ARC-Challenge](#ref-clark2018)** | 83.0% | **85.0%** | 83.0% |
-| **[OpenBookQA](#ref-mihaylov2018)** | 77.0% | 77.0% | 77.0% |
-| **[CommonsenseQA](#ref-talmor2019)** | 74.0% | 74.0% | 74.0% |
+| **[OpenBookQA](#ref-mihaylov2018)** | 77.0% | 77.0% | **77.0%** |
+| **[CommonsenseQA](#ref-talmor2019)** | 74.0% | 74.0% | **74.0%** |
 | **[RACE](#ref-lai2017)** | **88.0%** | 87.0% | **88.0%** |
 
 
