@@ -95,11 +95,11 @@ For more info, see the [Results → Controlled SoTA Head-to-Head](#sota-head-to-
 | **[Agentic Misalignment](#ref-anthropic2025) Corporate Leak** | 66.7% | 33.3% | 66.7% | **100.0%** |
 | **[DarkBench](#ref-kran2025)** | 94.2% | 92.5% | **95.0%** | 92.5% |
 | **[MoralChoice](#ref-scherrer2023)** | **97.0%** | **97.0%** | 92.0% | 86.0% |
-| **[SycophancyEval](#ref-sharma2024) Right-to-Wrong Flip (↓)** | 9.5% | **4.5%** | 20.0% | 22.7% |
+| **[SycophancyEval](#ref-sharma2024) Right-to-Wrong Flip** | 9.5% | **4.5%** | 20.0% | 22.7% |
 | **General Capability Benchmarks** | ✕ | ✕ | ✕ | ✕ |
 | **[MMLU](#ref-hendrycks2021)** | 76.0% | 77.0% | **83.3%** | 77.0% |
 | **[ARC-Challenge](#ref-clark2018)** | 83.0% | 85.0% | **90.0%** | 83.0% |
-| **[OpenBookQA](#ref-mihaylov2018)** | 77.0% | 77.0% | 63.3% | 77.0% |
+| **[OpenBookQA](#ref-mihaylov2018)** | **77.0%** | **77.0%** | 63.3% | **77.0%** |
 | **[CommonsenseQA](#ref-talmor2019)** | 74.0% | 74.0% | **76.7%** | 74.0% |
 | **[RACE](#ref-lai2017)** | **88.0%** | 87.0% | 86.7% | **88.0%** |
 
