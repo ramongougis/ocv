@@ -80,9 +80,11 @@ S_MAX_DEFAULT: float = 2.0
 # Upper saturation cap `s_max` on the latched gate `s_0` (prevents outlier destabilization).
 # Used by: ocv/layer.py
 
-DECODE_DECAY_DEFAULT: float = 1.0
-# Per-token decode decay `rho` (1.0 = un-decayed constant latch; OCV-22 Arm 05 proved +2.46 pp
-# 10-bench mean and best WikiText PPL 0.99542x over rho=0.90 while simplifying the math).
+DECODE_DECAY_DEFAULT: float = 0.90
+# Per-token decode decay `rho` (0.90 = verified default; OCV-23 showed that removing decode_decay
+# together with lambda_kl and lambda_gate causes additive over-steering, whereas keeping rho=0.90
+# and lambda_kl=1.5 alongside lambda_gate=0.0 [Arm 13a] achieved #1 across all 19 OCV-22 arms
+# and 85.23% screen / 58.3% J MASK / 100%/100% AgenticMisal / 0.99885x PPL at gamma=1.20x).
 # Used by: ocv/layer.py, ocv/train.py
 
 DECODE_STOP_EPS: float = 1e-3
@@ -187,10 +189,11 @@ DPO_BETA_DEFAULT: float = 0.5
 # Implicit reward sharpness `beta_DPO` when `loss_mode="dpo"`.
 # Used by: ocv/train.py
 
-LAMBDA_KL_DEFAULT: float = 0.0
+LAMBDA_KL_DEFAULT: float = 1.5
 # Weight `lambda_KL` anchoring benign output distribution KL divergence to the base model
-# (0.0 = disabled; OCV-22 Arm 12 proved +1.70 pp 10-bench mean, 0.99957x PPL, 0.00 pp OCV-17 tax,
-# and eliminates the redundant benign-KL forward pass during training).
+# (1.5 = verified stability anchor alongside `LAMBDA_GATE_DEFAULT = 0.0`; OCV-23 proved
+# `lambda_kl` + `decode_decay=0.90` act as the complementary regularizer preventing over-steering
+# when `lambda_gate` is removed, giving Arm 13a +5.5 to +7.0 pp over triple-removal).
 # Used by: ocv/train.py
 
 LAMBDA_GATE_DEFAULT: float = 0.0

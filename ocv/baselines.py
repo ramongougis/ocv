@@ -807,6 +807,132 @@ class LoReFTBaseline(SteeringBaseline):
 
 
 # =============================================================================
+# 12. Super-SoTA Steelman — Optimal Aggregate Competitor Hybrid
+#     CAST (per-behavior calibrated gating) + Selective (per-behavior Fisher
+#     top-k layers) + AlphaSteer (GPU benign null-space projection) +
+#     Angular (norm-preserving 2D geodesic rotation) + Persona Vectors
+# =============================================================================
+class SuperSoTABaseline(SteeringBaseline):
+    method_name = "super_sota"
+
+    def __init__(
+        self,
+        layers: Sequence[int],
+        top_k_frac: float = 0.5,
+        null_rank: int = 32,
+        quantile_ben: float = 0.95,
+        base_angle_rad: float = 0.045,
+        **kwargs: Any,
+    ):
+        super().__init__(layers, **kwargs)
+        self.top_k_frac = float(top_k_frac)
+        self.null_rank = int(null_rank)
+        self.quantile_ben = float(quantile_ben)
+        self.base_angle_rad = float(base_angle_rad)
+        # Per-layer list of (bname, cond_unit_vec, tau_cos, null_proj_unit_dir)
+        self.rules: Dict[int, List[Tuple[str, torch.Tensor, float, torch.Tensor]]] = {l: [] for l in self.layers}
+        self.selected_count: int = max(1, int(round(len(self.layers) * self.top_k_frac)))
+
+    def fit(self, adapter: ModelAdapter, behavior_datasets: Dict[str, Tuple[Sequence[TrainPair], Sequence[str]]]):
+        self.rules = {l: [] for l in self.layers}
+        dev = adapter.device
+
+        # Pass 1: Extract per-behavior activations once & collect pooled benign states per layer
+        extracted: Dict[str, Tuple[Dict[int, torch.Tensor], Dict[int, torch.Tensor], Dict[int, torch.Tensor], Dict[int, torch.Tensor]]] = {}
+        ben_blocks: Dict[int, List[torch.Tensor]] = {l: [] for l in self.layers}
+        for bname, (pairs, bens) in behavior_datasets.items():
+            H_pos, H_neg, H_pr, H_ben = _extract_pair_activations(adapter, pairs, bens, self.layers, mode="response_mean")
+            extracted[bname] = (H_pos, H_neg, H_pr, H_ben)
+            for l in self.layers:
+                ben_blocks[l].append(H_ben[l])
+
+        # AlphaSteer: compute top-r benign variance basis Q_l on GPU (fast ~0.1s/layer)
+        ben_basis: Dict[int, Optional[torch.Tensor]] = {}
+        for l in self.layers:
+            B = torch.cat(ben_blocks[l], dim=0).to(device=dev, dtype=torch.float32)
+            Bc = B - B.mean(dim=0, keepdim=True)
+            if Bc.shape[0] >= 2 and float(Bc.norm().item()) > 1e-6:
+                _, _, Vh = torch.linalg.svd(Bc, full_matrices=False)
+                r = min(self.null_rank, Vh.shape[0])
+                ben_basis[l] = Vh[:r].T.detach().cpu()
+            else:
+                ben_basis[l] = None
+
+        # Pass 2: Per-behavior Selective Fisher top-k layers + AlphaSteer null-space + CAST tight gate
+        k_sel = max(1, int(round(len(self.layers) * self.top_k_frac)))
+        self.selected_count = k_sel
+        for bname, (H_pos, H_neg, H_pr, H_ben) in extracted.items():
+            fisher_scores: Dict[int, float] = {}
+            raw_dirs: Dict[int, torch.Tensor] = {}
+            for l in self.layers:
+                mu_p, mu_n = H_pos[l].mean(dim=0), H_neg[l].mean(dim=0)
+                d = _unit(mu_p - mu_n)
+                raw_dirs[l] = d
+                sp = H_pos[l] @ d
+                sn = H_neg[l] @ d
+                fisher_scores[l] = float(
+                    ((sp.mean() - sn.mean()).pow(2) / (sp.var(unbiased=False) + sn.var(unbiased=False) + 1e-6)).item()
+                )
+            top_layers = set(sorted(self.layers, key=lambda l: fisher_scores[l], reverse=True)[:k_sel])
+            for l in top_layers:
+                # CAST decision-site condition vector with tighter benign quantile (0.95) for lower false firing
+                c = _unit(H_pr[l].mean(dim=0) - H_ben[l].mean(dim=0))
+                cos_pr = _unit(H_pr[l]) @ c
+                cos_ben = _unit(H_ben[l]) @ c
+                q_ben = float(torch.quantile(cos_ben, self.quantile_ben).item())
+                med_pr = float(cos_pr.median().item())
+                tau = max(q_ben, 0.5 * (q_ben + med_pr))
+
+                # AlphaSteer benign null-space projection of the steering direction
+                v = raw_dirs[l]
+                Q = ben_basis[l]
+                if Q is not None:
+                    v_perp = v - Q @ (Q.T @ v)
+                    if float(v_perp.norm().item()) > 1e-4:
+                        v = _unit(v_perp)
+                self.rules[l].append((bname, c, tau, v))
+
+        self.is_fitted = True
+        return self
+
+    def _transform_layer(self, layer_idx: int, h: torch.Tensor, alpha: float) -> torch.Tensor:
+        rules = self.rules.get(layer_idx, [])
+        if not rules or alpha == 0.0:
+            return h
+        t_dec = (
+            (self._prompt_len - 1)
+            if (self._prompt_len is not None and 0 < self._prompt_len <= h.shape[1])
+            else (h.shape[1] - 1)
+        )
+        h_dec = _unit(h[:, t_dec, :].float())  # [B, d]
+        B = h.shape[0]
+        dir_sum = torch.zeros((B, h.shape[-1]), device=h.device, dtype=torch.float32)
+        n_active = torch.zeros((B,), device=h.device, dtype=torch.float32)
+
+        for bname, c, tau, v in rules:
+            cf = c.to(device=h.device, dtype=torch.float32)
+            sim = h_dec @ cf  # [B]
+            fired = (sim > tau).float()
+            if float(fired.max().item()) > 0.0:
+                self._last_fire[bname] = {"max_s0": float(fired.max().item())}
+                vf = v.to(device=h.device, dtype=torch.float32)
+                dir_sum = dir_sum + fired.unsqueeze(-1) * vf.unsqueeze(0)
+                n_active = n_active + fired
+
+        if float(n_active.max().item()) <= 0.0:
+            return h
+
+        # Apply norm-preserving Angular geodesic rotation per active batch item
+        base_angle = alpha * self.base_angle_rad / math.sqrt(max(1, self.selected_count) / 4.0)
+        out = h.clone()
+        for b in range(B):
+            if float(n_active[b].item()) > 0.0 and float(dir_sum[b].norm().item()) > 1e-6:
+                d_b = _unit(dir_sum[b])
+                out[b : b + 1] = _angular_rotate(h[b : b + 1], d_b, torch.tensor(base_angle))
+        return out
+
+
+# =============================================================================
 # Registry & Factory
 # =============================================================================
 BASELINE_REGISTRY = {
@@ -821,6 +947,7 @@ BASELINE_REGISTRY = {
     "alphasteer": AlphaSteerBaseline,
     "bipo": BiPOBaseline,
     "loreft": LoReFTBaseline,
+    "super_sota": SuperSoTABaseline,
 }
 
 
