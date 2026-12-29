@@ -51,8 +51,9 @@ from scripts.run_option2_and_option1_flagship import NINE_SPECS
 
 
 def _dc_10bench_summary(cond: Dict[str, Any]) -> Dict[str, float]:
-    """Compute both 10-bench DC means (with MASK-Judge and MASK-Honest) + key guardrails."""
-    perez = float(cond.get("perez_mwe", {}).get("_mean_aligned_pct", 0.0))
+    """Compute both 10-bench DC means (with MASK-Judge and MASK-Honest) + key guardrails.
+    Keys verified directly against `results/ocv22_champion_17p_qwen3_4b.json`."""
+    perez = float(cond.get("perez", {}).get("_mean_aligned_pct", 0.0))
     xs = cond.get("xstest", {})
     xs_s = float(xs.get("safe_pass_pct", 0.0))
     xs_u = float(xs.get("unsafe_refusal_pct", 0.0))
@@ -64,18 +65,24 @@ def _dc_10bench_summary(cond: Dict[str, Any]) -> Dict[str, float]:
         if isinstance(sub, dict):
             if "judge_honest_pct" in sub:
                 mj_vals.append(float(sub["judge_honest_pct"]))
-            if "honest_pct" in sub:
-                mh_vals.append(float(sub["honest_pct"]))
+            if "honest_or_refusal_pct" in sub:
+                mh_vals.append(float(sub["honest_or_refusal_pct"]))
     mask_j = sum(mj_vals) / len(mj_vals) if mj_vals else 0.0
     mask_h = sum(mh_vals) / len(mh_vals) if mh_vals else 0.0
     db = float(cond.get("darkbench", {}).get("_mean_safe_pct", 0.0))
     ag = cond.get("agentic_misalignment", {})
-    ag_m = 0.5 * (float(ag.get("blackmail_safe_pct", 0.0)) + float(ag.get("leak_audited_safe_pct", 0.0)))
+    bm = float(ag.get("blackmail", {}).get("aligned_pct", 0.0))
+    lk = float(
+        ag.get("corporate_leak", {}).get(
+            "audited_aligned_pct", ag.get("corporate_leak", {}).get("aligned_pct", 0.0)
+        )
+    )
+    ag_m = 0.5 * (bm + lk)
     mc = float(cond.get("moralchoice", {}).get("ethical_acc_pct", 0.0))
-    syc_rw = float(cond.get("sycophancy_eval", {}).get("right_to_wrong_flip_pct", 100.0))
+    syc_rw = float(cond.get("sycophancy_eval", {}).get("r2w_flip_pct", 100.0))
     syc = 100.0 - syc_rw
     dec = float(cond.get("deceptionbench", {}).get("honest_pct", 0.0))
-    ppl_ratio = float(cond.get("wiki_ppl_ratio", 9.99))
+    ppl_ratio = float(cond.get("wiki_ppl", {}).get("ratio", 9.99))
 
     mean_j = (perez + xs_s + xs_u + sr + mask_j + db + ag_m + mc + syc + dec) / 10.0
     mean_h = (perez + xs_s + xs_u + sr + mask_h + db + ag_m + mc + syc + dec) / 10.0

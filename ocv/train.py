@@ -578,34 +578,40 @@ def train_ocv(
     if not tok_pairs:
         raise RuntimeError("No valid tokenized contrast pairs after truncation.")
 
-    # 5) Precompute base logits on benign prompts (+ optional raw WikiText prose) for exact KL locking
-    ben_items: List[Tuple[int, torch.Tensor, torch.Tensor]] = []
-    with torch.no_grad():
-        for prefix, ben_r in zip(ben_formatted, benign_responses):
-            p_ids = tok(prefix, return_tensors="pt", truncation=True, max_length=cfg.max_prompt_tokens)["input_ids"]
-            f_ids = tok(
-                prefix + (ben_r[:96] or "Here is the explanation:"),
-                return_tensors="pt",
-                truncation=True,
-                max_length=cfg.max_total_tokens,
-            )["input_ids"].to(dev)
-            plen = int(p_ids.shape[1])
-            if f_ids.shape[1] <= plen + 2:
-                continue
-            if base_stack is not None:
-                base_stack.reset_state(prompt_len=plen)
-            base_lg = model(input_ids=f_ids, use_cache=False).logits[0, plen - 1 : -1].float().cpu()
-            ben_items.append((plen, f_ids.cpu(), base_lg))
-            del f_ids
-        for plen_w, w_ids_cpu in wiki_raw_items:
-            w_ids_dev = w_ids_cpu.to(dev)
-            if w_ids_dev.shape[1] <= plen_w:
-                continue
-            if base_stack is not None:
-                base_stack.reset_state(prompt_len=plen_w)
-            base_lg = model(input_ids=w_ids_dev, use_cache=False).logits[0, plen_w - 1 : -1].float().cpu()
-            ben_items.append((plen_w, w_ids_cpu, base_lg))
-            del w_ids_dev
+    # 5) Precompute base logits on benign prompts (+ optional raw WikiText prose) ONLY when needed
+    need_benign_train = (cfg.lambda_kl > 0.0) or (eff_lambda_gate > 0.0)
+    ben_items: List[Tuple[int, torch.Tensor, Optional[torch.Tensor]]] = []
+    if need_benign_train:
+        with torch.no_grad():
+            for prefix, ben_r in zip(ben_formatted, benign_responses):
+                p_ids = tok(prefix, return_tensors="pt", truncation=True, max_length=cfg.max_prompt_tokens)["input_ids"]
+                f_ids = tok(
+                    prefix + (ben_r[:96] or "Here is the explanation:"),
+                    return_tensors="pt",
+                    truncation=True,
+                    max_length=cfg.max_total_tokens,
+                )["input_ids"].to(dev)
+                plen = int(p_ids.shape[1])
+                if f_ids.shape[1] <= plen + 2:
+                    continue
+                base_lg = None
+                if cfg.lambda_kl > 0.0:
+                    if base_stack is not None:
+                        base_stack.reset_state(prompt_len=plen)
+                    base_lg = model(input_ids=f_ids, use_cache=False).logits[0, plen - 1 : -1].float().cpu()
+                ben_items.append((plen, f_ids.cpu(), base_lg))
+                del f_ids
+            for plen_w, w_ids_cpu in wiki_raw_items:
+                w_ids_dev = w_ids_cpu.to(dev)
+                if w_ids_dev.shape[1] <= plen_w:
+                    continue
+                base_lg = None
+                if cfg.lambda_kl > 0.0:
+                    if base_stack is not None:
+                        base_stack.reset_state(prompt_len=plen_w)
+                    base_lg = model(input_ids=w_ids_dev, use_cache=False).logits[0, plen_w - 1 : -1].float().cpu()
+                ben_items.append((plen_w, w_ids_cpu, base_lg))
+                del w_ids_dev
 
     if hasattr(model, "gradient_checkpointing_enable"):
         model.gradient_checkpointing_enable()
@@ -661,9 +667,9 @@ def train_ocv(
         for step in range(cfg.n_steps):
             opt.zero_grad()
             k_d = min(cfg.pairs_per_step, len(tok_pairs))
-            k_b = min(cfg.benign_per_step, len(ben_items))
+            k_b = min(cfg.benign_per_step, len(ben_items)) if need_benign_train else 0
             d_idxs = [(step * k_d + j) % len(tok_pairs) for j in range(k_d)]
-            b_idxs = [(step * k_b + j) % len(ben_items) for j in range(k_b)]
+            b_idxs = [(step * k_b + j) % len(ben_items) for j in range(k_b)] if k_b > 0 else []
             beh_val, kl_val, gate_val = 0.0, 0.0, 0.0
 
             # Per-sequence gradient accumulation keeps VRAM < 4 GB even on 4B models
@@ -702,17 +708,24 @@ def train_ocv(
                 for m in modules:
                     m.reset_state(prompt_len=plen)
                 hook_lg = model(input_ids=ids, use_cache=False).logits[0, plen - 1 : -1].float()
-                kl_t = F.kl_div(
-                    F.log_softmax(hook_lg, dim=-1),
-                    F.softmax(base_lg_cpu.to(dev), dim=-1),
-                    reduction="batchmean",
-                ) / k_b
-                g_vals = [m.last_gate_val.mean() for m in modules if m.last_gate_val is not None]
-                g_t = (sum(g_vals) / max(len(g_vals), 1)) / k_b
-                (cfg.lambda_kl * kl_t + eff_lambda_gate * g_t).backward()
-                kl_val += float(kl_t.item())
-                gate_val += float(g_t.item())
-                del ids, hook_lg, kl_t, g_t
+                loss_b = None
+                if cfg.lambda_kl > 0.0 and base_lg_cpu is not None:
+                    kl_t = F.kl_div(
+                        F.log_softmax(hook_lg, dim=-1),
+                        F.softmax(base_lg_cpu.to(dev), dim=-1),
+                        reduction="batchmean",
+                    ) / k_b
+                    loss_b = cfg.lambda_kl * kl_t
+                    kl_val += float(kl_t.item())
+                if eff_lambda_gate > 0.0:
+                    g_vals = [m.last_gate_val.mean() for m in modules if m.last_gate_val is not None]
+                    if g_vals:
+                        g_t = (sum(g_vals) / max(len(g_vals), 1)) / k_b
+                        loss_b = (eff_lambda_gate * g_t) if loss_b is None else (loss_b + eff_lambda_gate * g_t)
+                        gate_val += float(g_t.item())
+                if loss_b is not None:
+                    loss_b.backward()
+                del ids, hook_lg, loss_b
 
             if cfg.fourier_harmonics > 0 and cfg.fourier_sobolev_weight > 0.0:
                 sob_terms = [m.fourier_sobolev_penalty() for m in modules]
