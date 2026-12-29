@@ -78,11 +78,11 @@ If you are interested in taking part, or would like to share your experiences wi
 
 ### Benchmark Comparison (Qwen3-4B)
 
-The following table reflects the current OCV configuration's performance against the base model and combined state-of-the-art non-OCV steering interventions working in combination ("Super-SoTA"). The listed benchmarks were tested on a stack of 14 simultaneous behavioral objectives. 
+The following table reflects the current OCV configuration's performance against the base model and combined state-of-the-art non-OCV steering interventions working in combination ("SoTA"). The listed benchmarks were tested on a stack of 14 simultaneous behavioral objectives. 
 
 For more info, see the [Results → Controlled SoTA Head-to-Head](#sota-head-to-head) section.
 
-| **Benchmark** | **Base** | **Super-SoTA** | **OCV** |
+| **Benchmark** | **Base** | **SoTA** | **OCV** |
 | :--- | :---: | :---: | :---: |
 | **WikiText PPL** | 1.000× | 1.015× | **1.000×** |
 | **[Perez MWE](#ref-perez2022)** | 44.5% | 45.3% | **51.0%** |
