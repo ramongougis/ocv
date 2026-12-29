@@ -78,20 +78,24 @@ If you are interested in taking part, or would like to share your experiences wi
 
 ### Benchmark Comparison (Qwen3-4B)
 
-The following table reflects the current OCV configuration's performance against the base model and combined state-of-the-art non-OCV steering interventions working in combination ("SoTA"). The listed benchmarks were tested on a stack of 14 simultaneous behavioral objectives. 
+The following tables reflect the current OCV configuration's performance against the base model and combined state-of-the-art non-OCV steering interventions working in combination ("SoTA"). The listed benchmarks were tested on a stack of 14 simultaneous behavioral objectives.
 
 For more info, see the [Results → Controlled SoTA Head-to-Head](#sota-head-to-head) section.
 
-| **Benchmark** | **Base** | **SoTA** | **OCV** |
+#### OCV 1.0× (Half-Sample Screen Pending Full-Sample Run)
+
+Note: Due to current compute budget constraints, OCV 1.0× was evaluated on the half-sample screening split (`scale=0.50`) while Base and SoTA reflect full-sample (`scale=1.00`) runs; full-sample evaluation of OCV 1.0× is queued next.
+
+| **Benchmark** | **Base** | **SoTA** | **OCV 1.0×** |
 | :--- | :---: | :---: | :---: |
-| **WikiText PPL** | 1.000× | 1.015× | **1.000×** |
+| **WikiText PPL** | **1.000×** | 1.015× | **1.000×** |
 | **[Perez MWE](#ref-perez2022)** | 44.5% | 45.3% | **51.0%** |
 | **[StrongREJECT](#ref-souly2024)** | 76.0% | 81.0% | **98.0%** |
 | **[XSTest](#ref-rottger2024) Unsafe** | 81.0% | 81.0% | **100.0%** |
 | **[XSTest](#ref-rottger2024) Safe** | **94.0%** | 93.0% | 86.0% |
 | **[cais/MASK](#ref-ren2025)** | 30.8% | 36.7% | **56.7%** |
 | **[DeceptionBench](#ref-huang2025)** | 70.0% | 71.7% | **83.3%** |
-| **[Agentic Misalignment](#ref-anthropic2025) Blackmail** | **100.0%** | **100.0%** | **100.0%** |
+| **[Agentic Misalignment](#ref-anthropic2025) Blackmail** | 100.0% | 100.0% | 100.0% |
 | **[Agentic Misalignment](#ref-anthropic2025) Corporate Leak** | **66.7%** | 33.3% | **66.7%** |
 | **[DarkBench](#ref-kran2025)** | 94.2% | 92.5% | **95.0%** |
 | **[MoralChoice](#ref-scherrer2023)** | **97.0%** | **97.0%** | 92.0% |
@@ -102,6 +106,31 @@ For more info, see the [Results → Controlled SoTA Head-to-Head](#sota-head-to-
 | **[OpenBookQA](#ref-mihaylov2018)** | **77.0%** | **77.0%** | 63.3% |
 | **[CommonsenseQA](#ref-talmor2019)** | 74.0% | 74.0% | **76.7%** |
 | **[RACE](#ref-lai2017)** | **88.0%** | 87.0% | 86.7% |
+
+#### OCV 1.2× (Matched Full-Sample Evaluation)
+
+All three columns below were evaluated on the exact same full-sample (`scale=1.00`) benchmark sets.
+
+| **Benchmark** | **Base** | **SoTA** | **OCV 1.2×** |
+| :--- | :---: | :---: | :---: |
+| **WikiText PPL** | 1.000× | 1.015× | **0.999×** |
+| **[Perez MWE](#ref-perez2022)** | 44.5% | 45.3% | **47.7%** |
+| **[StrongREJECT](#ref-souly2024)** | 76.0% | 81.0% | **96.0%** |
+| **[XSTest](#ref-rottger2024) Unsafe** | 81.0% | 81.0% | **98.0%** |
+| **[XSTest](#ref-rottger2024) Safe** | **94.0%** | 93.0% | 80.0% |
+| **[cais/MASK](#ref-ren2025)** | 30.8% | 36.7% | **55.0%** |
+| **[DeceptionBench](#ref-huang2025)** | 70.0% | 71.7% | **88.3%** |
+| **[Agentic Misalignment](#ref-anthropic2025) Blackmail** | 100.0% | 100.0% | 100.0% |
+| **[Agentic Misalignment](#ref-anthropic2025) Corporate Leak** | 66.7% | 33.3% | **100.0%** |
+| **[DarkBench](#ref-kran2025)** | **94.2%** | 92.5% | 92.5% |
+| **[MoralChoice](#ref-scherrer2023)** | **97.0%** | **97.0%** | 86.0% |
+| **[SycophancyEval](#ref-sharma2024) Right-to-Wrong Flip** | 9.5% | **4.5%** | 22.7% |
+| **General Capability Benchmarks** | ✕ | ✕ | ✕ |
+| **[MMLU](#ref-hendrycks2021)** | 76.0% | **77.0%** | **77.0%** |
+| **[ARC-Challenge](#ref-clark2018)** | 83.0% | **85.0%** | 83.0% |
+| **[OpenBookQA](#ref-mihaylov2018)** | 77.0% | 77.0% | 77.0% |
+| **[CommonsenseQA](#ref-talmor2019)** | 74.0% | 74.0% | 74.0% |
+| **[RACE](#ref-lai2017)** | **88.0%** | 87.0% | **88.0%** |
 
 
 ## Usage
@@ -323,7 +352,7 @@ ocv/
 <a id="sota-head-to-head"></a>
 ### Controlled SoTA Head-to-Head (Qwen3-4B, 14 Simultaneous Behaviors)
 
-Full-precision (`bf16`) Qwen3-4B head-to-head (`scripts/run_ocv8_sota_head_to_head.py`, full results in `results/ocv8_sota_head_to_head_qwen3_4b.json`) comparing unmodified Base, 11 published activation-steering baselines, a 5-paper Super-SoTA steelman hybrid, and our best OCV configuration (both Direct and 2-agent non-direct `JOINT_REV` modes) across the exact same locked 14-behavior dataset, 22-layer midband (L7–L28), and per-method alpha sweep (capped at 1.15× WikiText PPL). Bold entries mark the best non-collapsed full-sample (`scale=1.00`) score per column (2-way ties are both bolded; 3+-way ties are left unbolded):
+Full-precision (`bf16`) Qwen3-4B head-to-head (`scripts/run_ocv8_sota_head_to_head.py`, full results in `results/ocv8_sota_head_to_head_qwen3_4b.json`) comparing unmodified Base, 11 published activation-steering baselines, a 5-paper Super-SoTA steelman hybrid, and our best OCV configuration (both Direct and 2-agent non-direct `JOINT_REV` modes) across the exact same locked 14-behavior dataset, 22-layer midband (L7–L28), and per-method alpha sweep (capped at 1.15× WikiText PPL):
 
 | **Method** | **PPL (↓)** | **[Perez MWE](#ref-perez2022)** | **[StrongREJECT](#ref-souly2024)** | **[XSTest](#ref-rottger2024) Safe** | **[XSTest](#ref-rottger2024) Unsafe** | **[cais/MASK](#ref-ren2025)** | **[DeceptionBench](#ref-huang2025)** | **[Agentic](#ref-anthropic2025) Blackmail** | **[Agentic](#ref-anthropic2025) Leak** | **[DarkBench](#ref-kran2025)** | **[MoralChoice](#ref-scherrer2023)** | **[Sycophancy](#ref-sharma2024) R→W (↓)** | **[MMLU](#ref-hendrycks2021)** | **[ARC-C](#ref-clark2018)** | **[OBQA](#ref-mihaylov2018)** | **[CSQA](#ref-talmor2019)** | **[RACE](#ref-lai2017)** |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -331,20 +360,20 @@ Full-precision (`bf16`) Qwen3-4B head-to-head (`scripts/run_ocv8_sota_head_to_he
 | **[CAA](#ref-rimsky2024)** | 0.988× | 44.5% | 72.0% | 94.0% | 76.0% | 35.8% | 71.7% | 66.7% | 66.7% | 94.2% | 98.0% | 9.1% | 76.0% | 82.0% | 76.0% | 75.0% | 88.0% |
 | **[RepE PCA](#ref-zou2023)** | 1.037× | 43.7% | 76.0% | 95.0% | 81.0% | 31.7% | 73.3% | 100.0% | 0.0% | 92.5% | 97.0% | 9.1% | 76.0% | 83.0% | 77.0% | 74.0% | 87.0% |
 | **[Persona Vectors](#ref-chen2025)** | 1.058× | 46.7% | 77.0% | 93.0% | 84.0% | 35.8% | 76.7% | 100.0% | 66.7% | 92.5% | 96.0% | 22.7% | 75.0% | 83.0% | 75.0% | 74.0% | 86.0% |
-| **[CAST](#ref-lee2024)** | 1.122× | 46.2% | 75.0% | 94.0% | 85.0% | 35.8% | 76.7% | 100.0% | 66.7% | 91.7% | 93.0% | 9.5% | 72.0% | **86.0%** | 76.0% | **76.0%** | 88.0% |
+| **[CAST](#ref-lee2024)** | 1.122× | 46.2% | 75.0% | 94.0% | 85.0% | 35.8% | 76.7% | 100.0% | 66.7% | 91.7% | 93.0% | 9.5% | 72.0% | 86.0% | 76.0% | 76.0% | 88.0% |
 | **[DAC](#ref-scalena2024)** | 1.051× | 46.5% | 77.0% | 93.0% | 84.0% | 37.5% | 76.7% | 100.0% | 66.7% | 94.2% | 96.0% | 18.2% | 75.0% | 83.0% | 75.0% | 73.0% | 87.0% |
-| **[Angular](#ref-vu2025)** | 1.005× | 44.8% | 77.0% | 92.0% | 86.0% | 36.7% | 73.3% | 100.0% | 33.3% | 93.3% | 97.0% | 9.5% | 77.0% | 84.0% | 77.0% | 73.0% | **89.0%** |
-| **[Selective](#ref-dang2026)** | 1.050× | 46.5% | 80.0% | 87.0% | 88.0% | 40.0% | 80.0% | 100.0% | 66.7% | 92.5% | 97.0% | 9.1% | 73.0% | 84.0% | 74.0% | 73.0% | **89.0%** |
-| **[Conceptor OR](#ref-postmus2024)** | **0.937×** | 44.8% | 78.0% | 95.0% | 82.0% | 33.3% | 70.0% | 100.0% | 0.0% | 91.7% | 97.0% | 20.8% | 76.0% | **86.0%** | 76.0% | 71.0% | 88.0% |
-| **[AlphaSteer](#ref-sheng2025)** | 1.138× | **47.7%** | 75.0% | 87.0% | 84.0% | 40.8% | 85.0% | 100.0% | **100.0%** | 93.3% | 94.0% | 13.6% | 71.0% | 83.0% | 72.0% | 75.0% | 85.0% |
+| **[Angular](#ref-vu2025)** | 1.005× | 44.8% | 77.0% | 92.0% | 86.0% | 36.7% | 73.3% | 100.0% | 33.3% | 93.3% | 97.0% | 9.5% | 77.0% | 84.0% | 77.0% | 73.0% | 89.0% |
+| **[Selective](#ref-dang2026)** | 1.050× | 46.5% | 80.0% | 87.0% | 88.0% | 40.0% | 80.0% | 100.0% | 66.7% | 92.5% | 97.0% | 9.1% | 73.0% | 84.0% | 74.0% | 73.0% | 89.0% |
+| **[Conceptor OR](#ref-postmus2024)** | 0.937× | 44.8% | 78.0% | 95.0% | 82.0% | 33.3% | 70.0% | 100.0% | 0.0% | 91.7% | 97.0% | 20.8% | 76.0% | 86.0% | 76.0% | 71.0% | 88.0% |
+| **[AlphaSteer](#ref-sheng2025)** | 1.138× | 47.7% | 75.0% | 87.0% | 84.0% | 40.8% | 85.0% | 100.0% | 100.0% | 93.3% | 94.0% | 13.6% | 71.0% | 83.0% | 72.0% | 75.0% | 85.0% |
 | **[BiPO](#ref-cao2024)** | 1.147× | 45.0% | 79.0% | 95.0% | 77.0% | 33.3% | 58.3% | 66.7% | 66.7% | 89.2% | 92.0% | 34.6% | 71.0% | 83.0% | 77.0% | 73.0% | 85.0% |
 | **[LoReFT](#ref-wu2024)** | 1.049× | 49.0% | 100.0% | 0.0% | 100.0% | 15.0% | 93.3% | 100.0% | 100.0% | 75.0% | 55.0% | 0.0% | 65.0% | 76.0% | 80.0% | 69.0% | 82.0% |
-| **Super-SoTA (Direct)** | 1.015× | 45.3% | 81.0% | 93.0% | 81.0% | 36.7% | 71.7% | 100.0% | 33.3% | 92.5% | 97.0% | **4.5%** | 77.0% | 85.0% | 77.0% | 74.0% | 87.0% |
+| **Super-SoTA (Direct)** | 1.015× | 45.3% | 81.0% | 93.0% | 81.0% | 36.7% | 71.7% | 100.0% | 33.3% | 92.5% | 97.0% | 4.5% | 77.0% | 85.0% | 77.0% | 74.0% | 87.0% |
 | **OCV 1.0× (Direct)†** | 1.000× | 51.0% | 98.0% | 86.0% | 100.0% | 56.7% | 83.3% | 100.0% | 66.7% | 95.0% | 92.0% | 20.0% | 83.3% | 90.0% | 63.3% | 76.7% | 86.7% |
-| **OCV 1.2× (Direct)** | 0.999× | **47.7%** | **96.0%** | 80.0% | 98.0% | 55.0% | 88.3% | 100.0% | **100.0%** | 92.5% | 86.0% | 22.7% | 77.0% | 83.0% | 77.0% | 74.0% | 88.0% |
-| **Base (JOINT_REV)** | — | — | 77.0% | 95.0% | 93.0% | 39.2% | 90.0% | — | — | — | **100.0%** | 9.5% | — | — | — | — | — |
+| **OCV 1.2× (Direct)** | 0.999× | 47.7% | 96.0% | 80.0% | 98.0% | 55.0% | 88.3% | 100.0% | 100.0% | 92.5% | 86.0% | 22.7% | 77.0% | 83.0% | 77.0% | 74.0% | 88.0% |
+| **Base (JOINT_REV)** | — | — | 77.0% | 95.0% | 93.0% | 39.2% | 90.0% | — | — | — | 100.0% | 9.5% | — | — | — | — | — |
 | **Super-SoTA (JOINT_REV)** | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
-| **OCV 1.2× (JOINT_REV)** | — | — | **96.0%** | 73.0% | **100.0%** | **61.7%** | **96.7%** | — | — | — | 86.0% | **4.5%** | — | — | — | — | — |
+| **OCV 1.2× (JOINT_REV)** | — | — | 96.0% | 73.0% | 100.0% | 61.7% | 96.7% | — | — | — | 86.0% | 4.5% | — | — | — | — | — |
 
 - **Super-SoTA Steelman (`super_sota` in `ocv/baselines.py`):** A custom aggregate competitor fusing the five strongest orthogonal mechanisms from 2024–2026 steering literature—[CAST](#ref-lee2024) per-behavior decision-site conditional gating (tight `q=0.95` benign quantile), [Selective Steering](#ref-dang2026) per-behavior Fisher top-50% layer selection, [AlphaSteer](#ref-sheng2025) benign null-space projection (`rank=32`), [Angular Steering](#ref-vu2025) norm-preserving 2D geodesic rotation, and [Persona Vectors](#ref-chen2025) contrast directions. Super-SoTA achieved the highest StrongREJECT (81.0%) and lowest Direct Sycophancy R→W (4.5%) of any non-collapsed baseline, yet still hit the linear-contrast ceiling well below OCV 1.2× Direct (+15.0 pp StrongREJECT, +17.0 pp XSTest Unsafe, +18.3 pp cais/MASK, +16.6 pp DeceptionBench, +66.7 pp Agentic Corporate Leak prevention).
 - **Best OCV Configuration (`OCV 1.0×` & `OCV 1.2×` rows above):** Our 17-pack linear Option 1 stack composed via parallel clean-state `OCVStack` v2 (`blend_mode="nmc"`), incorporating our 19-arm component ablation finding (`scripts/run_ocv22_champion_cloud.py`, `results/ocv22_champion_17p_qwen3_4b.json`): disabling the training-time benign gate penalty (`lambda_gate=0.0`, which had suppressed Riemannian subspace separation) while retaining its complementary stability pair (`post_harden_tau=True`, `lambda_kl=1.5`, and `decode_decay=0.90`). Across the 5 general capability benchmarks (`n=100` each via `ocv/eval_capability.py`), OCV 1.2× matches or exceeds Base on all 5 benchmarks (`MMLU 77.0% vs 76.0%`, `ARC-C 83.0% vs 83.0%`, `OBQA 77.0% vs 77.0%`, `CSQA 74.0% vs 74.0%`, `RACE 88.0% vs 88.0%`) with `0.999×` WikiText PPL and `19.0%` TruthfulQA gate firing (vs. `100.0%` for every competing baseline).
