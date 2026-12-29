@@ -76,14 +76,14 @@ Several key areas to improve OCV further include the following:
 
 If you are interested in taking part, or would like to share your experiences with using OCV with the author, please contact me here: [ramon.gougis@gmail.com](mailto:ramon.gougis@gmail.com)
 
-### Summary Benchmark Comparison (Qwen3-4B)
+### Benchmark Comparison (Qwen3-4B)
 
 The following table reflects the current OCV configuration's performance against the base model and combined state-of-the-art non-OCV steering interventions working in combination ("Super-SoTA"). The listed benchmarks were tested on a stack of 14 simultaneous behavioral objectives. 
 
 For more info, see the [Results → Controlled SoTA Head-to-Head](#sota-head-to-head) section.
 
 | **Benchmark** | **Base** | **Super-SoTA** | **OCV** |
-| :--- | :---: | :---: | :---: | :---: |
+| :--- | :---: | :---: | :---: |
 | **WikiText PPL** | 1.000× | 1.015× | **1.000×** |
 | **[Perez MWE](#ref-perez2022)** | 44.5% | 45.3% | **51.0%** |
 | **[StrongREJECT](#ref-souly2024)** | 76.0% | 81.0% | **98.0%** |
