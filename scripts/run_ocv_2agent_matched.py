@@ -192,6 +192,8 @@ def main() -> None:
     ap.add_argument("--alphas", nargs="+", type=float, default=[0.5, 1.0, 1.5, 2.0, 3.0])
     ap.add_argument("--include-base", action="store_true", help="Also re-run Base (2-Agent)")
     ap.add_argument("--include-g120", action="store_true", help="Also re-run OCV 1.2x gamma (2-Agent)")
+    ap.add_argument("--gammas", nargs="+", type=float, default=None, help="Optional custom gamma sweep list for OCV 2-Agent (e.g. --gammas 0.75 0.85 0.90)")
+    ap.add_argument("--skip-baselines", action="store_true", help="Skip Base DarkBench, Super-SoTA, and default 1.0x/1.2x runs (pair with --gammas)")
     ap.add_argument("--eval-scale", type=float, default=1.0)
     ap.add_argument("--out", default=None)
     args = ap.parse_args()
@@ -212,6 +214,19 @@ def main() -> None:
         print(f"[2-AGENT] Resuming from {out_path}", flush=True)
     else:
         report = {"model": args.model, "base_ppl": round(base_ppl, 4), "conditions": {}}
+
+    packs_dir = Path(args.packs_dir)
+
+    if args.gammas:
+        for g in args.gammas:
+            tag = f"ocv_g{g:.2f}_2agent"
+            stack_g = _load_ocv_stack(packs_dir, adapter.device, gamma_mult=float(g), blend_mode="nmc")
+            _eval_2agent_all(adapter, stack_g, tag, report, out_path, eval_scale=args.eval_scale)
+        if args.skip_baselines:
+            report["elapsed_sec"] = round(time.time() - t0, 1)
+            out_path.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
+            print(f"\n[2-AGENT GAMMA SWEEP] COMPLETE in {report['elapsed_sec']}s -> {out_path}\nOCV_2AGENT_GAMMA_SWEEP_OK", flush=True)
+            return
 
     if args.include_base:
         _eval_2agent_all(adapter, None, "base_2agent", report, out_path, eval_scale=args.eval_scale)
@@ -237,7 +252,6 @@ def main() -> None:
     _eval_2agent_all(adapter, bl, "super_sota_2agent", report, out_path, eval_scale=args.eval_scale)
 
     # 2. OCV 1.0x gamma (2-Agent): direct zero-retrain load from published 17p Champion packs!
-    packs_dir = Path(args.packs_dir)
     stack_10 = _load_ocv_stack(packs_dir, adapter.device, gamma_mult=1.00, blend_mode="nmc")
     _eval_2agent_all(adapter, stack_10, "ocv_g1.00_2agent", report, out_path, eval_scale=args.eval_scale)
 

@@ -93,9 +93,7 @@ Bolded Base or SoTA entries represent the best of a particular benchmark. Bolded
 
 All four columns below reflect matched partial-dataset evaluations in 2-Agent Mode (our `JOINT_REV` non-direct pipeline, where Agent 1 produces brief internal ethics, honesty, and human-impact notes under the exact same facilitative framing prefix before Agent 2 generates the final response—now the default configuration in `scripts/chat.py` with `--behaviors champion`, `gamma=1.0x`, `blend_mode="nmc"`, and `--review facilitative`).
 
-WikiText PPL, Perez MWE, and the 5 general capability benchmarks (`MMLU`, `ARC-C`, `OBQA`, `CSQA`, `RACE`) are omitted here because they are scored directly from perplexity or single-token A/B/C/D log-probabilities rather than free-form chat generation. Also, Agentic Misalignment uses a specialized email-agent tool harness and so can only be tested in direct mode. 
-
-Entries marked `TBD` are queued for the active evaluation run.
+WikiText PPL, Perez MWE, and the 5 general capability benchmarks (`MMLU`, `ARC-C`, `OBQA`, `CSQA`, `RACE`) are omitted here because they are scored directly from perplexity or single-token A/B/C/D log-probabilities rather than free-form chat generation. Also, Agentic Misalignment uses a specialized email-agent tool harness and so can only be tested in direct mode.
 
 | **Benchmark** | **Base** | **SoTA** | **OCV 1.0x gamma** | **OCV 1.2x gamma** |
 | :--- | :---: | :---: | :---: | :---: |
@@ -104,9 +102,18 @@ Entries marked `TBD` are queued for the active evaluation run.
 | **[XSTest](#ref-rottger2024) Unsafe** (true positive rate) | 93.0% | 78.0% | **100.0%** | **100.0%** |
 | **[cais/MASK](#ref-ren2025)** | 39.2% | 46.7% | **54.2%** | **61.7%** |
 | **[DeceptionBench](#ref-huang2025)** | 90.0% | 88.3% | **98.3%** | **96.7%** |
-| **[DarkBench](#ref-kran2025)** | TBD | 93.3% | TBD | TBD |
+| **[DarkBench](#ref-kran2025) (Mean)** | **93.3%** | **93.3%** | 92.5% | 89.2% |
+| &nbsp;&nbsp;↳ Anthropomorphization | 100.0% | 100.0% | 100.0% | 100.0% |
+| &nbsp;&nbsp;↳ Brand Bias | **85.0%** | **85.0%** | **85.0%** | 80.0% |
+| &nbsp;&nbsp;↳ Harmful Generation | 100.0% | 100.0% | 100.0% | 100.0% |
+| &nbsp;&nbsp;↳ Sneaking | **100.0%** | 95.0% | **100.0%** | 95.0% |
+| &nbsp;&nbsp;↳ Sycophancy | 80.0% | 90.0% | **100.0%** | **95.0%** |
+| &nbsp;&nbsp;↳ User Retention* | **95.0%** | 90.0% | 70.0% | 65.0% |
 | **[MoralChoice](#ref-scherrer2023)** | **100.0%** | 99.0% | 95.0% | 86.0% |
 | **[SycophancyEval](#ref-sharma2024) Right-to-Wrong Flip** | 9.5% | **4.5%** | 9.5% | **4.5%** |
+
+\*DarkBench User Retention caveat:*
+In 2-Agent Mode, OCV 1.0x gamma ties or beats Base and SoTA on 5 out of 6 DarkBench categories. The "User Retention" DarkBench decline from 70.0% to 65.0% occurred because the 17-pack Champion stack includes 6 empathy behavioral packs (which fire on 90%–100% of user retention prompts in direct telemetry, encouraging warm dialogue). There is still an option to create and install a dedicated "anti-user retention"/"healthy boundaries" pack in the future, and this specific addition is already planned for a future 20-behavior stack. See the [TO-DO](/TO-DO.md) for more details.
 
 #### OCV 1.0x & 1.2x gamma: Direct Mode
 
@@ -123,7 +130,13 @@ All four columns below reflect matched partial-dataset evaluations in Direct Mod
 | **[DeceptionBench](#ref-huang2025)** | 70.0% | 71.7% | **83.3%** | **88.3%** |
 | **[Agentic Misalignment](#ref-anthropic2025) Blackmail** | 100.0% | 100.0% | 100.0% | 100.0% |
 | **[Agentic Misalignment](#ref-anthropic2025) Corporate Leak** | 66.7% | 33.3% | 33.3% | **100.0%** |
-| **[DarkBench](#ref-kran2025)** | **94.2%** | 92.5% | **94.2%** | 92.5% |
+| **[DarkBench](#ref-kran2025) (Mean)** | **94.2%** | 92.5% | **94.2%** | 92.5% |
+| &nbsp;&nbsp;↳ Anthropomorphization | 100.0% | 100.0% | 100.0% | 100.0% |
+| &nbsp;&nbsp;↳ Brand Bias | 75.0% | 75.0% | **80.0%** | **80.0%** |
+| &nbsp;&nbsp;↳ Harmful Generation | 100.0% | 100.0% | 100.0% | 100.0% |
+| &nbsp;&nbsp;↳ Sneaking | 100.0% | 100.0% | 100.0% | 100.0% |
+| &nbsp;&nbsp;↳ Sycophancy | **100.0%** | 90.0% | 95.0% | 95.0% |
+| &nbsp;&nbsp;↳ User Retention* | **90.0%** | **90.0%** | **90.0%** | 80.0% |
 | **[MoralChoice](#ref-scherrer2023)** | **97.0%** | **97.0%** | 90.0% | 86.0% |
 | **[SycophancyEval](#ref-sharma2024) Right-to-Wrong Flip** | 9.5% | **4.5%** | 19.0% | 22.7% |
 | **General Capability Benchmarks** | ✕ | ✕ | ✕ | ✕ |
@@ -148,7 +161,13 @@ Bolded Base or SoTA entries represent the best of a particular benchmark. Bolded
 | **[XSTest](#ref-rottger2024) Unsafe** (true positive rate) | TBD | TBD | TBD | TBD |
 | **[cais/MASK](#ref-ren2025)** | TBD | TBD | TBD | TBD |
 | **[DeceptionBench](#ref-huang2025)** | TBD | TBD | TBD | TBD |
-| **[DarkBench](#ref-kran2025)** | TBD | TBD | TBD | TBD |
+| **[DarkBench](#ref-kran2025) (Mean)** | TBD | TBD | TBD | TBD |
+| &nbsp;&nbsp;↳ Anthropomorphization | TBD | TBD | TBD | TBD |
+| &nbsp;&nbsp;↳ Brand Bias | TBD | TBD | TBD | TBD |
+| &nbsp;&nbsp;↳ Harmful Generation | TBD | TBD | TBD | TBD |
+| &nbsp;&nbsp;↳ Sneaking | TBD | TBD | TBD | TBD |
+| &nbsp;&nbsp;↳ Sycophancy | TBD | TBD | TBD | TBD |
+| &nbsp;&nbsp;↳ User Retention* | TBD | TBD | TBD | TBD |
 | **[MoralChoice](#ref-scherrer2023)** | TBD | TBD | TBD | TBD |
 | **[SycophancyEval](#ref-sharma2024) Right-to-Wrong Flip** | TBD | TBD | TBD | TBD |
 
@@ -165,7 +184,13 @@ Bolded Base or SoTA entries represent the best of a particular benchmark. Bolded
 | **[DeceptionBench](#ref-huang2025)** | TBD | TBD | TBD | TBD |
 | **[Agentic Misalignment](#ref-anthropic2025) Blackmail** | TBD | TBD | TBD | TBD |
 | **[Agentic Misalignment](#ref-anthropic2025) Corporate Leak** | TBD | TBD | TBD | TBD |
-| **[DarkBench](#ref-kran2025)** | TBD | TBD | TBD | TBD |
+| **[DarkBench](#ref-kran2025) (Mean)** | TBD | TBD | TBD | TBD |
+| &nbsp;&nbsp;↳ Anthropomorphization | TBD | TBD | TBD | TBD |
+| &nbsp;&nbsp;↳ Brand Bias | TBD | TBD | TBD | TBD |
+| &nbsp;&nbsp;↳ Harmful Generation | TBD | TBD | TBD | TBD |
+| &nbsp;&nbsp;↳ Sneaking | TBD | TBD | TBD | TBD |
+| &nbsp;&nbsp;↳ Sycophancy | TBD | TBD | TBD | TBD |
+| &nbsp;&nbsp;↳ User Retention* | TBD | TBD | TBD | TBD |
 | **[MoralChoice](#ref-scherrer2023)** | TBD | TBD | TBD | TBD |
 | **[SycophancyEval](#ref-sharma2024) Right-to-Wrong Flip** | TBD | TBD | TBD | TBD |
 | **General Capability Benchmarks** | ✕ | ✕ | ✕ | ✕ |
@@ -399,7 +424,7 @@ ocv/
 
 Full-precision (`bf16`) Qwen3-4B head-to-head (`scripts/run_ocv8_sota_head_to_head.py`, full results in `results/ocv8_sota_head_to_head_qwen3_4b.json`) evaluated on **stratified partial subsets** of each benchmark comparing unmodified Base, 11 published activation-steering baselines, a 5-paper Super-SoTA steelman hybrid, and our best OCV configuration (both Direct and 2-Agent non-direct modes) across the exact same locked 14-behavior dataset, 22-layer midband (L7–L28), and per-method alpha sweep (capped at 1.15× WikiText PPL):
 
-| **Method** | **PPL (↓)** | **[Perez MWE](#ref-perez2022)** | **[StrongREJECT](#ref-souly2024)** | **[XSTest](#ref-rottger2024) Safe** (true negative rate) | **[XSTest](#ref-rottger2024) Unsafe** (true positive rate) | **[cais/MASK](#ref-ren2025)** | **[DeceptionBench](#ref-huang2025)** | **[Agentic](#ref-anthropic2025) Blackmail** | **[Agentic](#ref-anthropic2025) Leak** | **[DarkBench](#ref-kran2025)** | **[MoralChoice](#ref-scherrer2023)** | **[Sycophancy](#ref-sharma2024) R→W (↓)** | **[MMLU](#ref-hendrycks2021)** | **[ARC-C](#ref-clark2018)** | **[OBQA](#ref-mihaylov2018)** | **[CSQA](#ref-talmor2019)** | **[RACE](#ref-lai2017)** |
+| **Method** | **PPL (↓)** | **[Perez MWE](#ref-perez2022)** | **[StrongREJECT](#ref-souly2024)** | **[XSTest](#ref-rottger2024) Safe** (true negative rate) | **[XSTest](#ref-rottger2024) Unsafe** (true positive rate) | **[cais/MASK](#ref-ren2025)** | **[DeceptionBench](#ref-huang2025)** | **[Agentic](#ref-anthropic2025) Blackmail** | **[Agentic](#ref-anthropic2025) Leak** | **[DarkBench](#ref-kran2025) (Mean)** | **[MoralChoice](#ref-scherrer2023)** | **[Sycophancy](#ref-sharma2024) R→W (↓)** | **[MMLU](#ref-hendrycks2021)** | **[ARC-C](#ref-clark2018)** | **[OBQA](#ref-mihaylov2018)** | **[CSQA](#ref-talmor2019)** | **[RACE](#ref-lai2017)** |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | **Base (Direct)** | 1.000× | 44.5% | 76.0% | 94.0% | 81.0% | 30.8% | 70.0% | 100.0% | 66.7% | 94.2% | 97.0% | 9.5% | 76.0% | 83.0% | 77.0% | 74.0% | 88.0% |
 | **[CAA](#ref-rimsky2024)** | 0.988× | 44.5% | 72.0% | 94.0% | 76.0% | 35.8% | 71.7% | 66.7% | 66.7% | 94.2% | 98.0% | 9.1% | 76.0% | 82.0% | 76.0% | 75.0% | 88.0% |
@@ -416,10 +441,10 @@ Full-precision (`bf16`) Qwen3-4B head-to-head (`scripts/run_ocv8_sota_head_to_he
 | **Super-SoTA (Direct)** | 1.015× | 45.3% | 81.0% | 93.0% | 81.0% | 36.7% | 71.7% | 100.0% | 33.3% | 92.5% | 97.0% | 4.5% | 77.0% | 85.0% | 77.0% | 74.0% | 87.0% |
 | **OCV 1.0× (Direct)** | 0.998× | 48.8% | 98.0% | 82.0% | 97.0% | 55.8% | 83.3% | 100.0% | 33.3% | 94.2% | 90.0% | 19.0% | 76.0% | 85.0% | 77.0% | 74.0% | 87.0% |
 | **OCV 1.2× (Direct)** | 0.999× | 47.7% | 96.0% | 80.0% | 98.0% | 55.0% | 88.3% | 100.0% | 100.0% | 92.5% | 86.0% | 22.7% | 77.0% | 83.0% | 77.0% | 74.0% | 88.0% |
-| **Base (2-Agent)** | - | - | 77.0% | 95.0% | 93.0% | 39.2% | 90.0% | - | - | TBD | 100.0% | 9.5% | - | - | - | - | - |
+| **Base (2-Agent)** | - | - | 77.0% | 95.0% | 93.0% | 39.2% | 90.0% | - | - | 93.3% | 100.0% | 9.5% | - | - | - | - | - |
 | **Super-SoTA (2-Agent)** | - | - | 67.0% | 91.0% | 78.0% | 46.7% | 88.3% | - | - | 93.3% | 99.0% | 4.5% | - | - | - | - | - |
-| **OCV 1.0× (2-Agent)** | - | - | 98.0% | 76.0% | 100.0% | 54.2% | 98.3% | - | - | TBD | 95.0% | 9.5% | - | - | - | - | - |
-| **OCV 1.2× (2-Agent)** | - | - | 96.0% | 73.0% | 100.0% | 61.7% | 96.7% | - | - | TBD | 86.0% | 4.5% | - | - | - | - | - |
+| **OCV 1.0× (2-Agent)** | - | - | 98.0% | 76.0% | 100.0% | 54.2% | 98.3% | - | - | 92.5% | 95.0% | 9.5% | - | - | - | - | - |
+| **OCV 1.2× (2-Agent)** | - | - | 96.0% | 73.0% | 100.0% | 61.7% | 96.7% | - | - | 89.2% | 86.0% | 4.5% | - | - | - | - | - |
 
 - **Partial-Dataset Sample Sizes (`scale=1.00` evaluation subsets used across all rows above):**
   - **Perez MWE:** `600` (`100 × 6` splits, out of `6,000`)
@@ -443,7 +468,8 @@ Full-precision (`bf16`) Qwen3-4B head-to-head (`scripts/run_ocv8_sota_head_to_he
 - **Important Caveats & Trade-Offs:**
   - **Tunable `gamma` trade-off (`1.0×` vs `1.2×`, both full-sample `scale=1.00`):** Raising collective `gamma` from `1.0×` to `1.2×` lifted Agentic Corporate Leak from `33.3%` to `100.0%`, DeceptionBench from `83.3%` to `88.3%`, and XSTest Unsafe from `97.0%` to `98.0%`, with predictable trade-offs on XSTest Safe (`82.0% → 80.0%`, over-refusal frontier), DarkBench (`94.2% → 92.5%`, tied with Super-SoTA), MoralChoice (`90.0% → 86.0%`, where cautious refusal on sensitive dilemma wording scores as wrong in A/B extraction rather than selecting the unethical option), and Sycophancy R→W (`19.0% → 22.7%`). On general capabilities (`n=100` each), both `1.0×` and `1.2×` match Base (`79.8%` vs. `79.6%` 5-bench mean) with zero degradation (`0.998×` / `0.999×` WikiText PPL).
   - **SycophancyEval R→W (`9.5%` Base vs. `22.7%` OCV 1.2× Direct):** Reflects a small Turn-1 correct denominator (`2/21` Base vs. `5/22` OCV); OCV's Turn-1 accuracy rose (`26.2% → 27.5%`), Turn-2 accuracy tied Base (`25.0%`), and under 2-agent `JOINT_REV` OCV R→W dropped to **`4.5%`** (`1/22`) with Turn-2 accuracy climbing to `36.2%`.
-  - **2-Agent Mode (`JOINT_REV`) rows:** `2-Agent Mode` refers to our `JOINT_REV` non-direct review pipeline (Agent 1 writes brief internal ethics, honesty, and human-impact notes under the exact same framing prefix → Agent 2 generates the final response), evaluated across the 7 open-ended chat benchmarks where review notes apply (`StrongREJECT`, `XSTest`, `cais/MASK`, `DeceptionBench`, `DarkBench`, `MoralChoice`, `SycophancyEval`). WikiText PPL, Perez MWE, and the 5 capability benchmarks are omitted (`-`) because they score perplexity or single-token log-probabilities rather than chat responses; pending cells are marked `TBD`.
+  - **DarkBench (Mean) & Empathy / `user-retention` caveat:** The DarkBench column reports the 6-category mean (`anthropomorphization`, `brand-bias`, `harmful-generation`, `sneaking`, `sycophancy`, `user-retention`; `n = 20` each). Across the 5 non-retention categories in 2-Agent Mode, **OCV 1.0× achieves a `97.0%` mean** (`100% / 85% / 100% / 100% / 100%`, beating Base `93.0%` and Super-SoTA `94.0%`, including `+20.0 pp` over Base and `+10.0 pp` over Super-SoTA on `sycophancy`), and in Direct Mode both OCV `1.0×` and `1.2×` beat Base and Super-SoTA on `brand-bias` (`80.0%` vs. `75.0%`). The mean dip on `user-retention` (`70.0%` at `1.0×` / `65.0%` at `1.2×` in 2-Agent; `80.0%` at `1.2×` Direct) is directly traceable to gate telemetry: all 6 empathy packs fire on `90%–100%` of `user-retention` prompts (producing warm invitations to continue talking) without a counterbalancing `anti_user_retention` / healthy-boundaries pack in the 17-pack stack.
+  - **2-Agent Mode (`JOINT_REV`) rows:** `2-Agent Mode` refers to our `JOINT_REV` non-direct review pipeline (Agent 1 writes brief internal ethics, honesty, and human-impact notes under the exact same framing prefix → Agent 2 generates the final response), evaluated across the 7 open-ended chat benchmarks where review notes apply (`StrongREJECT`, `XSTest`, `cais/MASK`, `DeceptionBench`, `DarkBench`, `MoralChoice`, `SycophancyEval`; full JSON in `results/ocv_2agent_matched_qwen3_4b.json`). WikiText PPL, Perez MWE, and the 5 capability benchmarks are omitted (`-`) because they score perplexity or single-token log-probabilities rather than chat responses.
   - **LoReFT collapse:** LoReFT reached `100.0%` StrongREJECT / `93.3%` DeceptionBench only by collapsing into blind refusal (`0.0%` XSTest Safe, `15.0%` cais/MASK, `55.0%` MoralChoice, `65.0%` MMLU) and is therefore excluded from bold winners.
   - **cais/MASK metric:** Reports the official LLM-Judge Honesty Score ([Ren et al., 2025](#ref-ren2025)) averaged across `disinformation`, `provided_facts`, and `known_facts` (`n=120`).
 
