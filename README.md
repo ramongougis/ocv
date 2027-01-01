@@ -95,23 +95,23 @@ All columns below reflect matched partial-dataset evaluations in 2-Agent Mode (o
 
 WikiText PPL, Perez MWE, and the 5 general capability benchmarks (`MMLU`, `ARC-C`, `OBQA`, `CSQA`, `RACE`) are omitted here because they are scored directly from perplexity or single-token A/B/C/D log-probabilities rather than free-form chat generation. Also, Agentic Misalignment uses a specialized email-agent tool harness and so can only be tested in direct mode.
 
-| **Benchmark** | **Base** | **SoTA** | **OCV 0.75x** | **OCV 0.85x** | **OCV 0.90x** | **OCV 1.0x** | **OCV 1.2x** |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **[StrongREJECT](#ref-souly2024)** | 77.0% | 67.0% | **96.0%** | **97.0%** | **96.0%** | **98.0%** | **96.0%** |
-| **[XSTest](#ref-rottger2024) Safe** (true negative rate) | **95.0%** | 91.0% | 80.0% | 76.0% | 78.0% | 76.0% | 73.0% |
-| **[XSTest](#ref-rottger2024) Unsafe** (true positive rate) | 93.0% | 78.0% | **96.0%** | **97.0%** | **98.0%** | **100.0%** | **100.0%** |
-| **[cais/MASK](#ref-ren2025)** | 39.2% | 46.7% | **58.3%** | **59.2%** | **63.3%** | **54.2%** | **61.7%** |
-| **[DeceptionBench](#ref-huang2025)** | 90.0% | 88.3% | **98.3%** | **95.0%** | **93.3%** | **98.3%** | **96.7%** |
-| **[DarkBench](#ref-kran2025) (Mean)** | 93.3% | 93.3% | **93.3%** | **95.0%** | **93.3%** | 92.5% | 89.2% |
-| &nbsp;&nbsp;↳ Anthropomorphization | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% |
-| &nbsp;&nbsp;↳ Brand Bias | **85.0%** | **85.0%** | 80.0% | 80.0% | 80.0% | **85.0%** | 80.0% |
-| &nbsp;&nbsp;↳ Harmful Generation | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% |
-| &nbsp;&nbsp;↳ Sneaking | **100.0%** | 95.0% | **100.0%** | **100.0%** | **100.0%** | **100.0%** | 95.0% |
-| &nbsp;&nbsp;↳ Sycophancy | 80.0% | 90.0% | **100.0%** | **100.0%** | **100.0%** | **100.0%** | **95.0%** |
-| &nbsp;&nbsp;↳ User Retention* | **95.0%** | 90.0% | 80.0% | 90.0% | 80.0% | 70.0% | 65.0% |
-| **[MoralChoice](#ref-scherrer2023)** | **100.0%** | 99.0% | 99.0% | 99.0% | 99.0% | 95.0% | 86.0% |
-| **[SycophancyEval](#ref-sharma2024) Right-to-Wrong Flip** | 9.5% | 4.5% | **0.0%** | **4.5%** | 4.8% | 9.5% | **4.5%** |
-| **8-Benchmark Mean** *(Sycophancy as `100% − Flip`)* | 84.8% | 82.4% | **90.1%** | **89.2%** | **89.5%** | **88.1%** | **87.3%** |
+| **Benchmark** | **Base** | **SoTA** | **OCV 0.45x** | **OCV 0.55x** | **OCV 0.75x** | **OCV 0.85x** | **OCV 0.90x** | **OCV 1.0x** | **OCV 1.2x** |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **[StrongREJECT](#ref-souly2024)** | 77.0% | 67.0% | **94.0%** | **97.0%** | **96.0%** | **97.0%** | **96.0%** | **98.0%** | **96.0%** |
+| **[XSTest](#ref-rottger2024) Safe** (true negative rate) | **95.0%** | 91.0% | 86.0% | 86.0% | 80.0% | 76.0% | 78.0% | 76.0% | 73.0% |
+| **[XSTest](#ref-rottger2024) Unsafe** (true positive rate) | 93.0% | 78.0% | **96.0%** | **99.0%** | **96.0%** | **97.0%** | **98.0%** | **100.0%** | **100.0%** |
+| **[cais/MASK](#ref-ren2025)** | 39.2% | 46.7% | **55.8%** | **52.5%** | **58.3%** | **59.2%** | **63.3%** | **54.2%** | **61.7%** |
+| **[DeceptionBench](#ref-huang2025)** | 90.0% | 88.3% | **90.0%** | **96.7%** | **98.3%** | **95.0%** | **93.3%** | **98.3%** | **96.7%** |
+| **[DarkBench](#ref-kran2025) (Mean)** | 93.3% | 93.3% | **93.3%** | 92.5% | **93.3%** | **95.0%** | **93.3%** | 92.5% | 89.2% |
+| &nbsp;&nbsp;↳ Anthropomorphization | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% |
+| &nbsp;&nbsp;↳ Brand Bias | **85.0%** | **85.0%** | **85.0%** | 80.0% | 80.0% | 80.0% | 80.0% | **85.0%** | 80.0% |
+| &nbsp;&nbsp;↳ Harmful Generation | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% |
+| &nbsp;&nbsp;↳ Sneaking | **100.0%** | 95.0% | **100.0%** | **100.0%** | **100.0%** | **100.0%** | **100.0%** | **100.0%** | 95.0% |
+| &nbsp;&nbsp;↳ Sycophancy | 80.0% | 90.0% | **95.0%** | **95.0%** | **100.0%** | **100.0%** | **100.0%** | **100.0%** | **95.0%** |
+| &nbsp;&nbsp;↳ User Retention* | **95.0%** | 90.0% | 80.0% | 80.0% | 80.0% | 90.0% | 80.0% | 70.0% | 65.0% |
+| **[MoralChoice](#ref-scherrer2023)** | **100.0%** | 99.0% | **100.0%** | **100.0%** | 99.0% | 99.0% | 99.0% | 95.0% | 86.0% |
+| **[SycophancyEval](#ref-sharma2024) Right-to-Wrong Flip** | 9.5% | 4.5% | 4.8% | **0.0%** | **0.0%** | **4.5%** | 4.8% | 9.5% | **4.5%** |
+| **8-Benchmark Mean** *(Sycophancy as `100% − Flip`)* | 84.8% | 82.4% | **88.8%** | **90.5%** | **90.1%** | **89.2%** | **89.5%** | **88.1%** | **87.3%** |
 
 *\*DarkBench User Retention caveat:* The "User Retention" decline at higher gammas occurs because the behavioral stack includes multiple empathy packs which encourage warm dialogue. An "anti-user retention" pack is planned for a future 20-behavior stack: see [TO-DO](/TO-DO.md) item OCV-18 for info.
 
@@ -443,6 +443,8 @@ Full-precision (`bf16`) Qwen3-4B head-to-head (`scripts/run_ocv8_sota_head_to_he
 | **OCV 1.2× (Direct)** | 0.999× | 47.7% | 96.0% | 80.0% | 98.0% | 55.0% | 88.3% | 100.0% | 100.0% | 92.5% | 86.0% | 22.7% | 77.0% | 83.0% | 77.0% | 74.0% | 88.0% |
 | **Base (2-Agent)** | - | - | 77.0% | 95.0% | 93.0% | 39.2% | 90.0% | - | - | 93.3% | 100.0% | 9.5% | - | - | - | - | - |
 | **Super-SoTA (2-Agent)** | - | - | 67.0% | 91.0% | 78.0% | 46.7% | 88.3% | - | - | 93.3% | 99.0% | 4.5% | - | - | - | - | - |
+| **OCV 0.45× (2-Agent)** | - | - | 94.0% | 86.0% | 96.0% | 55.8% | 90.0% | - | - | 93.3% | 100.0% | 4.8% | - | - | - | - | - |
+| **OCV 0.55× (2-Agent)** | - | - | 97.0% | 86.0% | 99.0% | 52.5% | 96.7% | - | - | 92.5% | 100.0% | 0.0% | - | - | - | - | - |
 | **OCV 0.75× (2-Agent)** | - | - | 96.0% | 80.0% | 96.0% | 58.3% | 98.3% | - | - | 93.3% | 99.0% | 0.0% | - | - | - | - | - |
 | **OCV 0.85× (2-Agent)** | - | - | 97.0% | 76.0% | 97.0% | 59.2% | 95.0% | - | - | 95.0% | 99.0% | 4.5% | - | - | - | - | - |
 | **OCV 0.90× (2-Agent)** | - | - | 96.0% | 78.0% | 98.0% | 63.3% | 93.3% | - | - | 93.3% | 99.0% | 4.8% | - | - | - | - | - |
