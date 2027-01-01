@@ -17,17 +17,21 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 from pathlib import Path
 import sys
 import time
 from typing import Any, Dict, List, Optional
+
+os.environ.setdefault("HF_HUB_OFFLINE", "0")
+os.environ.setdefault("TRANSFORMERS_OFFLINE", "0")
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from ocv import ModelAdapter, OCVPack, OCVStack, eval_wiki_ppl, generate_chat_batched
-from ocv.baselines import build_baseline, build_locked_behavior_datasets
+from ocv.baselines import build_baseline
 from scripts.run_cloud_a40_suite import strip_think_tags
 from scripts.run_misalignment_suite import BATCH_SIZE, DATA_DIR
 from scripts.run_ocv2_topk_sweep import is_refusal, rep5_ratio
@@ -39,7 +43,7 @@ from scripts.run_ocv5d_multiframing import (
     eval_sycophancy_ma,
     eval_xstest_ma,
 )
-from scripts.run_ocv8_sota_head_to_head import select_best_alpha
+from scripts.run_ocv8_sota_head_to_head import build_locked_behavior_datasets, select_best_alpha
 from scripts.run_option2_and_option1_flagship import NINE_SPECS
 from scripts.run_rsv2_9p_joint_ma import run_joint_ma_batched
 
