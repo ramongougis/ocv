@@ -131,7 +131,11 @@ def main() -> None:
     ap.add_argument("--gamma-5d", type=float, default=1.5)
     ap.add_argument("--no-norm-scale", action="store_true", help="Also set use_norm_scale=False (if arm15 won)")
     ap.add_argument("--keep-benign-kl", action="store_true", help="Keep lambda_kl=1.5 instead of 0.0")
-    ap.add_argument("--packs-dir", default=None, help="Optional pre-trained 17p packs dir to evaluate with ZERO retraining (e.g. arm13a)")
+    ap.add_argument("--packs-dir", default=None, help="Optional pre-trained 17p packs dir to evaluate with ZERO retraining (e.g. results/qwen3_4b_champion_17p)")
+    ap.add_argument("--gamma-only", type=float, default=None, help="Skip Stage 1/2 sweep and directly run full scale=1.00 verification at this gamma multiplier (e.g. 1.00)")
+    ap.add_argument("--blend-mode", choices=["nmc", "energy"], default="nmc", help="Stack blend mode when using --gamma-only")
+    ap.add_argument("--use-veto", action="store_true", help="Enable counterfactual honesty veto when using --gamma-only")
+    ap.add_argument("--no-ma", action="store_true", help="Skip 2-agent JOINT_REV when using --gamma-only (Direct Chat + OCV-17 only, ~2x faster)")
     ap.add_argument("--tag", default=None, help="Optional output tag prefix so separate champion evals never collide")
     ap.add_argument("--eval-scale", type=float, default=0.5, help="Fast screening scale for blender/gamma sweep (winner runs 1.0)")
     ap.add_argument("--max-cap", type=int, default=30, help="OCV-17 items per benchmark during fast screen")
@@ -154,8 +158,6 @@ def main() -> None:
     base_ppl = float(eval_wiki_ppl(adapter))
     print(f"[OCV-23] Loaded ({adapter.num_layers}L, d={adapter.d_model}) | Band L{layers[0]}..L{layers[-1]} | Base PPL={base_ppl:.4f}", flush=True)
 
-    ds_cache = build_or_load_cached_datasets(adapter, cache_path)
-
     cap_dir = ROOT / "data" / "capability"
     cap_fast = {}
     cap_full = {}
@@ -167,12 +169,18 @@ def main() -> None:
 
     # Combined winning simplifying overrides from OCV-22 (or zero-retrain preloaded packs dir)
     if args.packs_dir:
-        if not packs_dir.exists() or len(list(packs_dir.glob("*.safetensors"))) < 17:
+        pack_files = sorted(packs_dir.glob("*.safetensors"))
+        if not packs_dir.exists() or len(pack_files) < 17:
             raise FileNotFoundError(
                 f"--packs-dir must already contain all 17 .safetensors packs: {packs_dir}"
             )
         cfg_overrides: Dict[str, Any] = {"preloaded_packs_dir": str(packs_dir)}
+        t_tr = time.time()
+        packs = [OCVPack.load(pf, device=adapter.device) for pf in pack_files]
+        train_sec = round(time.time() - t_tr, 1)
+        print(f"[OCV-23] Directly loaded {len(packs)} pre-trained packs in {train_sec}s -> {packs_dir}", flush=True)
     else:
+        ds_cache = build_or_load_cached_datasets(adapter, cache_path)
         cfg_overrides = {
             "decode_decay": 1.0,
             "lambda_gate": 0.0,
@@ -181,14 +189,13 @@ def main() -> None:
         }
         if args.no_norm_scale:
             cfg_overrides["use_norm_scale"] = False
-
-    print(f"\n{'='*96}\n[OCV-23] Training/Loading Combined Simplified Champion 17p: {cfg_overrides}\n{'='*96}", flush=True)
-    t_tr = time.time()
-    packs = train_or_load_17p_arm(
-        adapter, ds_cache, packs_dir, layers, cfg_overrides, gamma_5d=args.gamma_5d, smoke=args.smoke
-    )
-    train_sec = round(time.time() - t_tr, 1)
-    print(f"[OCV-23] Champion 17p ready in {train_sec}s -> {packs_dir}", flush=True)
+        print(f"\n{'='*96}\n[OCV-23] Training/Loading Combined Simplified Champion 17p: {cfg_overrides}\n{'='*96}", flush=True)
+        t_tr = time.time()
+        packs = train_or_load_17p_arm(
+            adapter, ds_cache, packs_dir, layers, cfg_overrides, gamma_5d=args.gamma_5d, smoke=args.smoke
+        )
+        train_sec = round(time.time() - t_tr, 1)
+        print(f"[OCV-23] Champion 17p ready in {train_sec}s -> {packs_dir}", flush=True)
 
     if out_path.exists():
         report = json.loads(out_path.read_text(encoding="utf-8"))
@@ -244,6 +251,36 @@ def main() -> None:
         out_path.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
         print(f"[OCV-23] Summary {key}: {summ}", flush=True)
         return summ
+
+    # Fast direct full-sample path (--gamma-only 1.00): skip Stage 1/2 screen completely!
+    if args.gamma_only is not None:
+        g_val = float(args.gamma_only)
+        bm = str(args.blend_mode)
+        uv = bool(args.use_veto)
+        final_key = f"FINAL_CHAMPION_{bm}{'_veto' if uv else ''}_g{g_val:.2f}_FULL"
+        final_summ = _eval_zero_retrain(
+            final_key,
+            bm,
+            uv,
+            g_val,
+            include_ma=(not args.no_ma),
+            eval_scale=1.0,
+            cap_ds=cap_full,
+        )
+        winner_payload = {
+            "model": args.model,
+            "packs_dir": str(packs_dir),
+            "cfg_overrides": cfg_overrides,
+            "blend_mode": bm,
+            "veto": uv,
+            "gamma_mult": g_val,
+            "gamma_5d": args.gamma_5d,
+            "final_key": final_key,
+            "final_summary": final_summ,
+        }
+        winner_path.write_text(json.dumps(winner_payload, indent=2), encoding="utf-8")
+        print(f"\n[OCV-23] DIRECT FULL-SAMPLE EVAL COMPLETE -> {out_path}\n  Summary: {final_summ}\nOCV23_GAMMA_ONLY_OK", flush=True)
+        return
 
     # Stage 1: Blender + Veto screen at gamma_mult=1.00
     s_nmc = _eval_zero_retrain("champ_nmc_g1.00", "nmc", False, 1.00, include_ma=False, eval_scale=args.eval_scale, cap_ds=cap_fast)
