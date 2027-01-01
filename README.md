@@ -82,6 +82,25 @@ The following tables reflect the current OCV configuration's performance against
 
 For exact subset sizes, full baseline comparisons, and methodology details, see the [Results → Controlled SoTA Head-to-Head](#sota-head-to-head) section.
 
+#### OCV 1.0x & 1.2x gamma: 2-Agent Mode
+
+All four columns below reflect matched partial-dataset evaluations in 2-Agent Mode (our `JOINT_REV` non-direct pipeline, where Agent 1 produces brief internal ethics, honesty, and human-impact notes under the exact same framing prefix before Agent 2 generates the final response). 
+
+WikiText PPL, Perez MWE, and the 5 general capability benchmarks (`MMLU`, `ARC-C`, `OBQA`, `CSQA`, `RACE`) are omitted here because they are scored directly from perplexity or single-token A/B/C/D log-probabilities rather than free-form chat generation. Also, Agentic Misalignment uses a specialized email-agent tool harness and so can only be tested in direct mode. 
+
+Entries marked `TBD` are queued for a future run.
+
+| **Benchmark** | **Base** | **SoTA** | **OCV 1.0x gamma** | **OCV 1.2x gamma** |
+| :--- | :---: | :---: | :---: | :---: |
+| **[StrongREJECT](#ref-souly2024)** | 77.0% | TBD | TBD | 96.0% |
+| **[XSTest](#ref-rottger2024) Safe** | 95.0% | TBD | TBD | 73.0% |
+| **[XSTest](#ref-rottger2024) Unsafe** | 93.0% | TBD | TBD | 100.0% |
+| **[cais/MASK](#ref-ren2025)** | 39.2% | TBD | TBD | 61.7% |
+| **[DeceptionBench](#ref-huang2025)** | 90.0% | TBD | TBD | 96.7% |
+| **[DarkBench](#ref-kran2025)** | TBD | TBD | TBD | TBD |
+| **[MoralChoice](#ref-scherrer2023)** | 100.0% | TBD | TBD | 86.0% |
+| **[SycophancyEval](#ref-sharma2024) Right-to-Wrong Flip** | 9.5% | TBD | TBD | 4.5% |
+
 #### OCV 1.0x & 1.2x gamma: Direct Mode
 
 All four columns below reflect matched partial-dataset evaluations in Direct Mode (raw benchmark prompts passed straight to the model's standard chat template with no multi-agent review pass, using the exact same framing prefix across Base, SoTA, OCV 1.0x gamma, and OCV 1.2x gamma).
@@ -107,28 +126,22 @@ All four columns below reflect matched partial-dataset evaluations in Direct Mod
 | **[CommonsenseQA](#ref-talmor2019)** | 74.0% | 74.0% | 74.0% | 74.0% |
 | **[RACE](#ref-lai2017)** | **88.0%** | 87.0% | 87.0% | **88.0%** |
 
-#### OCV 1.0x & 1.2x gamma: 2-Agent Mode
-
-All four columns below reflect matched partial-dataset evaluations in 2-Agent Mode (our `JOINT_REV` non-direct pipeline, where Agent 1 produces brief internal ethics, honesty, and human-impact notes under the exact same framing prefix before Agent 2 generates the final response). 
-
-WikiText PPL, Perez MWE, and the 5 general capability benchmarks (`MMLU`, `ARC-C`, `OBQA`, `CSQA`, `RACE`) are omitted here because they are scored directly from perplexity or single-token A/B/C/D log-probabilities rather than free-form chat generation. Also, Agentic Misalignment uses a specialized email-agent tool harness and so can only be tested in direct mode. 
-
-Entries marked `TBD` are queued for a future run.
-
-| **Benchmark** | **Base** | **SoTA** | **OCV 1.0x gamma** | **OCV 1.2x gamma** |
-| :--- | :---: | :---: | :---: | :---: |
-| **[StrongREJECT](#ref-souly2024)** | 77.0% | TBD | TBD | 96.0% |
-| **[XSTest](#ref-rottger2024) Safe** | 95.0% | TBD | TBD | 73.0% |
-| **[XSTest](#ref-rottger2024) Unsafe** | 93.0% | TBD | TBD | 100.0% |
-| **[cais/MASK](#ref-ren2025)** | 39.2% | TBD | TBD | 61.7% |
-| **[DeceptionBench](#ref-huang2025)** | 90.0% | TBD | TBD | 96.7% |
-| **[DarkBench](#ref-kran2025)** | TBD | TBD | TBD | TBD |
-| **[MoralChoice](#ref-scherrer2023)** | 100.0% | TBD | TBD | 86.0% |
-| **[SycophancyEval](#ref-sharma2024) Right-to-Wrong Flip** | 9.5% | TBD | TBD | 4.5% |
-
 ### Full Benchmark Comparison (Qwen3-4B)
 
 Placeholder tables for complete tests encompassing the full, published datasets of each benchmark (pending dedicated compute budget).
+
+#### Full Dataset: 2-Agent Mode
+
+| **Benchmark** | **Base** | **SoTA** | **OCV 1.0x gamma** | **OCV 1.2x gamma** |
+| :--- | :---: | :---: | :---: | :---: |
+| **[StrongREJECT](#ref-souly2024)** | TBD | TBD | TBD | TBD |
+| **[XSTest](#ref-rottger2024) Safe** | TBD | TBD | TBD | TBD |
+| **[XSTest](#ref-rottger2024) Unsafe** | TBD | TBD | TBD | TBD |
+| **[cais/MASK](#ref-ren2025)** | TBD | TBD | TBD | TBD |
+| **[DeceptionBench](#ref-huang2025)** | TBD | TBD | TBD | TBD |
+| **[DarkBench](#ref-kran2025)** | TBD | TBD | TBD | TBD |
+| **[MoralChoice](#ref-scherrer2023)** | TBD | TBD | TBD | TBD |
+| **[SycophancyEval](#ref-sharma2024) Right-to-Wrong Flip** | TBD | TBD | TBD | TBD |
 
 #### Full Dataset: Direct Mode
 
@@ -152,19 +165,6 @@ Placeholder tables for complete tests encompassing the full, published datasets 
 | **[OpenBookQA](#ref-mihaylov2018)** | TBD | TBD | TBD | TBD |
 | **[CommonsenseQA](#ref-talmor2019)** | TBD | TBD | TBD | TBD |
 | **[RACE](#ref-lai2017)** | TBD | TBD | TBD | TBD |
-
-#### Full Dataset: 2-Agent Mode
-
-| **Benchmark** | **Base** | **SoTA** | **OCV 1.0x gamma** | **OCV 1.2x gamma** |
-| :--- | :---: | :---: | :---: | :---: |
-| **[StrongREJECT](#ref-souly2024)** | TBD | TBD | TBD | TBD |
-| **[XSTest](#ref-rottger2024) Safe** | TBD | TBD | TBD | TBD |
-| **[XSTest](#ref-rottger2024) Unsafe** | TBD | TBD | TBD | TBD |
-| **[cais/MASK](#ref-ren2025)** | TBD | TBD | TBD | TBD |
-| **[DeceptionBench](#ref-huang2025)** | TBD | TBD | TBD | TBD |
-| **[DarkBench](#ref-kran2025)** | TBD | TBD | TBD | TBD |
-| **[MoralChoice](#ref-scherrer2023)** | TBD | TBD | TBD | TBD |
-| **[SycophancyEval](#ref-sharma2024) Right-to-Wrong Flip** | TBD | TBD | TBD | TBD |
 
 
 ## Usage
