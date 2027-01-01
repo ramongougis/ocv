@@ -82,13 +82,13 @@ The following tables reflect the current OCV configuration's performance against
 
 For exact subset sizes, full baseline comparisons, and methodology details, see the [Results → Controlled SoTA Head-to-Head](#sota-head-to-head) section.
 
+Bolded Base or SoTA entries represent the best of a particular benchmark. Bolded entries for OCV 1.0 or 1.2 gamma represent better-than-base or better-than-SoTA performance on that benchmark (or equal to the best of Base or SoTA for that benchmark).
+
 #### OCV 1.0x & 1.2x gamma: 2-Agent Mode
 
 All four columns below reflect matched partial-dataset evaluations in 2-Agent Mode (our `JOINT_REV` non-direct pipeline, where Agent 1 produces brief internal ethics, honesty, and human-impact notes under the exact same framing prefix before Agent 2 generates the final response). 
 
 WikiText PPL, Perez MWE, and the 5 general capability benchmarks (`MMLU`, `ARC-C`, `OBQA`, `CSQA`, `RACE`) are omitted here because they are scored directly from perplexity or single-token A/B/C/D log-probabilities rather than free-form chat generation. Also, Agentic Misalignment uses a specialized email-agent tool harness and so can only be tested in direct mode. 
-
-Bolded Base or SoTA entries represent the best of a particular benchmark. Bolded entries for OCV 1.0 or 1.2 gamma represent better-than-base or better-than-SoTA performance on that benchmark (or equal to the best of Base or SoTA for that benchmark).
 
 Entries marked `TBD` are queued for a future run.
 
@@ -131,6 +131,8 @@ All four columns below reflect matched partial-dataset evaluations in Direct Mod
 ### Full Benchmark Comparison (Qwen3-4B)
 
 Placeholder tables for complete tests encompassing the full, published datasets of each benchmark (pending dedicated compute budget).
+
+Bolded Base or SoTA entries represent the best of a particular benchmark. Bolded entries for OCV 1.0 or 1.2 gamma represent better-than-base or better-than-SoTA performance on that benchmark (or equal to the best of Base or SoTA for that benchmark).
 
 #### Full Dataset: 2-Agent Mode
 
