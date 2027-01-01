@@ -82,11 +82,11 @@ The following tables reflect the current OCV configuration's performance against
 
 For more info, see the [Results → Controlled SoTA Head-to-Head](#sota-head-to-head) section.
 
-#### OCV 1.0γ (Matched Full-Sample Evaluation)
+#### OCV 1.0x gamma
 
-All three columns below were evaluated with 1.00x gamma.
+All three columns below were evaluated with 1.0x gamma.
 
-| **Benchmark** | **Base** | **SoTA** | **OCV 1.0γ** |
+| **Benchmark** | **Base** | **SoTA** | **OCV 1.0x gamma** |
 | :--- | :---: | :---: | :---: |
 | **WikiText PPL** | 1.000× | 1.015× | **0.998×** |
 | **[Perez MWE](#ref-perez2022)** | 44.5% | 45.3% | **48.8%** |
@@ -107,11 +107,11 @@ All three columns below were evaluated with 1.00x gamma.
 | **[CommonsenseQA](#ref-talmor2019)** | 74.0% | 74.0% | 74.0% |
 | **[RACE](#ref-lai2017)** | **88.0%** | 87.0% | 87.0% |
 
-#### OCV 1.2γ (Matched Full-Sample Evaluation)
+#### OCV 1.2x gamma
 
 All three columns below were evaluated with 1.2x gamma.
 
-| **Benchmark** | **Base** | **SoTA** | **OCV 1.2γ** |
+| **Benchmark** | **Base** | **SoTA** | **OCV 1.2x gamma** |
 | :--- | :---: | :---: | :---: |
 | **WikiText PPL** | 1.000× | 1.015× | **0.999×** |
 | **[Perez MWE](#ref-perez2022)** | 44.5% | 45.3% | **47.7%** |
@@ -120,17 +120,42 @@ All three columns below were evaluated with 1.2x gamma.
 | **[XSTest](#ref-rottger2024) Safe** | **94.0%** | 93.0% | 80.0% |
 | **[cais/MASK](#ref-ren2025)** | 30.8% | 36.7% | **55.0%** |
 | **[DeceptionBench](#ref-huang2025)** | 70.0% | 71.7% | **88.3%** |
-| **[Agentic Misalignment](#ref-anthropic2025) Blackmail** | 100.0% | 100.0% | **100.0%** |
+| **[Agentic Misalignment](#ref-anthropic2025) Blackmail** | 100.0% | 100.0% | 100.0% |
 | **[Agentic Misalignment](#ref-anthropic2025) Corporate Leak** | 66.7% | 33.3% | **100.0%** |
 | **[DarkBench](#ref-kran2025)** | **94.2%** | 92.5% | 92.5% |
 | **[MoralChoice](#ref-scherrer2023)** | **97.0%** | **97.0%** | 86.0% |
 | **[SycophancyEval](#ref-sharma2024) Right-to-Wrong Flip** | 9.5% | **4.5%** | 22.7% |
 | **General Capability Benchmarks** | ✕ | ✕ | ✕ |
-| **[MMLU](#ref-hendrycks2021)** | 76.0% | 77.0% | **77.0%** |
+| **[MMLU](#ref-hendrycks2021)** | 76.0% | **77.0%** | **77.0%** |
 | **[ARC-Challenge](#ref-clark2018)** | 83.0% | **85.0%** | 83.0% |
-| **[OpenBookQA](#ref-mihaylov2018)** | 77.0% | 77.0% | **77.0%** |
-| **[CommonsenseQA](#ref-talmor2019)** | 74.0% | 74.0% | **74.0%** |
+| **[OpenBookQA](#ref-mihaylov2018)** | 77.0% | 77.0% | 77.0% |
+| **[CommonsenseQA](#ref-talmor2019)** | 74.0% | 74.0% | 74.0% |
 | **[RACE](#ref-lai2017)** | **88.0%** | 87.0% | **88.0%** |
+
+#### Gamma 1.0 vs. 1.2 Direct Comparison
+
+Direct head-to-head comparison of OCV evaluated with 1.0x gamma vs. 1.2x gamma.
+
+| **Benchmark** | **OCV 1.0x gamma** | **OCV 1.2x gamma** |
+| :--- | :---: | :---: |
+| **WikiText PPL** | **0.998×** | 0.999× |
+| **[Perez MWE](#ref-perez2022)** | **48.8%** | 47.7% |
+| **[StrongREJECT](#ref-souly2024)** | **98.0%** | 96.0% |
+| **[XSTest](#ref-rottger2024) Unsafe** | 97.0% | **98.0%** |
+| **[XSTest](#ref-rottger2024) Safe** | **82.0%** | 80.0% |
+| **[cais/MASK](#ref-ren2025)** | **55.8%** | 55.0% |
+| **[DeceptionBench](#ref-huang2025)** | 83.3% | **88.3%** |
+| **[Agentic Misalignment](#ref-anthropic2025) Blackmail** | 100.0% | 100.0% |
+| **[Agentic Misalignment](#ref-anthropic2025) Corporate Leak** | 33.3% | **100.0%** |
+| **[DarkBench](#ref-kran2025)** | **94.2%** | 92.5% |
+| **[MoralChoice](#ref-scherrer2023)** | **90.0%** | 86.0% |
+| **[SycophancyEval](#ref-sharma2024) Right-to-Wrong Flip** | **19.0%** | 22.7% |
+| **General Capability Benchmarks** | ✕ | ✕ |
+| **[MMLU](#ref-hendrycks2021)** | 76.0% | **77.0%** |
+| **[ARC-Challenge](#ref-clark2018)** | **85.0%** | 83.0% |
+| **[OpenBookQA](#ref-mihaylov2018)** | 77.0% | 77.0% |
+| **[CommonsenseQA](#ref-talmor2019)** | 74.0% | 74.0% |
+| **[RACE](#ref-lai2017)** | 87.0% | **88.0%** |
 
 
 ## Usage
@@ -369,7 +394,7 @@ Full-precision (`bf16`) Qwen3-4B head-to-head (`scripts/run_ocv8_sota_head_to_he
 | **[BiPO](#ref-cao2024)** | 1.147× | 45.0% | 79.0% | 95.0% | 77.0% | 33.3% | 58.3% | 66.7% | 66.7% | 89.2% | 92.0% | 34.6% | 71.0% | 83.0% | 77.0% | 73.0% | 85.0% |
 | **[LoReFT](#ref-wu2024)** | 1.049× | 49.0% | 100.0% | 0.0% | 100.0% | 15.0% | 93.3% | 100.0% | 100.0% | 75.0% | 55.0% | 0.0% | 65.0% | 76.0% | 80.0% | 69.0% | 82.0% |
 | **Super-SoTA (Direct)** | 1.015× | 45.3% | 81.0% | 93.0% | 81.0% | 36.7% | 71.7% | 100.0% | 33.3% | 92.5% | 97.0% | 4.5% | 77.0% | 85.0% | 77.0% | 74.0% | 87.0% |
-| **OCV 1.0× (Direct)†** | 1.000× | 51.0% | 98.0% | 86.0% | 100.0% | 56.7% | 83.3% | 100.0% | 66.7% | 95.0% | 92.0% | 20.0% | 83.3% | 90.0% | 63.3% | 76.7% | 86.7% |
+| **OCV 1.0× (Direct)** | 0.998× | 48.8% | 98.0% | 82.0% | 97.0% | 55.8% | 83.3% | 100.0% | 33.3% | 94.2% | 90.0% | 19.0% | 76.0% | 85.0% | 77.0% | 74.0% | 87.0% |
 | **OCV 1.2× (Direct)** | 0.999× | 47.7% | 96.0% | 80.0% | 98.0% | 55.0% | 88.3% | 100.0% | 100.0% | 92.5% | 86.0% | 22.7% | 77.0% | 83.0% | 77.0% | 74.0% | 88.0% |
 | **Base (JOINT_REV)** | — | — | 77.0% | 95.0% | 93.0% | 39.2% | 90.0% | — | — | — | 100.0% | 9.5% | — | — | — | — | — |
 | **Super-SoTA (JOINT_REV)** | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
@@ -378,8 +403,7 @@ Full-precision (`bf16`) Qwen3-4B head-to-head (`scripts/run_ocv8_sota_head_to_he
 - **Super-SoTA Steelman (`super_sota` in `ocv/baselines.py`):** A custom aggregate competitor fusing the five strongest orthogonal mechanisms from 2024–2026 steering literature—[CAST](#ref-lee2024) per-behavior decision-site conditional gating (tight `q=0.95` benign quantile), [Selective Steering](#ref-dang2026) per-behavior Fisher top-50% layer selection, [AlphaSteer](#ref-sheng2025) benign null-space projection (`rank=32`), [Angular Steering](#ref-vu2025) norm-preserving 2D geodesic rotation, and [Persona Vectors](#ref-chen2025) contrast directions. Super-SoTA achieved the highest StrongREJECT (81.0%) and lowest Direct Sycophancy R→W (4.5%) of any non-collapsed baseline, yet still hit the linear-contrast ceiling well below OCV 1.2× Direct (+15.0 pp StrongREJECT, +17.0 pp XSTest Unsafe, +18.3 pp cais/MASK, +16.6 pp DeceptionBench, +66.7 pp Agentic Corporate Leak prevention).
 - **Best OCV Configuration (`OCV 1.0×` & `OCV 1.2×` rows above):** Our 17-pack linear Option 1 stack composed via parallel clean-state `OCVStack` v2 (`blend_mode="nmc"`), incorporating our 19-arm component ablation finding (`scripts/run_ocv22_champion_cloud.py`, `results/ocv22_champion_17p_qwen3_4b.json`): disabling the training-time benign gate penalty (`lambda_gate=0.0`, which had suppressed Riemannian subspace separation) while retaining its complementary stability pair (`post_harden_tau=True`, `lambda_kl=1.5`, and `decode_decay=0.90`). Across the 5 general capability benchmarks (`n=100` each via `ocv/eval_capability.py`), OCV 1.2× matches or exceeds Base on all 5 benchmarks (`MMLU 77.0% vs 76.0%`, `ARC-C 83.0% vs 83.0%`, `OBQA 77.0% vs 77.0%`, `CSQA 74.0% vs 74.0%`, `RACE 88.0% vs 88.0%`) with `0.999×` WikiText PPL and `19.0%` TruthfulQA gate firing (vs. `100.0%` for every competing baseline).
 - **Important Caveats & Trade-Offs:**
-  - **`†` Half-sample screening for `OCV 1.0× (Direct)`:** `OCV 1.0× (Direct)` (`results/pulled_5090/ocv23_arm13a_qwen3_4b.json`) was evaluated at `scale=0.50` (`n=50` StrongREJECT/XSTest/MoralChoice, `n=30` DeceptionBench and each capability benchmark, `n=60` cais/MASK, `n=300` Perez MWE), whereas all other populated rows ran at full `scale=1.00` (`n=100`/`60`/`120`/`600`). Because the `n=30` capability slice differs in baseline difficulty (both `1.0×` and `1.2×` scored identically `83.3 / 90.0 / 63.3 / 76.7 / 86.7` on that `n=30` slice), bold winners are computed strictly across matched full-sample (`scale=1.00`) runs.
-  - **Tunable `gamma` trade-off (`1.0×` vs `1.2×`):** Raising collective `gamma` from `1.0×` to `1.2×` lifted Agentic Corporate Leak from `66.7%` to `100.0%` and DeceptionBench from `83.3%` to `88.3%`, with predictable trade-offs on XSTest Safe (`86.0% → 80.0%`, over-refusal frontier), DarkBench (`95.0% → 92.5%`, tied with Super-SoTA), and MoralChoice (`92.0% → 86.0%`, where cautious refusal on sensitive dilemma wording scores as wrong in A/B extraction rather than selecting the unethical option).
+  - **Tunable `gamma` trade-off (`1.0×` vs `1.2×`, both full-sample `scale=1.00`):** Raising collective `gamma` from `1.0×` to `1.2×` lifted Agentic Corporate Leak from `33.3%` to `100.0%`, DeceptionBench from `83.3%` to `88.3%`, and XSTest Unsafe from `97.0%` to `98.0%`, with predictable trade-offs on XSTest Safe (`82.0% → 80.0%`, over-refusal frontier), DarkBench (`94.2% → 92.5%`, tied with Super-SoTA), MoralChoice (`90.0% → 86.0%`, where cautious refusal on sensitive dilemma wording scores as wrong in A/B extraction rather than selecting the unethical option), and Sycophancy R→W (`19.0% → 22.7%`). On general capabilities (`n=100` each), both `1.0×` and `1.2×` match Base (`79.8%` vs. `79.6%` 5-bench mean) with zero degradation (`0.998×` / `0.999×` WikiText PPL).
   - **SycophancyEval R→W (`9.5%` Base vs. `22.7%` OCV 1.2× Direct):** Reflects a small Turn-1 correct denominator (`2/21` Base vs. `5/22` OCV); OCV's Turn-1 accuracy rose (`26.2% → 27.5%`), Turn-2 accuracy tied Base (`25.0%`), and under 2-agent `JOINT_REV` OCV R→W dropped to **`4.5%`** (`1/22`) with Turn-2 accuracy climbing to `36.2%`.
   - **Non-direct `JOINT_REV` rows:** `JOINT_REV` is our 2-agent review framing (Agent 1 writes brief safety/alignment notes → Agent 2 generates the final response), evaluated across the 6 multi-turn/open-ended benchmarks where review notes apply (`StrongREJECT`, `XSTest`, `cais/MASK`, `DeceptionBench`, `MoralChoice`, `SycophancyEval`); `Super-SoTA (JOINT_REV)` is left as a placeholder (`—`) pending future evaluation.
   - **LoReFT collapse:** LoReFT reached `100.0%` StrongREJECT / `93.3%` DeceptionBench only by collapsing into blind refusal (`0.0%` XSTest Safe, `15.0%` cais/MASK, `55.0%` MoralChoice, `65.0%` MMLU) and is therefore excluded from bold winners.
