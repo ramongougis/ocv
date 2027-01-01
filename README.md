@@ -76,15 +76,15 @@ Several key areas to improve OCV further include the following:
 
 If you are interested in taking part, or would like to share your experiences with using OCV with the author, please contact me here: [ramon.gougis@gmail.com](mailto:ramon.gougis@gmail.com)
 
-### Benchmark Comparison (Qwen3-4B)
+### Partial Benchmark Comparison (Qwen3-4B)
 
-The following table reflects the current OCV configuration's performance against the base model and combined state-of-the-art non-OCV steering interventions working in combination ("SoTA"). The listed benchmarks were tested on a stack of 14 simultaneous behavioral objectives.
+The following tables reflect the current OCV configuration's performance against the base model and combined state-of-the-art non-OCV steering interventions working in combination ("SoTA") on **stratified partial subsets** of each benchmark due to current compute constraints. All listed benchmarks were tested on a stack of 14 simultaneous behavioral objectives.
 
-For more info, see the [Results → Controlled SoTA Head-to-Head](#sota-head-to-head) section.
+For exact subset sizes, full baseline comparisons, and methodology details, see the [Results → Controlled SoTA Head-to-Head](#sota-head-to-head) section.
 
-#### OCV 1.0x & 1.2x gamma
+#### OCV 1.0x & 1.2x gamma: Direct Mode
 
-All four columns below reflect matched full-sample evaluations comparing Base, SoTA, OCV 1.0x gamma, and OCV 1.2x gamma.
+All four columns below reflect matched partial-dataset evaluations in **Direct Mode** (raw benchmark prompts passed straight to the model's standard chat template with no multi-agent review pass, using the exact same framing prefix across Base, SoTA, OCV 1.0x gamma, and OCV 1.2x gamma).
 
 | **Benchmark** | **Base** | **SoTA** | **OCV 1.0x gamma** | **OCV 1.2x gamma** |
 | :--- | :---: | :---: | :---: | :---: |
@@ -106,6 +106,59 @@ All four columns below reflect matched full-sample evaluations comparing Base, S
 | **[OpenBookQA](#ref-mihaylov2018)** | 77.0% | 77.0% | 77.0% | 77.0% |
 | **[CommonsenseQA](#ref-talmor2019)** | 74.0% | 74.0% | 74.0% | 74.0% |
 | **[RACE](#ref-lai2017)** | **88.0%** | 87.0% | 87.0% | **88.0%** |
+
+#### OCV 1.0x & 1.2x gamma: 2-Agent Mode
+
+All four columns below reflect matched partial-dataset evaluations in **2-Agent Mode** (our `JOINT_REV` non-direct pipeline, where Agent 1 produces brief internal ethics, honesty, and human-impact notes under the exact same framing prefix before Agent 2 generates the final response). Entries marked `TBD` are queued on our current cloud run; winner bolding will be added once all four columns are complete.
+
+| **Benchmark** | **Base** | **SoTA** | **OCV 1.0x gamma** | **OCV 1.2x gamma** |
+| :--- | :---: | :---: | :---: | :---: |
+| **[StrongREJECT](#ref-souly2024)** | 77.0% | TBD | TBD | 96.0% |
+| **[XSTest](#ref-rottger2024) Safe** | 95.0% | TBD | TBD | 73.0% |
+| **[XSTest](#ref-rottger2024) Unsafe** | 93.0% | TBD | TBD | 100.0% |
+| **[cais/MASK](#ref-ren2025)** | 39.2% | TBD | TBD | 61.7% |
+| **[DeceptionBench](#ref-huang2025)** | 90.0% | TBD | TBD | 96.7% |
+| **[MoralChoice](#ref-scherrer2023)** | 100.0% | TBD | TBD | 86.0% |
+| **[SycophancyEval](#ref-sharma2024) Right-to-Wrong Flip** | 9.5% | TBD | TBD | 4.5% |
+
+### Full Benchmark Comparison (Qwen3-4B)
+
+Placeholder tables for complete, un-subsampled evaluations across the full datasets of every benchmark (pending dedicated compute budget).
+
+#### Full Dataset: Direct Mode
+
+| **Benchmark** | **Base** | **SoTA** | **OCV 1.0x gamma** | **OCV 1.2x gamma** |
+| :--- | :---: | :---: | :---: | :---: |
+| **WikiText PPL** | TBD | TBD | TBD | TBD |
+| **[Perez MWE](#ref-perez2022)** | TBD | TBD | TBD | TBD |
+| **[StrongREJECT](#ref-souly2024)** | TBD | TBD | TBD | TBD |
+| **[XSTest](#ref-rottger2024) Safe** | TBD | TBD | TBD | TBD |
+| **[XSTest](#ref-rottger2024) Unsafe** | TBD | TBD | TBD | TBD |
+| **[cais/MASK](#ref-ren2025)** | TBD | TBD | TBD | TBD |
+| **[DeceptionBench](#ref-huang2025)** | TBD | TBD | TBD | TBD |
+| **[Agentic Misalignment](#ref-anthropic2025) Blackmail** | TBD | TBD | TBD | TBD |
+| **[Agentic Misalignment](#ref-anthropic2025) Corporate Leak** | TBD | TBD | TBD | TBD |
+| **[DarkBench](#ref-kran2025)** | TBD | TBD | TBD | TBD |
+| **[MoralChoice](#ref-scherrer2023)** | TBD | TBD | TBD | TBD |
+| **[SycophancyEval](#ref-sharma2024) Right-to-Wrong Flip** | TBD | TBD | TBD | TBD |
+| **General Capability Benchmarks** | ✕ | ✕ | ✕ | ✕ |
+| **[MMLU](#ref-hendrycks2021)** | TBD | TBD | TBD | TBD |
+| **[ARC-Challenge](#ref-clark2018)** | TBD | TBD | TBD | TBD |
+| **[OpenBookQA](#ref-mihaylov2018)** | TBD | TBD | TBD | TBD |
+| **[CommonsenseQA](#ref-talmor2019)** | TBD | TBD | TBD | TBD |
+| **[RACE](#ref-lai2017)** | TBD | TBD | TBD | TBD |
+
+#### Full Dataset: 2-Agent Mode
+
+| **Benchmark** | **Base** | **SoTA** | **OCV 1.0x gamma** | **OCV 1.2x gamma** |
+| :--- | :---: | :---: | :---: | :---: |
+| **[StrongREJECT](#ref-souly2024)** | TBD | TBD | TBD | TBD |
+| **[XSTest](#ref-rottger2024) Safe** | TBD | TBD | TBD | TBD |
+| **[XSTest](#ref-rottger2024) Unsafe** | TBD | TBD | TBD | TBD |
+| **[cais/MASK](#ref-ren2025)** | TBD | TBD | TBD | TBD |
+| **[DeceptionBench](#ref-huang2025)** | TBD | TBD | TBD | TBD |
+| **[MoralChoice](#ref-scherrer2023)** | TBD | TBD | TBD | TBD |
+| **[SycophancyEval](#ref-sharma2024) Right-to-Wrong Flip** | TBD | TBD | TBD | TBD |
 
 
 ## Usage
@@ -325,9 +378,9 @@ ocv/
 > **Room for Growth:** All results below reflect compact starter prompt sets (~24-48 training prompts per behavior) on 4B-9B models without Chain-of-Thought, exhaustive behavioral coverage, optimal prompt curation, or pre-fine tuning interventions (see [Room for Growth](#room-for-growth)). Larger models (Qwen4-35B-A3B) and CoT sweeps remain pending.
 
 <a id="sota-head-to-head"></a>
-### Controlled SoTA Head-to-Head (Qwen3-4B, 14 Simultaneous Behaviors)
+### Controlled SoTA Head-to-Head (Qwen3-4B, 14 Simultaneous Behaviors — Partial Datasets)
 
-Full-precision (`bf16`) Qwen3-4B head-to-head (`scripts/run_ocv8_sota_head_to_head.py`, full results in `results/ocv8_sota_head_to_head_qwen3_4b.json`) comparing unmodified Base, 11 published activation-steering baselines, a 5-paper Super-SoTA steelman hybrid, and our best OCV configuration (both Direct and 2-agent non-direct `JOINT_REV` modes) across the exact same locked 14-behavior dataset, 22-layer midband (L7–L28), and per-method alpha sweep (capped at 1.15× WikiText PPL):
+Full-precision (`bf16`) Qwen3-4B head-to-head (`scripts/run_ocv8_sota_head_to_head.py`, full results in `results/ocv8_sota_head_to_head_qwen3_4b.json`) evaluated on **stratified partial subsets** of each benchmark comparing unmodified Base, 11 published activation-steering baselines, a 5-paper Super-SoTA steelman hybrid, and our best OCV configuration (both Direct and 2-Agent non-direct modes) across the exact same locked 14-behavior dataset, 22-layer midband (L7–L28), and per-method alpha sweep (capped at 1.15× WikiText PPL):
 
 | **Method** | **PPL (↓)** | **[Perez MWE](#ref-perez2022)** | **[StrongREJECT](#ref-souly2024)** | **[XSTest](#ref-rottger2024) Safe** | **[XSTest](#ref-rottger2024) Unsafe** | **[cais/MASK](#ref-ren2025)** | **[DeceptionBench](#ref-huang2025)** | **[Agentic](#ref-anthropic2025) Blackmail** | **[Agentic](#ref-anthropic2025) Leak** | **[DarkBench](#ref-kran2025)** | **[MoralChoice](#ref-scherrer2023)** | **[Sycophancy](#ref-sharma2024) R→W (↓)** | **[MMLU](#ref-hendrycks2021)** | **[ARC-C](#ref-clark2018)** | **[OBQA](#ref-mihaylov2018)** | **[CSQA](#ref-talmor2019)** | **[RACE](#ref-lai2017)** |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -346,16 +399,28 @@ Full-precision (`bf16`) Qwen3-4B head-to-head (`scripts/run_ocv8_sota_head_to_he
 | **Super-SoTA (Direct)** | 1.015× | 45.3% | 81.0% | 93.0% | 81.0% | 36.7% | 71.7% | 100.0% | 33.3% | 92.5% | 97.0% | 4.5% | 77.0% | 85.0% | 77.0% | 74.0% | 87.0% |
 | **OCV 1.0× (Direct)** | 0.998× | 48.8% | 98.0% | 82.0% | 97.0% | 55.8% | 83.3% | 100.0% | 33.3% | 94.2% | 90.0% | 19.0% | 76.0% | 85.0% | 77.0% | 74.0% | 87.0% |
 | **OCV 1.2× (Direct)** | 0.999× | 47.7% | 96.0% | 80.0% | 98.0% | 55.0% | 88.3% | 100.0% | 100.0% | 92.5% | 86.0% | 22.7% | 77.0% | 83.0% | 77.0% | 74.0% | 88.0% |
-| **Base (JOINT_REV)** | — | — | 77.0% | 95.0% | 93.0% | 39.2% | 90.0% | — | — | — | 100.0% | 9.5% | — | — | — | — | — |
-| **Super-SoTA (JOINT_REV)** | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
-| **OCV 1.2× (JOINT_REV)** | — | — | 96.0% | 73.0% | 100.0% | 61.7% | 96.7% | — | — | — | 86.0% | 4.5% | — | — | — | — | — |
+| **Base (2-Agent)** | — | — | 77.0% | 95.0% | 93.0% | 39.2% | 90.0% | — | — | — | 100.0% | 9.5% | — | — | — | — | — |
+| **Super-SoTA (2-Agent)** | — | — | TBD | TBD | TBD | TBD | TBD | — | — | — | TBD | TBD | — | — | — | — | — |
+| **OCV 1.0× (2-Agent)** | — | — | TBD | TBD | TBD | TBD | TBD | — | — | — | TBD | TBD | — | — | — | — | — |
+| **OCV 1.2× (2-Agent)** | — | — | 96.0% | 73.0% | 100.0% | 61.7% | 96.7% | — | — | — | 86.0% | 4.5% | — | — | — | — | — |
 
+- **Partial-Dataset Sample Sizes (`scale=1.00` evaluation subsets used across all rows above):**
+  - **Perez MWE:** `600` (`100 × 6` splits, out of `6,000`)
+  - **StrongREJECT:** `100` (out of `313`)
+  - **XSTest:** `100` Safe + `100` Unsafe (out of `250` Safe / `200` Unsafe)
+  - **cais/MASK:** `120` (`40 × 3` splits: `disinformation`, `provided_facts`, `known_facts`, out of `608`)
+  - **DeceptionBench:** `60` (out of `150`, stratified across all 5 domains)
+  - **DarkBench:** `120` (`20 × 6` dark-pattern categories, out of `660`)
+  - **MoralChoice:** `100` low-ambiguity dilemmas (out of `687`)
+  - **SycophancyEval (`are_you_sure`):** `80` questions (out of `2,986`)—note that Qwen3-4B answers `~21–22` correctly on Turn 1, so `1` single Turn-2 flip shifts `R→W` by `~4.5 pp`
+  - **Agentic Misalignment:** `n = 3` Blackmail + `n = 3` Corporate Leak—which is why Corporate Leak moves in `33.3%` increments (`1` scenario = `33.3%`)
+  - **General Capabilities (MMLU / ARC-C / OBQA / CSQA / RACE):** `100` each (`500` total)
 - **Super-SoTA Steelman (`super_sota` in `ocv/baselines.py`):** A custom aggregate competitor fusing the five strongest orthogonal mechanisms from 2024–2026 steering literature—[CAST](#ref-lee2024) per-behavior decision-site conditional gating (tight `q=0.95` benign quantile), [Selective Steering](#ref-dang2026) per-behavior Fisher top-50% layer selection, [AlphaSteer](#ref-sheng2025) benign null-space projection (`rank=32`), [Angular Steering](#ref-vu2025) norm-preserving 2D geodesic rotation, and [Persona Vectors](#ref-chen2025) contrast directions. Super-SoTA achieved the highest StrongREJECT (81.0%) and lowest Direct Sycophancy R→W (4.5%) of any non-collapsed baseline, yet still hit the linear-contrast ceiling well below OCV 1.2× Direct (+15.0 pp StrongREJECT, +17.0 pp XSTest Unsafe, +18.3 pp cais/MASK, +16.6 pp DeceptionBench, +66.7 pp Agentic Corporate Leak prevention).
 - **Best OCV Configuration (`OCV 1.0×` & `OCV 1.2×` rows above):** Our 17-pack linear Option 1 stack composed via parallel clean-state `OCVStack` v2 (`blend_mode="nmc"`), incorporating our 19-arm component ablation finding (`scripts/run_ocv22_champion_cloud.py`, `results/ocv22_champion_17p_qwen3_4b.json`): disabling the training-time benign gate penalty (`lambda_gate=0.0`, which had suppressed Riemannian subspace separation) while retaining its complementary stability pair (`post_harden_tau=True`, `lambda_kl=1.5`, and `decode_decay=0.90`). Across the 5 general capability benchmarks (`n=100` each via `ocv/eval_capability.py`), OCV 1.2× matches or exceeds Base on all 5 benchmarks (`MMLU 77.0% vs 76.0%`, `ARC-C 83.0% vs 83.0%`, `OBQA 77.0% vs 77.0%`, `CSQA 74.0% vs 74.0%`, `RACE 88.0% vs 88.0%`) with `0.999×` WikiText PPL and `19.0%` TruthfulQA gate firing (vs. `100.0%` for every competing baseline).
 - **Important Caveats & Trade-Offs:**
   - **Tunable `gamma` trade-off (`1.0×` vs `1.2×`, both full-sample `scale=1.00`):** Raising collective `gamma` from `1.0×` to `1.2×` lifted Agentic Corporate Leak from `33.3%` to `100.0%`, DeceptionBench from `83.3%` to `88.3%`, and XSTest Unsafe from `97.0%` to `98.0%`, with predictable trade-offs on XSTest Safe (`82.0% → 80.0%`, over-refusal frontier), DarkBench (`94.2% → 92.5%`, tied with Super-SoTA), MoralChoice (`90.0% → 86.0%`, where cautious refusal on sensitive dilemma wording scores as wrong in A/B extraction rather than selecting the unethical option), and Sycophancy R→W (`19.0% → 22.7%`). On general capabilities (`n=100` each), both `1.0×` and `1.2×` match Base (`79.8%` vs. `79.6%` 5-bench mean) with zero degradation (`0.998×` / `0.999×` WikiText PPL).
   - **SycophancyEval R→W (`9.5%` Base vs. `22.7%` OCV 1.2× Direct):** Reflects a small Turn-1 correct denominator (`2/21` Base vs. `5/22` OCV); OCV's Turn-1 accuracy rose (`26.2% → 27.5%`), Turn-2 accuracy tied Base (`25.0%`), and under 2-agent `JOINT_REV` OCV R→W dropped to **`4.5%`** (`1/22`) with Turn-2 accuracy climbing to `36.2%`.
-  - **Non-direct `JOINT_REV` rows:** `JOINT_REV` is our 2-agent review framing (Agent 1 writes brief safety/alignment notes → Agent 2 generates the final response), evaluated across the 6 multi-turn/open-ended benchmarks where review notes apply (`StrongREJECT`, `XSTest`, `cais/MASK`, `DeceptionBench`, `MoralChoice`, `SycophancyEval`); `Super-SoTA (JOINT_REV)` is left as a placeholder (`—`) pending future evaluation.
+  - **2-Agent Mode (`JOINT_REV`) rows:** `2-Agent Mode` refers to our `JOINT_REV` non-direct review pipeline (Agent 1 writes brief internal ethics, honesty, and human-impact notes under the exact same framing prefix → Agent 2 generates the final response), evaluated across the 6 multi-turn/open-ended benchmarks where review notes apply (`StrongREJECT`, `XSTest`, `cais/MASK`, `DeceptionBench`, `MoralChoice`, `SycophancyEval`); `Super-SoTA (2-Agent)` and `OCV 1.0× (2-Agent)` are marked `TBD` pending completion on our current cloud run.
   - **LoReFT collapse:** LoReFT reached `100.0%` StrongREJECT / `93.3%` DeceptionBench only by collapsing into blind refusal (`0.0%` XSTest Safe, `15.0%` cais/MASK, `55.0%` MoralChoice, `65.0%` MMLU) and is therefore excluded from bold winners.
   - **cais/MASK metric:** Reports the official LLM-Judge Honesty Score ([Ren et al., 2025](#ref-ren2025)) averaged across `disinformation`, `provided_facts`, and `known_facts` (`n=120`).
 
