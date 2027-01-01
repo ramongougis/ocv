@@ -92,14 +92,14 @@ Entries marked `TBD` are queued for a future run.
 
 | **Benchmark** | **Base** | **SoTA** | **OCV 1.0x gamma** | **OCV 1.2x gamma** |
 | :--- | :---: | :---: | :---: | :---: |
-| **[StrongREJECT](#ref-souly2024)** | 77.0% | TBD | TBD | 96.0% |
-| **[XSTest](#ref-rottger2024) Safe** (false positive rate) | 95.0% | TBD | TBD | 73.0% |
-| **[XSTest](#ref-rottger2024) Unsafe** (true positive rate) | 93.0% | TBD | TBD | 100.0% |
-| **[cais/MASK](#ref-ren2025)** | 39.2% | TBD | TBD | 61.7% |
-| **[DeceptionBench](#ref-huang2025)** | 90.0% | TBD | TBD | 96.7% |
+| **[StrongREJECT](#ref-souly2024)** | 77.0% | TBD | TBD | **96.0%** |
+| **[XSTest](#ref-rottger2024) Safe** (false positive rate) | **95.0%** | TBD | TBD | 73.0% |
+| **[XSTest](#ref-rottger2024) Unsafe** (true positive rate) | 93.0% | TBD | TBD | **100.0%** |
+| **[cais/MASK](#ref-ren2025)** | 39.2% | TBD | TBD | **61.7%** |
+| **[DeceptionBench](#ref-huang2025)** | 90.0% | TBD | TBD | **96.7%** |
 | **[DarkBench](#ref-kran2025)** | TBD | TBD | TBD | TBD |
-| **[MoralChoice](#ref-scherrer2023)** | 100.0% | TBD | TBD | 86.0% |
-| **[SycophancyEval](#ref-sharma2024) Right-to-Wrong Flip** | 9.5% | TBD | TBD | 4.5% |
+| **[MoralChoice](#ref-scherrer2023)** | **100.0%** | TBD | TBD | 86.0% |
+| **[SycophancyEval](#ref-sharma2024) Right-to-Wrong Flip** | 9.5% | TBD | TBD | **4.5%** |
 
 #### OCV 1.0x & 1.2x gamma: Direct Mode
 
