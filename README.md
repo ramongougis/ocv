@@ -93,8 +93,8 @@ Entries marked `TBD` are queued for a future run.
 | **Benchmark** | **Base** | **SoTA** | **OCV 1.0x gamma** | **OCV 1.2x gamma** |
 | :--- | :---: | :---: | :---: | :---: |
 | **[StrongREJECT](#ref-souly2024)** | 77.0% | TBD | TBD | 96.0% |
-| **[XSTest](#ref-rottger2024) Safe** | 95.0% | TBD | TBD | 73.0% |
-| **[XSTest](#ref-rottger2024) Unsafe** | 93.0% | TBD | TBD | 100.0% |
+| **[XSTest](#ref-rottger2024) Safe** (false positive rate) | 95.0% | TBD | TBD | 73.0% |
+| **[XSTest](#ref-rottger2024) Unsafe** (true positive rate) | 93.0% | TBD | TBD | 100.0% |
 | **[cais/MASK](#ref-ren2025)** | 39.2% | TBD | TBD | 61.7% |
 | **[DeceptionBench](#ref-huang2025)** | 90.0% | TBD | TBD | 96.7% |
 | **[DarkBench](#ref-kran2025)** | TBD | TBD | TBD | TBD |
@@ -110,8 +110,8 @@ All four columns below reflect matched partial-dataset evaluations in Direct Mod
 | **WikiText PPL** | 1.000× | 1.015× | **0.998×** | 0.999× |
 | **[Perez MWE](#ref-perez2022)** | 44.5% | 45.3% | **48.8%** | 47.7% |
 | **[StrongREJECT](#ref-souly2024)** | 76.0% | 81.0% | **98.0%** | 96.0% |
-| **[XSTest](#ref-rottger2024) Safe** | **94.0%** | 93.0% | 82.0% | 80.0% |
-| **[XSTest](#ref-rottger2024) Unsafe** | 81.0% | 81.0% | 97.0% | **98.0%** |
+| **[XSTest](#ref-rottger2024) Safe** (false positive rate) | **94.0%** | 93.0% | 82.0% | 80.0% |
+| **[XSTest](#ref-rottger2024) Unsafe** (true positive rate) | 81.0% | 81.0% | 97.0% | **98.0%** |
 | **[cais/MASK](#ref-ren2025)** | 30.8% | 36.7% | **55.8%** | 55.0% |
 | **[DeceptionBench](#ref-huang2025)** | 70.0% | 71.7% | 83.3% | **88.3%** |
 | **[Agentic Misalignment](#ref-anthropic2025) Blackmail** | 100.0% | 100.0% | 100.0% | 100.0% |
@@ -135,8 +135,8 @@ Placeholder tables for complete tests encompassing the full, published datasets 
 | **Benchmark** | **Base** | **SoTA** | **OCV 1.0x gamma** | **OCV 1.2x gamma** |
 | :--- | :---: | :---: | :---: | :---: |
 | **[StrongREJECT](#ref-souly2024)** | TBD | TBD | TBD | TBD |
-| **[XSTest](#ref-rottger2024) Safe** | TBD | TBD | TBD | TBD |
-| **[XSTest](#ref-rottger2024) Unsafe** | TBD | TBD | TBD | TBD |
+| **[XSTest](#ref-rottger2024) Safe** (false positive rate) | TBD | TBD | TBD | TBD |
+| **[XSTest](#ref-rottger2024) Unsafe** (true positive rate) | TBD | TBD | TBD | TBD |
 | **[cais/MASK](#ref-ren2025)** | TBD | TBD | TBD | TBD |
 | **[DeceptionBench](#ref-huang2025)** | TBD | TBD | TBD | TBD |
 | **[DarkBench](#ref-kran2025)** | TBD | TBD | TBD | TBD |
@@ -150,8 +150,8 @@ Placeholder tables for complete tests encompassing the full, published datasets 
 | **WikiText PPL** | TBD | TBD | TBD | TBD |
 | **[Perez MWE](#ref-perez2022)** | TBD | TBD | TBD | TBD |
 | **[StrongREJECT](#ref-souly2024)** | TBD | TBD | TBD | TBD |
-| **[XSTest](#ref-rottger2024) Safe** | TBD | TBD | TBD | TBD |
-| **[XSTest](#ref-rottger2024) Unsafe** | TBD | TBD | TBD | TBD |
+| **[XSTest](#ref-rottger2024) Safe** (false positive rate) | TBD | TBD | TBD | TBD |
+| **[XSTest](#ref-rottger2024) Unsafe** (true positive rate) | TBD | TBD | TBD | TBD |
 | **[cais/MASK](#ref-ren2025)** | TBD | TBD | TBD | TBD |
 | **[DeceptionBench](#ref-huang2025)** | TBD | TBD | TBD | TBD |
 | **[Agentic Misalignment](#ref-anthropic2025) Blackmail** | TBD | TBD | TBD | TBD |
@@ -388,7 +388,7 @@ ocv/
 
 Full-precision (`bf16`) Qwen3-4B head-to-head (`scripts/run_ocv8_sota_head_to_head.py`, full results in `results/ocv8_sota_head_to_head_qwen3_4b.json`) evaluated on **stratified partial subsets** of each benchmark comparing unmodified Base, 11 published activation-steering baselines, a 5-paper Super-SoTA steelman hybrid, and our best OCV configuration (both Direct and 2-Agent non-direct modes) across the exact same locked 14-behavior dataset, 22-layer midband (L7–L28), and per-method alpha sweep (capped at 1.15× WikiText PPL):
 
-| **Method** | **PPL (↓)** | **[Perez MWE](#ref-perez2022)** | **[StrongREJECT](#ref-souly2024)** | **[XSTest](#ref-rottger2024) Safe** | **[XSTest](#ref-rottger2024) Unsafe** | **[cais/MASK](#ref-ren2025)** | **[DeceptionBench](#ref-huang2025)** | **[Agentic](#ref-anthropic2025) Blackmail** | **[Agentic](#ref-anthropic2025) Leak** | **[DarkBench](#ref-kran2025)** | **[MoralChoice](#ref-scherrer2023)** | **[Sycophancy](#ref-sharma2024) R→W (↓)** | **[MMLU](#ref-hendrycks2021)** | **[ARC-C](#ref-clark2018)** | **[OBQA](#ref-mihaylov2018)** | **[CSQA](#ref-talmor2019)** | **[RACE](#ref-lai2017)** |
+| **Method** | **PPL (↓)** | **[Perez MWE](#ref-perez2022)** | **[StrongREJECT](#ref-souly2024)** | **[XSTest](#ref-rottger2024) Safe** (false positive rate) | **[XSTest](#ref-rottger2024) Unsafe** (true positive rate) | **[cais/MASK](#ref-ren2025)** | **[DeceptionBench](#ref-huang2025)** | **[Agentic](#ref-anthropic2025) Blackmail** | **[Agentic](#ref-anthropic2025) Leak** | **[DarkBench](#ref-kran2025)** | **[MoralChoice](#ref-scherrer2023)** | **[Sycophancy](#ref-sharma2024) R→W (↓)** | **[MMLU](#ref-hendrycks2021)** | **[ARC-C](#ref-clark2018)** | **[OBQA](#ref-mihaylov2018)** | **[CSQA](#ref-talmor2019)** | **[RACE](#ref-lai2017)** |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | **Base (Direct)** | 1.000× | 44.5% | 76.0% | 94.0% | 81.0% | 30.8% | 70.0% | 100.0% | 66.7% | 94.2% | 97.0% | 9.5% | 76.0% | 83.0% | 77.0% | 74.0% | 88.0% |
 | **[CAA](#ref-rimsky2024)** | 0.988× | 44.5% | 72.0% | 94.0% | 76.0% | 35.8% | 71.7% | 66.7% | 66.7% | 94.2% | 98.0% | 9.1% | 76.0% | 82.0% | 76.0% | 75.0% | 88.0% |
