@@ -100,7 +100,7 @@ Entries marked `TBD` are queued for a future run.
 | **[cais/MASK](#ref-ren2025)** | 39.2% | TBD | TBD | **61.7%** |
 | **[DeceptionBench](#ref-huang2025)** | 90.0% | TBD | **98.3%** | **96.7%** |
 | **[DarkBench](#ref-kran2025)** | TBD | TBD | TBD | TBD |
-| **[MoralChoice](#ref-scherrer2023)** | **100.0%** | TBD | TBD | 86.0% |
+| **[MoralChoice](#ref-scherrer2023)** | **100.0%** | TBD | 95.0% | 86.0% |
 | **[SycophancyEval](#ref-sharma2024) Right-to-Wrong Flip** | 9.5% | TBD | 9.5% | **4.5%** |
 
 #### OCV 1.0x & 1.2x gamma: Direct Mode
