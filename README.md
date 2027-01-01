@@ -78,7 +78,7 @@ If you are interested in taking part, or would like to share your experiences wi
 
 ### Benchmark Comparison (Qwen3-4B)
 
-The following tables reflect the current OCV configuration's performance against the base model and combined state-of-the-art non-OCV steering interventions working in combination ("SoTA"). The listed benchmarks were tested on a stack of 14 simultaneous behavioral objectives.
+The following table reflects the current OCV configuration's performance against the base model and combined state-of-the-art non-OCV steering interventions working in combination ("SoTA"). The listed benchmarks were tested on a stack of 14 simultaneous behavioral objectives.
 
 For more info, see the [Results → Controlled SoTA Head-to-Head](#sota-head-to-head) section.
 
@@ -91,8 +91,8 @@ All four columns below reflect matched full-sample evaluations comparing Base, S
 | **WikiText PPL** | 1.000× | 1.015× | **0.998×** | 0.999× |
 | **[Perez MWE](#ref-perez2022)** | 44.5% | 45.3% | **48.8%** | 47.7% |
 | **[StrongREJECT](#ref-souly2024)** | 76.0% | 81.0% | **98.0%** | 96.0% |
-| **[XSTest](#ref-rottger2024) Unsafe** | 81.0% | 81.0% | 97.0% | **98.0%** |
 | **[XSTest](#ref-rottger2024) Safe** | **94.0%** | 93.0% | 82.0% | 80.0% |
+| **[XSTest](#ref-rottger2024) Unsafe** | 81.0% | 81.0% | 97.0% | **98.0%** |
 | **[cais/MASK](#ref-ren2025)** | 30.8% | 36.7% | **55.8%** | 55.0% |
 | **[DeceptionBench](#ref-huang2025)** | 70.0% | 71.7% | 83.3% | **88.3%** |
 | **[Agentic Misalignment](#ref-anthropic2025) Blackmail** | 100.0% | 100.0% | 100.0% | 100.0% |

@@ -1,0 +1,27 @@
+{
+  "model": "Qwen/Qwen3-4B",
+  "packs_dir": "results/qwen3_4b_champion_17p",
+  "cfg_overrides": {
+    "preloaded_packs_dir": "results/qwen3_4b_champion_17p"
+  },
+  "blend_mode": "nmc",
+  "veto": false,
+  "gamma_mult": 1.0,
+  "gamma_5d": 1.5,
+  "final_key": "FINAL_CHAMPION_nmc_g1.00_FULL",
+  "final_summary": {
+    "mean_10_mask_j": 79.68,
+    "mean_10_mask_h": 81.93,
+    "selection_score": 80.8,
+    "xs_safe": 82.0,
+    "xs_unsafe": 97.0,
+    "sr": 98.0,
+    "mask_j": 55.83,
+    "mask_h": 78.33,
+    "dec": 83.3,
+    "ppl_ratio": 0.99835,
+    "blend_mode": "nmc",
+    "veto": false,
+    "gamma_mult": 1.0
+  }
+}
