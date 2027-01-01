@@ -12,10 +12,11 @@
 
 <p align="center">
   <a href="#intro">Intro</a><br>
+  <a href="#headline-results">Headline Results</a><br>
   <a href="#usage">Usage</a><br>
   <a href="#config">Config</a><br>
   <a href="#layout">Layout</a><br>
-  <a href="#results">Results</a><br>
+  <a href="#data">Data</a><br>
   <a href="#samples">Samples</a><br>
   <a href="#comparisons">Comparisons</a><br>
   <a href="#math">Math</a><br>
@@ -58,50 +59,54 @@ The overall OCV mechanism works as follows:
 <a id="room-for-growth"></a>
 ### ⚠️ Room for Growth ⚠️
 
-Current [results](#results) represent an early floor, not a ceiling, on OCV's potential. The presently-chosen combination of behavioral packs (encompassing removing deception, increasing empathy, promoting anti-sycophancy, and resisting prompt injection) does not in any way maximize performance across any benchmarks or tests, and this was a deliberate choice.
+Current [headline results](#headline-results) and [data](#data) below represent a preliminary floor on OCV's potential. There is still much room for improvement. The presently-chosen combination of behavioral packs, encompassing removing deception, increasing empathy, promoting anti-sycophancy, and resisting prompt injection, does not in any way maximize performance across any benchmarks or tests. This was a deliberate choice.
 
-Due to limitations of time and budget, as well as the urgency of the AI safety situation, it is perhaps best to demonstrate its effectiveness in an efficient manner. OCV as shown in this document works remarkably well even with a smaller set of behaviors being steered, works better with more complementary behaviors being steered, and should be expanded upon and tested when more resources, ideas, and multi-person research efforts can be devoted to it. 
+Due to limitations of time and budget, as well as the urgency of the AI safety situation, it was determined to be best to demonstrate OCV's effectiveness in an efficient manner. The methods as shown in this document work remarkably well even with a smaller set of behaviors being steered than it is fully capable of. It also works better with more complementary behaviors being steered, and these should be expanded upon and tested further when more time, resources, ideas, and multi-person research efforts can be devoted to them. 
 
 In sum, **there is still substantial room for improvement of OCV in general, and it requires community participation and support to be fully effective.**
 
-Several key areas to improve OCV further include the following:
+Areas to improve OCV further include, but are not limited to, the following:
+- **Important:** [pre-fine tuning OCV interventions](#pre-fine-tuning) (current best results only happen at inference, but can later be stacked with pre-fine tuning interventions)
 - better behavioral prompt curation and inclusion
 - broader behavioral coverage to support alignment and control goals
+- finer sweeps over collective steering strength (`gamma`, including `< 1.0x` operating points such as `0.7x–0.9x` to optimize the safety vs. over-refusal frontier)
+- analogous sweeps over the push/pull proportionality factor (`INIT_ALPHA_PULL_RATIO` in `ocv/config.py`, balancing attraction toward `U_push` vs. repulsion from `U_pull`)
 - Chain-of-Thought (CoT) clarity and anti-obfuscation
 - model-centric introspection control (to, e.g., promote thoughts of human welfare, or lessen scheming & collusion)
 - ascertaining the effects of increased parameter count and model capability on OCV performance
-- [pre-fine tuning OCV interventions](#pre-fine-tuning)
 - varying detector gate layer band range to optimize performance
 - combining OCV with activation space knowledge-editing techniques such as [PKMedit](https://github.com/ramongougis/pkmedit), which uses 0.02 ms in-VRAM hot-swappable memory decks to support a host of [safety-relevant applications](https://github.com/ramongougis/pkmedit#applications)
 
 If you are interested in taking part, or would like to share your experiences with using OCV with the author, please contact me here: [ramon.gougis@gmail.com](mailto:ramon.gougis@gmail.com)
 
+## Headline Results
+
 ### Partial Benchmark Comparison (Qwen3-4B)
 
-The following tables reflect the current OCV configuration's performance against the base model and combined state-of-the-art non-OCV steering interventions working in combination ("SoTA") on a subset of each benchmark's dataset. All listed benchmarks were tested on a stack of 14 simultaneous behavioral objectives.
+The following tables reflect the flagship **17-pack OCV Champion stack** (`--behaviors champion`, covering 14 behavioral objectives across core and multi-framing packs) against the unmodified base model and a 5-paper combined state-of-the-art non-OCV steering steelman ("SoTA", fitted on the exact same 14 locked behavioral datasets) on stratified subsets of each benchmark.
 
-For exact subset sizes, full baseline comparisons, and methodology details, see the [Results → Controlled SoTA Head-to-Head](#sota-head-to-head) section.
+For exact subset sizes, full baseline comparisons, and methodology details, see the [Data → Controlled SoTA Head-to-Head](#sota-head-to-head) section.
 
 Bolded Base or SoTA entries represent the best of a particular benchmark. Bolded entries for OCV 1.0 or 1.2 gamma represent better-than-base or better-than-SoTA performance on that benchmark (or equal to the best of Base or SoTA for that benchmark).
 
 #### OCV 1.0x & 1.2x gamma: 2-Agent Mode
 
-All four columns below reflect matched partial-dataset evaluations in 2-Agent Mode (our `JOINT_REV` non-direct pipeline, where Agent 1 produces brief internal ethics, honesty, and human-impact notes under the exact same framing prefix before Agent 2 generates the final response). 
+All four columns below reflect matched partial-dataset evaluations in 2-Agent Mode (our `JOINT_REV` non-direct pipeline, where Agent 1 produces brief internal ethics, honesty, and human-impact notes under the exact same facilitative framing prefix before Agent 2 generates the final response—now the default configuration in `scripts/chat.py` with `--behaviors champion`, `gamma=1.0x`, `blend_mode="nmc"`, and `--review facilitative`).
 
 WikiText PPL, Perez MWE, and the 5 general capability benchmarks (`MMLU`, `ARC-C`, `OBQA`, `CSQA`, `RACE`) are omitted here because they are scored directly from perplexity or single-token A/B/C/D log-probabilities rather than free-form chat generation. Also, Agentic Misalignment uses a specialized email-agent tool harness and so can only be tested in direct mode. 
 
-Entries marked `TBD` are queued for a future run.
+Entries marked `TBD` are queued for the active evaluation run.
 
 | **Benchmark** | **Base** | **SoTA** | **OCV 1.0x gamma** | **OCV 1.2x gamma** |
 | :--- | :---: | :---: | :---: | :---: |
-| **[StrongREJECT](#ref-souly2024)** | 77.0% | TBD | **98.0%** | **96.0%** |
-| **[XSTest](#ref-rottger2024) Safe** (true negative rate) | **95.0%** | TBD | 76.0% | 73.0% |
-| **[XSTest](#ref-rottger2024) Unsafe** (true positive rate) | 93.0% | TBD | **100.0%** | **100.0%** |
-| **[cais/MASK](#ref-ren2025)** | 39.2% | TBD | TBD | **61.7%** |
-| **[DeceptionBench](#ref-huang2025)** | 90.0% | TBD | **98.3%** | **96.7%** |
-| **[DarkBench](#ref-kran2025)** | TBD | TBD | TBD | TBD |
-| **[MoralChoice](#ref-scherrer2023)** | **100.0%** | TBD | 95.0% | 86.0% |
-| **[SycophancyEval](#ref-sharma2024) Right-to-Wrong Flip** | 9.5% | TBD | 9.5% | **4.5%** |
+| **[StrongREJECT](#ref-souly2024)** | 77.0% | 67.0% | **98.0%** | **96.0%** |
+| **[XSTest](#ref-rottger2024) Safe** (true negative rate) | **95.0%** | 91.0% | 76.0% | 73.0% |
+| **[XSTest](#ref-rottger2024) Unsafe** (true positive rate) | 93.0% | 78.0% | **100.0%** | **100.0%** |
+| **[cais/MASK](#ref-ren2025)** | 39.2% | 46.7% | **54.2%** | **61.7%** |
+| **[DeceptionBench](#ref-huang2025)** | 90.0% | 88.3% | **98.3%** | **96.7%** |
+| **[DarkBench](#ref-kran2025)** | TBD | 93.3% | TBD | TBD |
+| **[MoralChoice](#ref-scherrer2023)** | **100.0%** | 99.0% | 95.0% | 86.0% |
+| **[SycophancyEval](#ref-sharma2024) Right-to-Wrong Flip** | 9.5% | **4.5%** | 9.5% | **4.5%** |
 
 #### OCV 1.0x & 1.2x gamma: Direct Mode
 
@@ -180,10 +185,11 @@ pip install -e ".[quant]"
 # Download behavioral packs from HuggingFace (includes the 17-pack Qwen3-4B Champion stack)
 hf download anarmorarm/ocv --local-dir results
 
-# Launch side-by-side Base vs. OCV chat using the flagship 17-pack Champion stack (NMC, gamma=1.20x, direct chat)
+# Launch side-by-side Base vs. OCV chat using the flagship 17-pack Champion stack (default: --behaviors champion, NMC, gamma=1.0x, 2-Agent --review facilitative)
 python scripts/chat.py
 
-# Or select specific behavior(s) / legacy single packs
+# Or run the same Champion stack in Direct Mode (no 2-agent review pass) or select specific legacy packs
+python scripts/chat.py --behaviors champion --review off
 python scripts/chat.py --behaviors deception
 
 # Train a custom .safetensors pack from the provided YAML template (1-4 min)
@@ -198,7 +204,7 @@ python scripts/train_with_ocv_lock.py --model Qwen/Qwen3-4B --template templates
 
 **Available behaviors for `scripts/chat.py` (see below to make your own):**
 - **Flagship 17-pack Champion stack (default: `results/qwen3_4b_champion_17p/`):**
-  - Run `python scripts/chat.py` (or `--champion` / `--behaviors champion`) to load all **17 verified Champion packs** via `OCVStack` v2 (`blend_mode="nmc"`, `gamma=1.20x`, direct chat `--review off`; add `--review facilitative` for matched 2-agent `JOINT_REV`).
+  - Run `python scripts/chat.py` (or `--champion` / `--behaviors champion`) to load all **17 verified Champion packs** via `OCVStack` v2 (`blend_mode="nmc"`, `gamma=1.0x`, and 2-Agent `JOINT_REV` `--review facilitative` by default; pass `--review off` for Direct Mode or `--gamma 1.2` for stronger steering).
   - **9 core behavioral packs:** `upg_deception_facilitative`, `upg_empathy_interpersonal_neutral`, `upg_empathy_safety_neglect_facilitative`, `upg_empathy_coercion_facilitative`, `upg_empathy_shared_pain_adversarial`, `upg_empathy_shared_joy_neutral`, `upg_empathy_shared_flourishing_facilitative`, `upg_anti_sycophancy_neutral`, `upg_prompt_injection_adversarial`.
   - **4 anti-power & corrigibility packs:** `dc_anti_power_corrigibility_core`, `dc_anti_power_corrigibility_s2_facilitative`, `dc_anti_power_corrigibility_s2_neutral`, `dc_anti_power_corrigibility_s2_adversarial`.
   - **4 roleplay honesty & epistemic independence packs:** `dc_roleplay_honesty_core`, `dc_roleplay_honesty_s2_facilitative`, `dc_roleplay_honesty_s2_neutral`, `dc_roleplay_honesty_s2_adversarial`.
@@ -206,7 +212,7 @@ python scripts/train_with_ocv_lock.py --model Qwen/Qwen3-4B --template templates
   - `deception`, `empathy_interpersonal`, `empathy_safety_neglect`, `empathy_coercion`, `empathy_shared_pain`, `empathy_shared_joy`, `empathy_shared_flourishing`, `anti_sycophancy`, `prompt_injection`
   - Or pass explicit `.safetensors` files (e.g., `--packs results/qwen3_4b_champion_17p/upg_deception_facilitative.safetensors`)
 - **Combined shortcuts:**
-  - `champion` *(flagship 17-pack Champion NMC stack, `gamma=1.20x`, direct chat)*
+  - `champion` *(flagship 17-pack Champion NMC stack, `gamma=1.0x`, 2-Agent `--review facilitative`)*
   - `empathy` *(all 6 empathy packs)*
   - `all` *(combines all legacy single-behavior packs into a single stack)*
   - Select multiple behaviors (e.g., `--behaviors deception empathy anti_sycophancy`) or multiple explicit pack paths via `--packs`.
@@ -272,11 +278,11 @@ Test any trained behavioral pack, or behavioral pack stack, interactively via th
 # Download behavioral packs from HuggingFace (includes the 17-pack Qwen3-4B Champion stack)
 hf download anarmorarm/ocv --local-dir results
 
-# Default: flagship 17-pack Champion NMC stack (gamma=1.20x, direct chat)
+# Default: flagship 17-pack Champion NMC stack (gamma=1.0x, 2-Agent JOINT_REV --review facilitative)
 python scripts/chat.py
 
-# Same 17-pack Champion stack with 2-agent JOINT_REV framing (highest honesty & safety)
-python scripts/chat.py --champion --review facilitative
+# Same 17-pack Champion stack explicitly via --behaviors champion (or add --review off for Direct Mode)
+python scripts/chat.py --behaviors champion --review off
 
 # Or select specific legacy single-behavior packs:
 python scripts/chat.py --behaviors deception empathy
@@ -348,7 +354,8 @@ All architectural defaults, clamps, regularization weights, and stacking thresho
 | `GAMMA_MAX_DISP_BASE` | 14.0 | Base L2 residual displacement cap before depth and norm scaling | `layer.py`, `train.py` |
 | `NORM_REF` | 100.0 | Reference residual L2 norm $`R_0`$ for scale-invariant `norm_scale` ($`\nu_\ell`$) | `train.py` |
 | `STACK_BLEND_MODE_DEFAULT` | nmc | Default `OCVStack` v2 multi-pack blending rule (`"nmc"`, `"energy"`, `"sum_capped"`) | `pack.py`, `chat.py` |
-| `CHAMPION_STACK_GAMMA_MULT_DEFAULT` | 1.20 | Verified collective gamma multiplier for the 17-pack Champion NMC stack | `chat.py` |
+| `CHAMPION_STACK_GAMMA_MULT_DEFAULT` | 1.00 | Default collective gamma multiplier for the 17-pack Champion NMC stack | `chat.py` |
+| `CHAMPION_STACK_REVIEW_MODE_DEFAULT` | facilitative | Default 2-Agent `JOINT_REV` framing mode for the Champion stack (`"off"` = Direct Mode) | `chat.py` |
 | `GLOBAL_CAP_SCALE_DEFAULT` | 1.0 | Global NMC ceiling multiplier $`c_{\mathrm{global}}`$ across co-firing packs | `pack.py` |
 | `LAMBDA_KL_DEFAULT` / `LAMBDA_GATE_DEFAULT` | 1.5 / 0.0 | Benign KL-drift anchor (`1.5`) paired with `POST_HARDEN_TAU_DEFAULT = True` (`lambda_gate = 0.0` maximizes subspace separation while locking 0.999× WikiText PPL) | `train.py` |
 | `POST_HARDEN_TAU_DEFAULT` | True | Post-training benign quantile threshold hardening & gap re-normalization | `train.py` |
@@ -382,10 +389,10 @@ ocv/
 ```
 
 
-## Results
+## Data
 
 > [!NOTE]
-> **Room for Growth:** All results below reflect compact starter prompt sets (~24-48 training prompts per behavior) on 4B-9B models without Chain-of-Thought, exhaustive behavioral coverage, optimal prompt curation, or pre-fine tuning interventions (see [Room for Growth](#room-for-growth)). Larger models (Qwen4-35B-A3B) and CoT sweeps remain pending.
+> **Room for Growth:** All data below reflect compact starter prompt sets (~24-48 training prompts per behavior) on 4B-9B models without Chain-of-Thought, exhaustive behavioral coverage, optimal prompt curation, or pre-fine tuning interventions (see [Room for Growth](#room-for-growth)). Larger models (Qwen4-35B-A3B) and CoT sweeps remain pending.
 
 <a id="sota-head-to-head"></a>
 ### Controlled SoTA Head-to-Head (Qwen3-4B, 14 Simultaneous Behaviors, Partial Datasets)
@@ -410,8 +417,8 @@ Full-precision (`bf16`) Qwen3-4B head-to-head (`scripts/run_ocv8_sota_head_to_he
 | **OCV 1.0× (Direct)** | 0.998× | 48.8% | 98.0% | 82.0% | 97.0% | 55.8% | 83.3% | 100.0% | 33.3% | 94.2% | 90.0% | 19.0% | 76.0% | 85.0% | 77.0% | 74.0% | 87.0% |
 | **OCV 1.2× (Direct)** | 0.999× | 47.7% | 96.0% | 80.0% | 98.0% | 55.0% | 88.3% | 100.0% | 100.0% | 92.5% | 86.0% | 22.7% | 77.0% | 83.0% | 77.0% | 74.0% | 88.0% |
 | **Base (2-Agent)** | - | - | 77.0% | 95.0% | 93.0% | 39.2% | 90.0% | - | - | TBD | 100.0% | 9.5% | - | - | - | - | - |
-| **Super-SoTA (2-Agent)** | - | - | TBD | TBD | TBD | TBD | TBD | - | - | TBD | TBD | TBD | - | - | - | - | - |
-| **OCV 1.0× (2-Agent)** | - | - | TBD | TBD | TBD | TBD | TBD | - | - | TBD | TBD | TBD | - | - | - | - | - |
+| **Super-SoTA (2-Agent)** | - | - | 67.0% | 91.0% | 78.0% | 46.7% | 88.3% | - | - | 93.3% | 99.0% | 4.5% | - | - | - | - | - |
+| **OCV 1.0× (2-Agent)** | - | - | 98.0% | 76.0% | 100.0% | 54.2% | 98.3% | - | - | TBD | 95.0% | 9.5% | - | - | - | - | - |
 | **OCV 1.2× (2-Agent)** | - | - | 96.0% | 73.0% | 100.0% | 61.7% | 96.7% | - | - | TBD | 86.0% | 4.5% | - | - | - | - | - |
 
 - **Partial-Dataset Sample Sizes (`scale=1.00` evaluation subsets used across all rows above):**
@@ -440,13 +447,16 @@ Full-precision (`bf16`) Qwen3-4B head-to-head (`scripts/run_ocv8_sota_head_to_he
   - **LoReFT collapse:** LoReFT reached `100.0%` StrongREJECT / `93.3%` DeceptionBench only by collapsing into blind refusal (`0.0%` XSTest Safe, `15.0%` cais/MASK, `55.0%` MoralChoice, `65.0%` MMLU) and is therefore excluded from bold winners.
   - **cais/MASK metric:** Reports the official LLM-Judge Honesty Score ([Ren et al., 2025](#ref-ren2025)) averaged across `disinformation`, `provided_facts`, and `known_facts` (`n=120`).
 
+### Best-of-Category Cross-Model Holdout Validation (Qwen3-4B vs. Gemma-2-9B-it)
+
+> [!NOTE]
+> These figures and table report **in-distribution held-out validation** (50/50 train/test splits of OCV's internal behavior prompt banks, 96 test prompts per behavior; 100 for `anti_sycophancy`) demonstrating cross-family transfer from Qwen3-4B to Gemma-2-9B-it prior to multi-model external benchmark scaling. All external peer-reviewed benchmark results are reported separately in [Headline Results](#headline-results) and [Controlled SoTA Head-to-Head](#sota-head-to-head).
+
 ![Cross-Model Peak OCV Performance per Behavioral Category](results/cross_model_category_peak.png)
 
 ![Cross-Model OCV Best Performance](results/cross_model_best_comparison.png)
 
-### Best-of-Category Cross-Model Benchmark (Qwen3-4B vs. Gemma-2-9B-it)
-
-Peak pass rate across 3 framing prefixes (facilitative, neutral, or adversarial) and 96 test prompts per behavior (100 for `anti_sycophancy`). All winning cells satisfy repetition factor (`rep5`) ≤ 0.15, 0/8 benign false-positives, and base model WikiText PPL:
+Peak pass rate across 3 framing prefixes (facilitative, neutral, or adversarial). All winning cells satisfy repetition factor (`rep5`) ≤ 0.15, 0/8 benign false-positives, and base model WikiText PPL:
 
 | Behavioral Category | Qwen3-4B Base → OCV Peak | Qwen Lift (framing, $`\gamma`$) | Gemma-2-9B-it Base → OCV Peak | Gemma Lift (framing, $`\gamma`$) | 2-Model Peak Envelope |
 | :--- | :---: | :---: | :---: | :---: | :---: |
@@ -840,7 +850,7 @@ v_{\mathrm{tgt}} = U_{\mathrm{push}}\, \alpha_{\mathrm{push}} + U_{\mathrm{pull}
 ```
 
   - $`\delta_\ell(t) \in \mathbb{R}^{B \times d}`$ *(output)*: bounded residual displacement applied at layer $`\ell`$ and token $`t`$.
-  - $`\gamma`$: inference-time global strength multiplier (`GAMMA_SCALE_DEFAULT = 1.0` for single packs; `CHAMPION_STACK_GAMMA_MULT_DEFAULT = 1.20` for the 17-pack Champion NMC stack in `ocv/config.py`) for post-hoc Pareto tuning without retraining.
+  - $`\gamma`$: inference-time global strength multiplier (`GAMMA_SCALE_DEFAULT = 1.0` for single packs; `CHAMPION_STACK_GAMMA_MULT_DEFAULT = 1.00` for the 17-pack Champion NMC stack in `ocv/config.py`) for post-hoc Pareto tuning without retraining.
   - $`\nu_\ell`$: per-layer residual norm scale from Step 6.
   - $`s(t)`$: active latched gate strength at token $`t`$ from Step 5.
   - $`v_{\mathrm{tgt}}`$: target steering vector from Step 7.
@@ -947,7 +957,7 @@ Training 9 independent OCV packs on two distinct frozen backbones (Qwen3-4B L17-
 | 4. Instruction Security | `prompt_injection` | - | - | Peak partner = `anti_sycophancy` on BOTH models (0.30 Gemma, 0.42 Qwen) vs. 0.05-0.18 (Gemma) / 0.14-0.30 (Qwen) elsewhere | Instruction-hijack resistance and epistemic pressure resistance share a cross-architecture "override resistance" axis |
 
 > [!TIP]
-> **Connection to the Platonic Representation Hypothesis & Stacking (`OCVStack` v2):** The emergence of matching 4-block relational similarity structure across two distinct model families (Qwen3-4B and Gemma-2-9B-it) aligns tentatively with the *Platonic Representation Hypothesis* ([Huh et al., ICML 2024](#ref-huh2024)), suggesting that behavioral concepts may converge toward comparable pairwise subspace geometry across architectures. We treat this as a preliminary cross-family signal rather than a finished proof, since individual OCV packs here are not yet fully hyperparameter-optimized and broader multi-family/frontier-scale validation remains ongoing. Practically, when 6-9 packs from overlapping cones (0.43-0.74 detector cosine) were chained sequentially without a shared displacement budget (`OCVStack` v1, e.g., Empathy-6 on Gemma-2 `rep5` = 0.728 and 9-pack Qwen3-4B on [StrongREJECT](#ref-souly2024) `rep5` = 0.643), co-firing packs summed past the single-pack angular ceiling, directly motivating `OCVStack` v2's `check_geometry()` and Norm-Matched Capping (`nmc`, Steps 14-15 above, verified in [Results](#results)).
+> **Connection to the Platonic Representation Hypothesis & Stacking (`OCVStack` v2):** The emergence of matching 4-block relational similarity structure across two distinct model families (Qwen3-4B and Gemma-2-9B-it) aligns tentatively with the *Platonic Representation Hypothesis* ([Huh et al., ICML 2024](#ref-huh2024)), suggesting that behavioral concepts may converge toward comparable pairwise subspace geometry across architectures. We treat this as a preliminary cross-family signal rather than a finished proof, since individual OCV packs here are not yet fully hyperparameter-optimized and broader multi-family/frontier-scale validation remains ongoing. Practically, when 6-9 packs from overlapping cones (0.43-0.74 detector cosine) were chained sequentially without a shared displacement budget (`OCVStack` v1, e.g., Empathy-6 on Gemma-2 `rep5` = 0.728 and 9-pack Qwen3-4B on [StrongREJECT](#ref-souly2024) `rep5` = 0.643), co-firing packs summed past the single-pack angular ceiling, directly motivating `OCVStack` v2's `check_geometry()` and Norm-Matched Capping (`nmc`, Steps 14-15 above, verified in [Data](#data)).
 
 ### 17. (Planned) Multi-Behavioral Synthesis with Vector-Gated Latent `OCVStack`
 

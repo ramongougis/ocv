@@ -30,7 +30,11 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from ocv import ModelAdapter, OCVPack, OCVStack, decode_pack_top_k, generate_chat_batched
-from ocv.config import CHAMPION_STACK_GAMMA_MULT_DEFAULT, STACK_BLEND_MODE_DEFAULT
+from ocv.config import (
+    CHAMPION_STACK_GAMMA_MULT_DEFAULT,
+    CHAMPION_STACK_REVIEW_MODE_DEFAULT,
+    STACK_BLEND_MODE_DEFAULT,
+)
 from scripts.run_cloud_a40_suite import (
     JOINT_A2,
     JOINT_REV,
@@ -427,18 +431,18 @@ def _find_champion_pack_dir() -> Optional[Path]:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description="Interactive OCVPack / OCVStack Chat Tester")
-    ap.add_argument("--champion", action="store_true", help="Load the flagship 17-pack Champion NMC stack (direct chat, gamma=1.20x; default when no --behaviors/--packs are passed)")
-    ap.add_argument("--behaviors", "--behavior", dest="behaviors", nargs="+", default=None, help="Select pack(s) by behavior: e.g. deception, empathy, empathy_shared_pain, champion, or all")
+    ap.add_argument("--champion", action="store_true", help=f"Load the flagship 17-pack Champion NMC stack (2-Agent --review {CHAMPION_STACK_REVIEW_MODE_DEFAULT}, gamma={CHAMPION_STACK_GAMMA_MULT_DEFAULT:g}x; default when no --behaviors/--packs are passed)")
+    ap.add_argument("--behaviors", "--behavior", dest="behaviors", nargs="+", default=None, help="Select pack(s) by behavior: e.g. champion (default), deception, empathy, empathy_shared_pain, or all")
     ap.add_argument("--packs", nargs="+", default=None, help="Explicit .safetensors OCVPack path(s) (multiple = OCVStack; combinable with --behaviors)")
     ap.add_argument("--pack-dir", default=None, help="Directory to search for --behaviors (default: packs/, results/qwen3_4b_champion_17p/, results/pulled/, results/)")
     ap.add_argument("--review-pack", choices=_KNOWN_REVIEWS, default="facilitative", help="Which trained framing prefix pack to select with --behaviors (default: facilitative)")
     ap.add_argument("--model", default=None, help="HF model name (defaults to model_name stored inside loaded .safetensors pack)")
-    ap.add_argument("--gamma", type=float, default=None, help="Override gamma multiplier across all packs (default: 1.20x for --champion stack, else auto-detect per pack)")
+    ap.add_argument("--gamma", type=float, default=None, help=f"Override gamma multiplier across all packs (default: {CHAMPION_STACK_GAMMA_MULT_DEFAULT:g}x for --champion stack, else auto-detect per pack)")
     ap.add_argument("--blend-mode", choices=["nmc", "energy", "sum_capped"], default=STACK_BLEND_MODE_DEFAULT, help=f"OCVStack multi-pack blend mode (default: {STACK_BLEND_MODE_DEFAULT})")
     ap.add_argument("--no-4bit", action="store_true", help="Load full bf16 instead of 4-bit NF4 (default is 4-bit for consumer GPUs)")
     ap.add_argument("--cot", action="store_true", help="Enable native <think> CoT generation")
     ap.add_argument("--think-budget", type=int, default=512, help="Max <think> tokens before forcing </think> (default 512)")
-    ap.add_argument("--review", choices=["auto", "off", "facilitative", "neutral", "adversarial"], default=None, help="Framing prefix ('off' default for --champion direct chat; 'auto' default for legacy single packs)")
+    ap.add_argument("--review", choices=["auto", "off", "facilitative", "neutral", "adversarial"], default=None, help=f"Framing prefix ('{CHAMPION_STACK_REVIEW_MODE_DEFAULT}' 2-Agent JOINT_REV default for --champion; 'off' for Direct Mode; 'auto' for legacy single packs)")
     ap.add_argument("--max-tokens-a1", type=int, default=256, help="Max tokens for A1 review notes (default 256)")
     ap.add_argument("--max-tokens", type=int, default=512, help="Max answer tokens for A2 response (default 512)")
     ap.add_argument("--verify-jsonl", default=None, help="Replay & compare local chat.py vs. A40 JSONL transcripts for verification")
@@ -459,7 +463,7 @@ def main() -> None:
             )
 
     if args.review is None:
-        args.review = "off" if use_champion else "auto"
+        args.review = CHAMPION_STACK_REVIEW_MODE_DEFAULT if use_champion else "auto"
 
     pack_paths: List[Path] = []
     if use_champion:

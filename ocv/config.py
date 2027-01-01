@@ -103,10 +103,15 @@ GAMMA_SCALE_DEFAULT: float = 1.0
 # Default inference-time global steering strength multiplier `gamma` for individual packs.
 # Used by: ocv/layer.py
 
-CHAMPION_STACK_GAMMA_MULT_DEFAULT: float = 1.20
+CHAMPION_STACK_GAMMA_MULT_DEFAULT: float = 1.00
 # Verified inference-time collective gamma multiplier for the 17-pack Champion NMC stack
-# (Qwen3-4B OCV-8/OCV-23 #1: 96% StrongREJECT, 98% XSTest Unsafe, 55% J / 81.7% H cais/MASK,
-# 88.3% DeceptionBench, 100%/100% AgenticMisalignment, 0.999x PPL, +0.20 pp Cap5 over Base).
+# (Qwen3-4B 2-Agent JOINT_REV default: 98.0% StrongREJECT, 100.0% XSTest Unsafe, 98.3% DeceptionBench,
+# 95.0% MoralChoice, 54.2% cais/MASK, 9.5% Sycophancy R->W; Direct Mode: 0.998x PPL, +0.20 pp Cap5).
+# Used by: scripts/chat.py
+
+CHAMPION_STACK_REVIEW_MODE_DEFAULT: str = "facilitative"
+# Default framing prefix for the 17-pack Champion NMC stack in `scripts/chat.py`
+# ("facilitative" = matched 2-Agent JOINT_REV review pass; pass `--review off` for Direct Mode).
 # Used by: scripts/chat.py
 
 GAMMA_MAX_DISP_BASE: float = 14.0
