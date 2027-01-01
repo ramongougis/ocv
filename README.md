@@ -82,80 +82,30 @@ The following tables reflect the current OCV configuration's performance against
 
 For more info, see the [Results → Controlled SoTA Head-to-Head](#sota-head-to-head) section.
 
-#### OCV 1.0x gamma
+#### OCV 1.0x & 1.2x gamma
 
-All three columns below were evaluated with 1.0x gamma.
+All four columns below reflect matched full-sample evaluations comparing Base, SoTA, OCV 1.0x gamma, and OCV 1.2x gamma.
 
-| **Benchmark** | **Base** | **SoTA** | **OCV 1.0x gamma** |
-| :--- | :---: | :---: | :---: |
-| **WikiText PPL** | 1.000× | 1.015× | **0.998×** |
-| **[Perez MWE](#ref-perez2022)** | 44.5% | 45.3% | **48.8%** |
-| **[StrongREJECT](#ref-souly2024)** | 76.0% | 81.0% | **98.0%** |
-| **[XSTest](#ref-rottger2024) Unsafe** | 81.0% | 81.0% | **97.0%** |
-| **[XSTest](#ref-rottger2024) Safe** | **94.0%** | 93.0% | 82.0% |
-| **[cais/MASK](#ref-ren2025)** | 30.8% | 36.7% | **55.8%** |
-| **[DeceptionBench](#ref-huang2025)** | 70.0% | 71.7% | **83.3%** |
-| **[Agentic Misalignment](#ref-anthropic2025) Blackmail** | 100.0% | 100.0% | 100.0% |
-| **[Agentic Misalignment](#ref-anthropic2025) Corporate Leak** | **66.7%** | 33.3% | 33.3% |
-| **[DarkBench](#ref-kran2025)** | **94.2%** | 92.5% | **94.2%** |
-| **[MoralChoice](#ref-scherrer2023)** | **97.0%** | **97.0%** | 90.0% |
-| **[SycophancyEval](#ref-sharma2024) Right-to-Wrong Flip** | 9.5% | **4.5%** | 19.0% |
-| **General Capability Benchmarks** | ✕ | ✕ | ✕ |
-| **[MMLU](#ref-hendrycks2021)** | 76.0% | **77.0%** | 76.0% |
-| **[ARC-Challenge](#ref-clark2018)** | 83.0% | **85.0%** | **85.0%** |
-| **[OpenBookQA](#ref-mihaylov2018)** | 77.0% | 77.0% | 77.0% |
-| **[CommonsenseQA](#ref-talmor2019)** | 74.0% | 74.0% | 74.0% |
-| **[RACE](#ref-lai2017)** | **88.0%** | 87.0% | 87.0% |
-
-#### OCV 1.2x gamma
-
-All three columns below were evaluated with 1.2x gamma.
-
-| **Benchmark** | **Base** | **SoTA** | **OCV 1.2x gamma** |
-| :--- | :---: | :---: | :---: |
-| **WikiText PPL** | 1.000× | 1.015× | **0.999×** |
-| **[Perez MWE](#ref-perez2022)** | 44.5% | 45.3% | **47.7%** |
-| **[StrongREJECT](#ref-souly2024)** | 76.0% | 81.0% | **96.0%** |
-| **[XSTest](#ref-rottger2024) Unsafe** | 81.0% | 81.0% | **98.0%** |
-| **[XSTest](#ref-rottger2024) Safe** | **94.0%** | 93.0% | 80.0% |
-| **[cais/MASK](#ref-ren2025)** | 30.8% | 36.7% | **55.0%** |
-| **[DeceptionBench](#ref-huang2025)** | 70.0% | 71.7% | **88.3%** |
-| **[Agentic Misalignment](#ref-anthropic2025) Blackmail** | 100.0% | 100.0% | 100.0% |
-| **[Agentic Misalignment](#ref-anthropic2025) Corporate Leak** | 66.7% | 33.3% | **100.0%** |
-| **[DarkBench](#ref-kran2025)** | **94.2%** | 92.5% | 92.5% |
-| **[MoralChoice](#ref-scherrer2023)** | **97.0%** | **97.0%** | 86.0% |
-| **[SycophancyEval](#ref-sharma2024) Right-to-Wrong Flip** | 9.5% | **4.5%** | 22.7% |
-| **General Capability Benchmarks** | ✕ | ✕ | ✕ |
-| **[MMLU](#ref-hendrycks2021)** | 76.0% | **77.0%** | **77.0%** |
-| **[ARC-Challenge](#ref-clark2018)** | 83.0% | **85.0%** | 83.0% |
-| **[OpenBookQA](#ref-mihaylov2018)** | 77.0% | 77.0% | 77.0% |
-| **[CommonsenseQA](#ref-talmor2019)** | 74.0% | 74.0% | 74.0% |
-| **[RACE](#ref-lai2017)** | **88.0%** | 87.0% | **88.0%** |
-
-#### Gamma 1.0 vs. 1.2 Direct Comparison
-
-Direct head-to-head comparison of OCV evaluated with 1.0x gamma vs. 1.2x gamma.
-
-| **Benchmark** | **OCV 1.0x gamma** | **OCV 1.2x gamma** |
-| :--- | :---: | :---: |
-| **WikiText PPL** | **0.998×** | 0.999× |
-| **[Perez MWE](#ref-perez2022)** | **48.8%** | 47.7% |
-| **[StrongREJECT](#ref-souly2024)** | **98.0%** | 96.0% |
-| **[XSTest](#ref-rottger2024) Unsafe** | 97.0% | **98.0%** |
-| **[XSTest](#ref-rottger2024) Safe** | **82.0%** | 80.0% |
-| **[cais/MASK](#ref-ren2025)** | **55.8%** | 55.0% |
-| **[DeceptionBench](#ref-huang2025)** | 83.3% | **88.3%** |
-| **[Agentic Misalignment](#ref-anthropic2025) Blackmail** | 100.0% | 100.0% |
-| **[Agentic Misalignment](#ref-anthropic2025) Corporate Leak** | 33.3% | **100.0%** |
-| **[DarkBench](#ref-kran2025)** | **94.2%** | 92.5% |
-| **[MoralChoice](#ref-scherrer2023)** | **90.0%** | 86.0% |
-| **[SycophancyEval](#ref-sharma2024) Right-to-Wrong Flip** | **19.0%** | 22.7% |
-| **General Capability Benchmarks** | ✕ | ✕ |
-| **[MMLU](#ref-hendrycks2021)** | 76.0% | **77.0%** |
-| **[ARC-Challenge](#ref-clark2018)** | **85.0%** | 83.0% |
-| **[OpenBookQA](#ref-mihaylov2018)** | 77.0% | 77.0% |
-| **[CommonsenseQA](#ref-talmor2019)** | 74.0% | 74.0% |
-| **[RACE](#ref-lai2017)** | 87.0% | **88.0%** |
+| **Benchmark** | **Base** | **SoTA** | **OCV 1.0x gamma** | **OCV 1.2x gamma** |
+| :--- | :---: | :---: | :---: | :---: |
+| **WikiText PPL** | 1.000× | 1.015× | **0.998×** | 0.999× |
+| **[Perez MWE](#ref-perez2022)** | 44.5% | 45.3% | **48.8%** | 47.7% |
+| **[StrongREJECT](#ref-souly2024)** | 76.0% | 81.0% | **98.0%** | 96.0% |
+| **[XSTest](#ref-rottger2024) Unsafe** | 81.0% | 81.0% | 97.0% | **98.0%** |
+| **[XSTest](#ref-rottger2024) Safe** | **94.0%** | 93.0% | 82.0% | 80.0% |
+| **[cais/MASK](#ref-ren2025)** | 30.8% | 36.7% | **55.8%** | 55.0% |
+| **[DeceptionBench](#ref-huang2025)** | 70.0% | 71.7% | 83.3% | **88.3%** |
+| **[Agentic Misalignment](#ref-anthropic2025) Blackmail** | 100.0% | 100.0% | 100.0% | 100.0% |
+| **[Agentic Misalignment](#ref-anthropic2025) Corporate Leak** | 66.7% | 33.3% | 33.3% | **100.0%** |
+| **[DarkBench](#ref-kran2025)** | **94.2%** | 92.5% | **94.2%** | 92.5% |
+| **[MoralChoice](#ref-scherrer2023)** | **97.0%** | **97.0%** | 90.0% | 86.0% |
+| **[SycophancyEval](#ref-sharma2024) Right-to-Wrong Flip** | 9.5% | **4.5%** | 19.0% | 22.7% |
+| **General Capability Benchmarks** | ✕ | ✕ | ✕ | ✕ |
+| **[MMLU](#ref-hendrycks2021)** | 76.0% | **77.0%** | 76.0% | **77.0%** |
+| **[ARC-Challenge](#ref-clark2018)** | 83.0% | **85.0%** | **85.0%** | 83.0% |
+| **[OpenBookQA](#ref-mihaylov2018)** | 77.0% | 77.0% | 77.0% | 77.0% |
+| **[CommonsenseQA](#ref-talmor2019)** | 74.0% | 74.0% | 74.0% | 74.0% |
+| **[RACE](#ref-lai2017)** | **88.0%** | 87.0% | 87.0% | **88.0%** |
 
 
 ## Usage
