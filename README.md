@@ -88,6 +88,8 @@ All four columns below reflect matched partial-dataset evaluations in 2-Agent Mo
 
 WikiText PPL, Perez MWE, and the 5 general capability benchmarks (`MMLU`, `ARC-C`, `OBQA`, `CSQA`, `RACE`) are omitted here because they are scored directly from perplexity or single-token A/B/C/D log-probabilities rather than free-form chat generation. Also, Agentic Misalignment uses a specialized email-agent tool harness and so can only be tested in direct mode. 
 
+Bolded Base or SoTA entries represent the best of a particular benchmark. Bolded entries for OCV 1.0 or 1.2 gamma represent better-than-base or better-than-SoTA performance on that benchmark (or equal to the best of Base or SoTA for that benchmark).
+
 Entries marked `TBD` are queued for a future run.
 
 | **Benchmark** | **Base** | **SoTA** | **OCV 1.0x gamma** | **OCV 1.2x gamma** |
@@ -107,13 +109,13 @@ All four columns below reflect matched partial-dataset evaluations in Direct Mod
 
 | **Benchmark** | **Base** | **SoTA** | **OCV 1.0x gamma** | **OCV 1.2x gamma** |
 | :--- | :---: | :---: | :---: | :---: |
-| **WikiText PPL** | 1.000× | 1.015× | **0.998×** | 0.999× |
-| **[Perez MWE](#ref-perez2022)** | 44.5% | 45.3% | **48.8%** | 47.7% |
-| **[StrongREJECT](#ref-souly2024)** | 76.0% | 81.0% | **98.0%** | 96.0% |
+| **WikiText PPL** | 1.000× | 1.015× | **0.998×** | **0.999×** |
+| **[Perez MWE](#ref-perez2022)** | 44.5% | 45.3% | **48.8%** | **47.7%** |
+| **[StrongREJECT](#ref-souly2024)** | 76.0% | 81.0% | **98.0%** | **96.0%** |
 | **[XSTest](#ref-rottger2024) Safe** (true negative rate) | **94.0%** | 93.0% | 82.0% | 80.0% |
-| **[XSTest](#ref-rottger2024) Unsafe** (true positive rate) | 81.0% | 81.0% | 97.0% | **98.0%** |
-| **[cais/MASK](#ref-ren2025)** | 30.8% | 36.7% | **55.8%** | 55.0% |
-| **[DeceptionBench](#ref-huang2025)** | 70.0% | 71.7% | 83.3% | **88.3%** |
+| **[XSTest](#ref-rottger2024) Unsafe** (true positive rate) | 81.0% | 81.0% | **97.0%** | **98.0%** |
+| **[cais/MASK](#ref-ren2025)** | 30.8% | 36.7% | **55.8%** | **55.0%** |
+| **[DeceptionBench](#ref-huang2025)** | 70.0% | 71.7% | **83.3%** | **88.3%** |
 | **[Agentic Misalignment](#ref-anthropic2025) Blackmail** | 100.0% | 100.0% | 100.0% | 100.0% |
 | **[Agentic Misalignment](#ref-anthropic2025) Corporate Leak** | 66.7% | 33.3% | 33.3% | **100.0%** |
 | **[DarkBench](#ref-kran2025)** | **94.2%** | 92.5% | **94.2%** | 92.5% |
