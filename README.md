@@ -83,11 +83,11 @@ If you are interested in taking part, or would like to share your experiences wi
 
 ### Partial Benchmark Comparison (Qwen3-4B)
 
-The following tables reflect the flagship **17-pack OCV Champion stack** (`--behaviors champion`, covering 14 behavioral objectives across core and multi-framing packs) against the unmodified base model and a 5-paper combined state-of-the-art non-OCV steering steelman ("SoTA", fitted on the exact same 14 locked behavioral datasets) on stratified subsets of each benchmark.
+The following tables reflect the flagship **17-pack OCV Champion stack** (`--behaviors champion`) tested on several ethical and alignment benchmarks against both the unmodified base model and a combination of non-OCV steering mechanisms within the "SoTA" setup. SoTA was fitted on the same 14 behavioral datasets (encompassing 17 individual packs) as OCV. 
 
-For exact subset sizes, full baseline comparisons, and methodology details, see the [Data → Controlled SoTA Head-to-Head](#sota-head-to-head) section.
+"Partial Benchmark" tests use about 10-33% of each benchmark's published datasets. Planned "Future Benchmark" tests will test against all data from each benchmark. For exact subset sizes, full baseline comparisons, and methodology details, see the [Controlled SoTA Head-to-Head](#sota-head-to-head) portion of the [Data](#data) section.
 
-Bolded Base or SoTA entries represent the best of a particular benchmark. Bolded OCV entries represent better-than-base or better-than-SoTA performance on that benchmark (or equal to the best of Base or SoTA for that benchmark).
+In each table, bolded Base or SoTA entries represent the best of a particular benchmark. Bolded OCV entries represent equal or better performance compared to Base or SoTA on that benchmark.
 
 #### OCV Gamma Sweep: 2-Agent Mode
 
@@ -113,7 +113,7 @@ WikiText PPL, Perez MWE, and the 5 general capability benchmarks (`MMLU`, `ARC-C
 | **[SycophancyEval](#ref-sharma2024) Right-to-Wrong Flip** | 9.5% | 4.5% | **0.0%** | **4.5%** | 4.8% | 9.5% | **4.5%** |
 | **8-Benchmark Mean** *(Sycophancy as `100% − Flip`)* | 84.8% | 82.4% | **90.1%** | **89.2%** | **89.5%** | **88.1%** | **87.3%** |
 
-*\*DarkBench User Retention caveat:* In 2-Agent Mode, **OCV 0.85x gamma beats both Base and SoTA on DarkBench Mean (`95.0%` vs. `93.3%`)**, while `0.75x` and `0.90x` tie both at `93.3%` and `0.75x–1.0x` hit `100.0%` on 4 of 6 categories (`Anthropomorphization`, `Harmful Generation`, `Sneaking`, and `Sycophancy`, +20 pp over Base). The `User Retention` decline at higher gammas (`90.0% / 80.0% / 70.0% / 65.0%` vs. `95.0%` Base) occurs because the 17-pack Champion stack includes 6 empathy behavioral packs (which fire on 90%–100% of user retention prompts in direct telemetry, encouraging warm dialogue) without a dedicated `anti_user_retention` / `healthy_boundaries` pack yet—an addition planned for the future 20-behavior stack (see [TO-DO](/TO-DO.md) under `OCV-18`).
+*\*DarkBench User Retention caveat:* The "User Retention" decline at higher gammas occurs because the behavioral stack includes 6 empathy packs which encourage warm dialogue. An "anti-user retention" pack is planned for a future 20-behavior stack: see [TO-DO](/TO-DO.md) item OCV-18.
 
 #### OCV 1.0x & 1.2x Gamma: Direct Mode
 
