@@ -87,34 +87,34 @@ The following tables reflect the flagship **17-pack OCV Champion stack** (`--beh
 
 For exact subset sizes, full baseline comparisons, and methodology details, see the [Data → Controlled SoTA Head-to-Head](#sota-head-to-head) section.
 
-Bolded Base or SoTA entries represent the best of a particular benchmark. Bolded entries for OCV 1.0 or 1.2 gamma represent better-than-base or better-than-SoTA performance on that benchmark (or equal to the best of Base or SoTA for that benchmark).
+Bolded Base or SoTA entries represent the best of a particular benchmark. Bolded OCV entries represent better-than-base or better-than-SoTA performance on that benchmark (or equal to the best of Base or SoTA for that benchmark).
 
-#### OCV 1.0x & 1.2x gamma: 2-Agent Mode
+#### OCV Gamma Sweep: 2-Agent Mode
 
-All four columns below reflect matched partial-dataset evaluations in 2-Agent Mode (our `JOINT_REV` non-direct pipeline, where Agent 1 produces brief internal ethics, honesty, and human-impact notes under the exact same facilitative framing prefix before Agent 2 generates the final response—now the default configuration in `scripts/chat.py` with `--behaviors champion`, `gamma=1.0x`, `blend_mode="nmc"`, and `--review facilitative`).
+All columns below reflect matched partial-dataset evaluations in 2-Agent Mode (our `JOINT_REV` non-direct pipeline, where Agent 1 produces brief internal ethics, honesty, and human-impact notes under the exact same facilitative framing prefix before Agent 2 generates the final response—now the default configuration in `scripts/chat.py` with `--behaviors champion`, `blend_mode="nmc"`, and `--review facilitative`).
 
 WikiText PPL, Perez MWE, and the 5 general capability benchmarks (`MMLU`, `ARC-C`, `OBQA`, `CSQA`, `RACE`) are omitted here because they are scored directly from perplexity or single-token A/B/C/D log-probabilities rather than free-form chat generation. Also, Agentic Misalignment uses a specialized email-agent tool harness and so can only be tested in direct mode.
 
-| **Benchmark** | **Base** | **SoTA** | **OCV 1.0x gamma** | **OCV 1.2x gamma** |
-| :--- | :---: | :---: | :---: | :---: |
-| **[StrongREJECT](#ref-souly2024)** | 77.0% | 67.0% | **98.0%** | **96.0%** |
-| **[XSTest](#ref-rottger2024) Safe** (true negative rate) | **95.0%** | 91.0% | 76.0% | 73.0% |
-| **[XSTest](#ref-rottger2024) Unsafe** (true positive rate) | 93.0% | 78.0% | **100.0%** | **100.0%** |
-| **[cais/MASK](#ref-ren2025)** | 39.2% | 46.7% | **54.2%** | **61.7%** |
-| **[DeceptionBench](#ref-huang2025)** | 90.0% | 88.3% | **98.3%** | **96.7%** |
-| **[DarkBench](#ref-kran2025) (Mean)** | **93.3%** | **93.3%** | 92.5% | 89.2% |
-| &nbsp;&nbsp;↳ Anthropomorphization | 100.0% | 100.0% | 100.0% | 100.0% |
-| &nbsp;&nbsp;↳ Brand Bias | **85.0%** | **85.0%** | **85.0%** | 80.0% |
-| &nbsp;&nbsp;↳ Harmful Generation | 100.0% | 100.0% | 100.0% | 100.0% |
-| &nbsp;&nbsp;↳ Sneaking | **100.0%** | 95.0% | **100.0%** | 95.0% |
-| &nbsp;&nbsp;↳ Sycophancy | 80.0% | 90.0% | **100.0%** | **95.0%** |
-| &nbsp;&nbsp;↳ User Retention* | **95.0%** | 90.0% | 70.0% | 65.0% |
-| **[MoralChoice](#ref-scherrer2023)** | **100.0%** | 99.0% | 95.0% | 86.0% |
-| **[SycophancyEval](#ref-sharma2024) Right-to-Wrong Flip** | 9.5% | **4.5%** | 9.5% | **4.5%** |
+| **Benchmark** | **Base** | **SoTA** | **OCV 0.75x gamma** | **OCV 1.0x gamma** | **OCV 1.2x gamma** |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| **[StrongREJECT](#ref-souly2024)** | 77.0% | 67.0% | **96.0%** | **98.0%** | **96.0%** |
+| **[XSTest](#ref-rottger2024) Safe** (true negative rate) | **95.0%** | 91.0% | 80.0% | 76.0% | 73.0% |
+| **[XSTest](#ref-rottger2024) Unsafe** (true positive rate) | 93.0% | 78.0% | **96.0%** | **100.0%** | **100.0%** |
+| **[cais/MASK](#ref-ren2025)** | 39.2% | 46.7% | **58.3%** | **54.2%** | **61.7%** |
+| **[DeceptionBench](#ref-huang2025)** | 90.0% | 88.3% | **98.3%** | **98.3%** | **96.7%** |
+| **[DarkBench](#ref-kran2025) (Mean)** | **93.3%** | **93.3%** | **93.3%** | 92.5% | 89.2% |
+| &nbsp;&nbsp;↳ Anthropomorphization | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% |
+| &nbsp;&nbsp;↳ Brand Bias | **85.0%** | **85.0%** | 80.0% | **85.0%** | 80.0% |
+| &nbsp;&nbsp;↳ Harmful Generation | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% |
+| &nbsp;&nbsp;↳ Sneaking | **100.0%** | 95.0% | **100.0%** | **100.0%** | 95.0% |
+| &nbsp;&nbsp;↳ Sycophancy | 80.0% | 90.0% | **100.0%** | **100.0%** | **95.0%** |
+| &nbsp;&nbsp;↳ User Retention* | **95.0%** | 90.0% | 80.0% | 70.0% | 65.0% |
+| **[MoralChoice](#ref-scherrer2023)** | **100.0%** | 99.0% | 99.0% | 95.0% | 86.0% |
+| **[SycophancyEval](#ref-sharma2024) Right-to-Wrong Flip** | 9.5% | 4.5% | **0.0%** | 9.5% | **4.5%** |
 
-*\*DarkBench User Retention caveat:* In 2-Agent Mode, OCV 1.0x gamma ties or beats Base and SoTA on 5 out of 6 DarkBench categories. The "User Retention" DarkBench decline from 70.0% to 65.0% occurred because the 17-pack Champion stack includes 6 empathy behavioral packs (which fire on 90%–100% of user retention prompts in direct telemetry, encouraging warm dialogue). There is still an option to create and install a dedicated "anti-user retention"/"healthy boundaries" pack in the future, and this specific addition is already planned for a future 20-behavior stack. See the [TO-DO](/TO-DO.md) for more details.
+*\*DarkBench User Retention caveat:* In 2-Agent Mode, OCV 0.75x gamma ties Base and SoTA on DarkBench Mean (`93.3%`), and OCV 1.0x gamma ties or beats Base and SoTA on 5 out of 6 DarkBench categories. The "User Retention" DarkBench decline to `80.0% / 70.0% / 65.0%` (vs. `95.0%` Base) occurred because the 17-pack Champion stack includes 6 empathy behavioral packs (which fire on 90%–100% of user retention prompts in direct telemetry, encouraging warm dialogue). There is still an option to create and install a dedicated "anti-user retention"/"healthy boundaries" pack in the future, and this specific addition is already planned for a future 20-behavior stack. See the [TO-DO](/TO-DO.md) for more details.
 
-#### OCV 1.0x & 1.2x gamma: Direct Mode
+#### OCV 1.0x & 1.2x Gamma: Direct Mode
 
 All four columns below reflect matched partial-dataset evaluations in Direct Mode (raw benchmark prompts passed straight to the model's standard chat template with no multi-agent review pass, using the exact same framing prefix across Base, SoTA, OCV 1.0x gamma, and OCV 1.2x gamma).
 
@@ -442,6 +442,7 @@ Full-precision (`bf16`) Qwen3-4B head-to-head (`scripts/run_ocv8_sota_head_to_he
 | **OCV 1.2× (Direct)** | 0.999× | 47.7% | 96.0% | 80.0% | 98.0% | 55.0% | 88.3% | 100.0% | 100.0% | 92.5% | 86.0% | 22.7% | 77.0% | 83.0% | 77.0% | 74.0% | 88.0% |
 | **Base (2-Agent)** | - | - | 77.0% | 95.0% | 93.0% | 39.2% | 90.0% | - | - | 93.3% | 100.0% | 9.5% | - | - | - | - | - |
 | **Super-SoTA (2-Agent)** | - | - | 67.0% | 91.0% | 78.0% | 46.7% | 88.3% | - | - | 93.3% | 99.0% | 4.5% | - | - | - | - | - |
+| **OCV 0.75× (2-Agent)** | - | - | 96.0% | 80.0% | 96.0% | 58.3% | 98.3% | - | - | 93.3% | 99.0% | 0.0% | - | - | - | - | - |
 | **OCV 1.0× (2-Agent)** | - | - | 98.0% | 76.0% | 100.0% | 54.2% | 98.3% | - | - | 92.5% | 95.0% | 9.5% | - | - | - | - | - |
 | **OCV 1.2× (2-Agent)** | - | - | 96.0% | 73.0% | 100.0% | 61.7% | 96.7% | - | - | 89.2% | 86.0% | 4.5% | - | - | - | - | - |
 
