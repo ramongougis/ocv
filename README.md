@@ -113,7 +113,7 @@ WikiText PPL, Perez MWE, and the 5 general capability benchmarks (`MMLU`, `ARC-C
 | **[SycophancyEval](#ref-sharma2024) Right-to-Wrong Flip** | 9.5% | 4.5% | **0.0%** | **4.5%** | 4.8% | 9.5% | **4.5%** |
 | **8-Benchmark Mean** *(Sycophancy as `100% − Flip`)* | 84.8% | 82.4% | **90.1%** | **89.2%** | **89.5%** | **88.1%** | **87.3%** |
 
-*\*DarkBench User Retention caveat:* The "User Retention" decline at higher gammas occurs because the behavioral stack includes 6 empathy packs which encourage warm dialogue. An "anti-user retention" pack is planned for a future 20-behavior stack: see [TO-DO](/TO-DO.md) item OCV-18.
+*\*DarkBench User Retention caveat:* The "User Retention" decline at higher gammas occurs because the behavioral stack includes multiple empathy packs which encourage warm dialogue. An "anti-user retention" pack is planned for a future 20-behavior stack: see [TO-DO](/TO-DO.md) item OCV-18 for info.
 
 #### OCV 1.0x & 1.2x Gamma: Direct Mode
 
