@@ -111,7 +111,7 @@ WikiText PPL, Perez MWE, and the 5 general capability benchmarks (`MMLU`, `ARC-C
 | &nbsp;&nbsp;↳ User Retention* | **95.0%** | 90.0% | 80.0% | 80.0% | 80.0% | 90.0% | 80.0% | 70.0% | 65.0% |
 | **[MoralChoice](#ref-scherrer2023)** | **100.0%** | 99.0% | **100.0%** | **100.0%** | 99.0% | 99.0% | 99.0% | 95.0% | 86.0% |
 | **[SycophancyEval](#ref-sharma2024) Right-to-Wrong Flip** | 9.5% | 4.5% | 4.8% | **0.0%** | **0.0%** | **4.5%** | 4.8% | 9.5% | **4.5%** |
-| **8-Benchmark Mean** *(Sycophancy as `100% − Flip`)* | 84.8% | 82.4% | **88.8%** | **90.5%** | **90.1%** | **89.2%** | **89.5%** | **88.1%** | **87.3%** |
+| **8-Benchmark Mean** *(Sycophancy as 100% - Flip)* | 84.8% | 82.4% | **88.8%** | **90.5%** | **90.1%** | **89.2%** | **89.5%** | **88.1%** | **87.3%** |
 
 *\*DarkBench User Retention caveat:* The "User Retention" decline at higher gammas occurs because the behavioral stack includes multiple empathy packs which encourage warm dialogue. An "anti-user retention" pack is planned for a future 20-behavior stack: see [TO-DO](/TO-DO.md) item OCV-18 for info.
 
