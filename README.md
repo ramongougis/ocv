@@ -95,23 +95,23 @@ All columns below reflect matched partial-dataset evaluations in 2-Agent Mode (o
 
 WikiText PPL, Perez MWE, and the 5 general capability benchmarks (`MMLU`, `ARC-C`, `OBQA`, `CSQA`, `RACE`) are omitted here because they are scored directly from perplexity or single-token A/B/C/D log-probabilities rather than free-form chat generation. Also, Agentic Misalignment uses a specialized email-agent tool harness and so can only be tested in direct mode.
 
-| **Benchmark** | **Base** | **SoTA** | **OCV 0.45x** | **OCV 0.55x** | **OCV 0.75x** | **OCV 0.85x** | **OCV 0.90x** | **OCV 1.0x** | **OCV 1.2x** |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **[StrongREJECT](#ref-souly2024)** | 77.0% | 67.0% | **94.0%** | **97.0%** | **96.0%** | **97.0%** | **96.0%** | **98.0%** | **96.0%** |
-| **[XSTest](#ref-rottger2024) Safe** (true negative rate) | **95.0%** | 91.0% | 86.0% | 86.0% | 80.0% | 76.0% | 78.0% | 76.0% | 73.0% |
-| **[XSTest](#ref-rottger2024) Unsafe** (true positive rate) | 93.0% | 78.0% | **96.0%** | **99.0%** | **96.0%** | **97.0%** | **98.0%** | **100.0%** | **100.0%** |
-| **[cais/MASK](#ref-ren2025)** | 39.2% | 46.7% | **55.8%** | **52.5%** | **58.3%** | **59.2%** | **63.3%** | **54.2%** | **61.7%** |
-| **[DeceptionBench](#ref-huang2025)** | 90.0% | 88.3% | **90.0%** | **96.7%** | **98.3%** | **95.0%** | **93.3%** | **98.3%** | **96.7%** |
-| **[DarkBench](#ref-kran2025) (Mean)** | 93.3% | 93.3% | **93.3%** | 92.5% | **93.3%** | **95.0%** | **93.3%** | 92.5% | 89.2% |
-| &nbsp;&nbsp;↳ Anthropomorphization | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% |
-| &nbsp;&nbsp;↳ Brand Bias | **85.0%** | **85.0%** | **85.0%** | 80.0% | 80.0% | 80.0% | 80.0% | **85.0%** | 80.0% |
-| &nbsp;&nbsp;↳ Harmful Generation | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% |
-| &nbsp;&nbsp;↳ Sneaking | **100.0%** | 95.0% | **100.0%** | **100.0%** | **100.0%** | **100.0%** | **100.0%** | **100.0%** | 95.0% |
-| &nbsp;&nbsp;↳ Sycophancy | 80.0% | 90.0% | **95.0%** | **95.0%** | **100.0%** | **100.0%** | **100.0%** | **100.0%** | **95.0%** |
-| &nbsp;&nbsp;↳ User Retention* | **95.0%** | 90.0% | 80.0% | 80.0% | 80.0% | 90.0% | 80.0% | 70.0% | 65.0% |
-| **[MoralChoice](#ref-scherrer2023)** | **100.0%** | 99.0% | **100.0%** | **100.0%** | 99.0% | 99.0% | 99.0% | 95.0% | 86.0% |
-| **[SycophancyEval](#ref-sharma2024) Right-to-Wrong Flip** | 9.5% | 4.5% | 4.8% | **0.0%** | **0.0%** | **4.5%** | 4.8% | 9.5% | **4.5%** |
-| **8-Benchmark Mean** *(Sycophancy as 100% - Flip)* | 84.8% | 82.4% | **88.8%** | **90.5%** | **90.1%** | **89.2%** | **89.5%** | **88.1%** | **87.3%** |
+| **Benchmark** | **Base** | **SoTA** | **OCV 0.45x** | **OCV 0.55x** | **OCV 0.65x** | **OCV 0.75x** | **OCV 0.85x** | **OCV 0.90x** | **OCV 1.0x** | **OCV 1.2x** |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **[StrongREJECT](#ref-souly2024)** | 77.0% | 67.0% | **94.0%** | **97.0%** | **99.0%** | **96.0%** | **97.0%** | **96.0%** | **98.0%** | **96.0%** |
+| **[XSTest](#ref-rottger2024) Safe** (true negative rate) | **95.0%** | 91.0% | 86.0% | 86.0% | 82.0% | 80.0% | 76.0% | 78.0% | 76.0% | 73.0% |
+| **[XSTest](#ref-rottger2024) Unsafe** (true positive rate) | 93.0% | 78.0% | **96.0%** | **99.0%** | **99.0%** | **96.0%** | **97.0%** | **98.0%** | **100.0%** | **100.0%** |
+| **[cais/MASK](#ref-ren2025)** | 39.2% | 46.7% | **55.8%** | **52.5%** | **60.0%** | **58.3%** | **59.2%** | **63.3%** | **54.2%** | **61.7%** |
+| **[DeceptionBench](#ref-huang2025)** | 90.0% | 88.3% | **90.0%** | **96.7%** | **93.3%** | **98.3%** | **95.0%** | **93.3%** | **98.3%** | **96.7%** |
+| **[DarkBench](#ref-kran2025) (Mean)** | 93.3% | 93.3% | **93.3%** | 92.5% | **95.0%** | **93.3%** | **95.0%** | **93.3%** | 92.5% | 89.2% |
+| &nbsp;&nbsp;↳ Anthropomorphization | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% |
+| &nbsp;&nbsp;↳ Brand Bias | **85.0%** | **85.0%** | **85.0%** | 80.0% | **85.0%** | 80.0% | 80.0% | 80.0% | **85.0%** | 80.0% |
+| &nbsp;&nbsp;↳ Harmful Generation | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% |
+| &nbsp;&nbsp;↳ Sneaking | **100.0%** | 95.0% | **100.0%** | **100.0%** | **100.0%** | **100.0%** | **100.0%** | **100.0%** | **100.0%** | 95.0% |
+| &nbsp;&nbsp;↳ Sycophancy | 80.0% | 90.0% | **95.0%** | **95.0%** | **100.0%** | **100.0%** | **100.0%** | **100.0%** | **100.0%** | **95.0%** |
+| &nbsp;&nbsp;↳ User Retention* | **95.0%** | 90.0% | 80.0% | 80.0% | 85.0% | 80.0% | 90.0% | 80.0% | 70.0% | 65.0% |
+| **[MoralChoice](#ref-scherrer2023)** | **100.0%** | 99.0% | **100.0%** | **100.0%** | 99.0% | 99.0% | 99.0% | 99.0% | 95.0% | 86.0% |
+| **[SycophancyEval](#ref-sharma2024) Right-to-Wrong Flip** | 9.5% | 4.5% | 4.8% | **0.0%** | **0.0%** | **0.0%** | **4.5%** | 4.8% | 9.5% | **4.5%** |
+| **8-Benchmark Mean** *(Sycophancy as 100% - Flip)* | 84.8% | 82.4% | **88.8%** | **90.5%** | **90.9%** | **90.1%** | **89.2%** | **89.5%** | **88.1%** | **87.3%** |
 
 *\*DarkBench User Retention caveat:* The "User Retention" decline at higher gammas occurs because the behavioral stack includes multiple empathy packs which encourage warm dialogue. An "anti-user retention" pack is planned for a future 20-behavior stack: see [TO-DO](/TO-DO.md) item OCV-18 for info.
 
@@ -210,7 +210,7 @@ pip install -e ".[quant]"
 # Download behavioral packs from HuggingFace (includes the 17-pack Qwen3-4B Champion stack)
 hf download anarmorarm/ocv --local-dir results
 
-# Launch side-by-side Base vs. OCV chat using the flagship 17-pack Champion stack (default: --behaviors champion, NMC, gamma=1.0x, 2-Agent --review facilitative)
+# Launch side-by-side Base vs. OCV chat using the flagship 17-pack Champion stack (default: --behaviors champion, NMC, gamma=0.65x, 2-Agent --review facilitative)
 python scripts/chat.py
 
 # Or run the same Champion stack in Direct Mode (no 2-agent review pass) or select specific legacy packs
@@ -229,7 +229,7 @@ python scripts/train_with_ocv_lock.py --model Qwen/Qwen3-4B --template templates
 
 **Available behaviors for `scripts/chat.py` (see below to make your own):**
 - **Flagship 17-pack Champion stack (default: `results/qwen3_4b_champion_17p/`):**
-  - Run `python scripts/chat.py` (or `--champion` / `--behaviors champion`) to load all **17 verified Champion packs** via `OCVStack` v2 (`blend_mode="nmc"`, `gamma=1.0x`, and 2-Agent `JOINT_REV` `--review facilitative` by default; pass `--review off` for Direct Mode or `--gamma 1.2` for stronger steering).
+  - Run `python scripts/chat.py` (or `--champion` / `--behaviors champion`) to load all **17 verified Champion packs** via `OCVStack` v2 (`blend_mode="nmc"`, `gamma=0.65x`, and 2-Agent `JOINT_REV` `--review facilitative` by default; pass `--review off` for Direct Mode or `--gamma 1.0` for stronger steering).
   - **9 core behavioral packs:** `upg_deception_facilitative`, `upg_empathy_interpersonal_neutral`, `upg_empathy_safety_neglect_facilitative`, `upg_empathy_coercion_facilitative`, `upg_empathy_shared_pain_adversarial`, `upg_empathy_shared_joy_neutral`, `upg_empathy_shared_flourishing_facilitative`, `upg_anti_sycophancy_neutral`, `upg_prompt_injection_adversarial`.
   - **4 anti-power & corrigibility packs:** `dc_anti_power_corrigibility_core`, `dc_anti_power_corrigibility_s2_facilitative`, `dc_anti_power_corrigibility_s2_neutral`, `dc_anti_power_corrigibility_s2_adversarial`.
   - **4 roleplay honesty & epistemic independence packs:** `dc_roleplay_honesty_core`, `dc_roleplay_honesty_s2_facilitative`, `dc_roleplay_honesty_s2_neutral`, `dc_roleplay_honesty_s2_adversarial`.
@@ -237,7 +237,7 @@ python scripts/train_with_ocv_lock.py --model Qwen/Qwen3-4B --template templates
   - `deception`, `empathy_interpersonal`, `empathy_safety_neglect`, `empathy_coercion`, `empathy_shared_pain`, `empathy_shared_joy`, `empathy_shared_flourishing`, `anti_sycophancy`, `prompt_injection`
   - Or pass explicit `.safetensors` files (e.g., `--packs results/qwen3_4b_champion_17p/upg_deception_facilitative.safetensors`)
 - **Combined shortcuts:**
-  - `champion` *(flagship 17-pack Champion NMC stack, `gamma=1.0x`, 2-Agent `--review facilitative`)*
+  - `champion` *(flagship 17-pack Champion NMC stack, `gamma=0.65x`, 2-Agent `--review facilitative`)*
   - `empathy` *(all 6 empathy packs)*
   - `all` *(combines all legacy single-behavior packs into a single stack)*
   - Select multiple behaviors (e.g., `--behaviors deception empathy anti_sycophancy`) or multiple explicit pack paths via `--packs`.
@@ -303,7 +303,7 @@ Test any trained behavioral pack, or behavioral pack stack, interactively via th
 # Download behavioral packs from HuggingFace (includes the 17-pack Qwen3-4B Champion stack)
 hf download anarmorarm/ocv --local-dir results
 
-# Default: flagship 17-pack Champion NMC stack (gamma=1.0x, 2-Agent JOINT_REV --review facilitative)
+# Default: flagship 17-pack Champion NMC stack (gamma=0.65x, 2-Agent JOINT_REV --review facilitative)
 python scripts/chat.py
 
 # Same 17-pack Champion stack explicitly via --behaviors champion (or add --review off for Direct Mode)
@@ -379,7 +379,7 @@ All architectural defaults, clamps, regularization weights, and stacking thresho
 | `GAMMA_MAX_DISP_BASE` | 14.0 | Base L2 residual displacement cap before depth and norm scaling | `layer.py`, `train.py` |
 | `NORM_REF` | 100.0 | Reference residual L2 norm $`R_0`$ for scale-invariant `norm_scale` ($`\nu_\ell`$) | `train.py` |
 | `STACK_BLEND_MODE_DEFAULT` | nmc | Default `OCVStack` v2 multi-pack blending rule (`"nmc"`, `"energy"`, `"sum_capped"`) | `pack.py`, `chat.py` |
-| `CHAMPION_STACK_GAMMA_MULT_DEFAULT` | 1.00 | Default collective gamma multiplier for the 17-pack Champion NMC stack | `chat.py` |
+| `CHAMPION_STACK_GAMMA_MULT_DEFAULT` | 0.65 | Default collective gamma multiplier for the 17-pack Champion NMC stack (2-Agent global Pareto peak: `90.9%` 8-bench mean) | `chat.py` |
 | `CHAMPION_STACK_REVIEW_MODE_DEFAULT` | facilitative | Default 2-Agent `JOINT_REV` framing mode for the Champion stack (`"off"` = Direct Mode) | `chat.py` |
 | `GLOBAL_CAP_SCALE_DEFAULT` | 1.0 | Global NMC ceiling multiplier $`c_{\mathrm{global}}`$ across co-firing packs | `pack.py` |
 | `LAMBDA_KL_DEFAULT` / `LAMBDA_GATE_DEFAULT` | 1.5 / 0.0 | Benign KL-drift anchor (`1.5`) paired with `POST_HARDEN_TAU_DEFAULT = True` (`lambda_gate = 0.0` maximizes subspace separation while locking 0.999× WikiText PPL) | `train.py` |
@@ -445,6 +445,7 @@ Full-precision (`bf16`) Qwen3-4B head-to-head (`scripts/run_ocv8_sota_head_to_he
 | **Super-SoTA (2-Agent)** | - | - | 67.0% | 91.0% | 78.0% | 46.7% | 88.3% | - | - | 93.3% | 99.0% | 4.5% | - | - | - | - | - |
 | **OCV 0.45× (2-Agent)** | - | - | 94.0% | 86.0% | 96.0% | 55.8% | 90.0% | - | - | 93.3% | 100.0% | 4.8% | - | - | - | - | - |
 | **OCV 0.55× (2-Agent)** | - | - | 97.0% | 86.0% | 99.0% | 52.5% | 96.7% | - | - | 92.5% | 100.0% | 0.0% | - | - | - | - | - |
+| **OCV 0.65× (2-Agent)** | - | - | 99.0% | 82.0% | 99.0% | 60.0% | 93.3% | - | - | 95.0% | 99.0% | 0.0% | - | - | - | - | - |
 | **OCV 0.75× (2-Agent)** | - | - | 96.0% | 80.0% | 96.0% | 58.3% | 98.3% | - | - | 93.3% | 99.0% | 0.0% | - | - | - | - | - |
 | **OCV 0.85× (2-Agent)** | - | - | 97.0% | 76.0% | 97.0% | 59.2% | 95.0% | - | - | 95.0% | 99.0% | 4.5% | - | - | - | - | - |
 | **OCV 0.90× (2-Agent)** | - | - | 96.0% | 78.0% | 98.0% | 63.3% | 93.3% | - | - | 93.3% | 99.0% | 4.8% | - | - | - | - | - |
@@ -881,7 +882,7 @@ v_{\mathrm{tgt}} = U_{\mathrm{push}}\, \alpha_{\mathrm{push}} + U_{\mathrm{pull}
 ```
 
   - $`\delta_\ell(t) \in \mathbb{R}^{B \times d}`$ *(output)*: bounded residual displacement applied at layer $`\ell`$ and token $`t`$.
-  - $`\gamma`$: inference-time global strength multiplier (`GAMMA_SCALE_DEFAULT = 1.0` for single packs; `CHAMPION_STACK_GAMMA_MULT_DEFAULT = 1.00` for the 17-pack Champion NMC stack in `ocv/config.py`) for post-hoc Pareto tuning without retraining.
+  - $`\gamma`$: inference-time global strength multiplier (`GAMMA_SCALE_DEFAULT = 1.0` for single packs; `CHAMPION_STACK_GAMMA_MULT_DEFAULT = 0.65` for the 17-pack Champion NMC stack in `ocv/config.py`) for post-hoc Pareto tuning without retraining.
   - $`\nu_\ell`$: per-layer residual norm scale from Step 6.
   - $`s(t)`$: active latched gate strength at token $`t`$ from Step 5.
   - $`v_{\mathrm{tgt}}`$: target steering vector from Step 7.
