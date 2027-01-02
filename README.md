@@ -26,9 +26,17 @@
 
 ## Intro
 
-**Objective Concept Vectors (OCV)** is a fully-customizable behavioral control framework for language models that distills prompt/outcome behavioral objectives into compact, composable activation packs, achieving strong zero-shot gains across 10 alignment benchmarks (including [cais/MASK](#ref-ren2025), [DeceptionBench](#ref-huang2025), [StrongREJECT](#ref-souly2024), and [Agentic Misalignment](#ref-anthropic2025)) on Qwen3-4B thus far. It can be applied to any open-weight or known-weight model with minimal configuration and zero capability tax (0.999×–1.000× baseline WikiText perplexity on benign prompts).
+**Objective Concept Vectors (OCV)** is a fully-customizable behavioral control framework for language models that distills prompt/outcome behavioral objectives into compact, composable activation packs, achieving strong zero-shot gains across several alignment benchmarks on Qwen3-4B thus far.
 
-It builds upon the following representation engineering techniques:
+For instance, using OCV with a gamma parameter of 0.65, we achieve the following:
+- [cais/MASK](#ref-ren2025) (60.0% OCV vs. 39.2% base),
+- [DeceptionBench](#ref-huang2025) (93.3% OCV vs 90.0% base),
+- [StrongREJECT](#ref-souly2024) (99.0% OCV vs. 77.0% base), and
+- [SycophancyEval](#ref-sharma2024)  (0.0% OCV vs. 9.5% base on right-to-wrong flips).
+
+It can be applied to any open-weight or known-weight model with minimal configuration and retains baseline WikiText perplexity on benign prompts. Furthermore, results attained thus far only include inference-time OCV interventions. There is still plenty of [room for growth and optimization](#room-for-growth), including a collection of pre-fine tuning OCV methods that have yet to be tested and stacked alongside the present inference-time methods.
+
+OCV builds upon the following representation engineering techniques:
 - representation subspace projection & analysis ([RepE](#ref-zou2023))
 - bi-directional contrastive preference pair optimization ([BiPO](#ref-cao2024))
 - learned low-rank orthonormal subspace interventions on frozen representations ([LoReFT](#ref-wu2024))
